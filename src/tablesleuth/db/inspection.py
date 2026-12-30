@@ -1,0 +1,109 @@
+"""What inspections found: the history, schemas and file lists of tables in the library.
+
+``table_uuid`` is the id a table has in its own metadata. It changes when a table is created again
+under the same name, which starts a new history.
+"""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from tablesleuth.db.base import Base
+from tablesleuth.db.task import BackgroundTask
+from tablesleuth.db.tracked_table import TrackedTable
+
+
+class Inspection(Base):
+    """An inspection that came to an end. One that failed is only a failed task."""
+
+    __tablename__ = "inspections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    table_id: Mapped[int] = mapped_column(
+        ForeignKey(TrackedTable.id, ondelete="CASCADE"), index=True
+    )
+    task_id: Mapped[int | None] = mapped_column(ForeignKey(BackgroundTask.id, ondelete="SET NULL"))
+    # Complete, partial or unreadable.
+    result: Mapped[str] = mapped_column(String(20))
+    # What could not be read, in words for the user.
+    missing: Mapped[list[str]] = mapped_column(JSONB)
+    # The table's current snapshot at that moment. Empty when nothing was ever written.
+    snapshot_id: Mapped[str | None] = mapped_column(String(20))
+    new_snapshots: Mapped[int]
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Snapshot(Base):
+    """One snapshot of a table. It is kept after the table itself has dropped it."""
+
+    __tablename__ = "snapshots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    table_id: Mapped[int] = mapped_column(ForeignKey(TrackedTable.id, ondelete="CASCADE"))
+    table_uuid: Mapped[str] = mapped_column(String(100))
+    # Text, because JavaScript can't hold Iceberg's 64-bit numbers.
+    snapshot_id: Mapped[str] = mapped_column(String(20))
+    parent_id: Mapped[str | None] = mapped_column(String(20))
+    committed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    operation: Mapped[str | None] = mapped_column(Text)
+    schema_id: Mapped[int | None]
+    # Empty when the table's metadata doesn't say.
+    data_files: Mapped[int | None] = mapped_column(BigInteger)
+    delete_files: Mapped[int | None] = mapped_column(BigInteger)
+    bytes: Mapped[int | None] = mapped_column(BigInteger)
+    # Rows in the data files, and how many of those are left after row-level deletes.
+    stored_rows: Mapped[int | None] = mapped_column(BigInteger)
+    rows: Mapped[int | None] = mapped_column(BigInteger)
+    # Everything the writer recorded about it.
+    summary: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # What the last inspection saw.
+    in_table: Mapped[bool]
+    is_current: Mapped[bool]
+
+    __table_args__ = (
+        UniqueConstraint("table_id", "table_uuid", "snapshot_id"),
+        Index("snapshots_by_time", "table_id", "table_uuid", "committed_at"),
+    )
+
+
+class SchemaVersion(Base):
+    """One schema that a table has or had, as its own metadata describes it."""
+
+    __tablename__ = "schema_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    table_id: Mapped[int] = mapped_column(ForeignKey(TrackedTable.id, ondelete="CASCADE"))
+    table_uuid: Mapped[str] = mapped_column(String(100))
+    schema_id: Mapped[int]
+    fields: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+    __table_args__ = (UniqueConstraint("table_id", "table_uuid", "schema_id"),)
+
+
+class FileList(Base):
+    """The files of one snapshot."""
+
+    __tablename__ = "file_lists"
+
+    snapshot_row: Mapped[int] = mapped_column(
+        ForeignKey(Snapshot.id, ondelete="CASCADE"), primary_key=True
+    )
+    # Deletion vectors can share a file, so this can be lower than the number of rows in the list.
+    files: Mapped[int]
+    # Parquet, which is far smaller than one database row for each file.
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

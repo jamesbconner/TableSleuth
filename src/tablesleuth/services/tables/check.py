@@ -7,6 +7,7 @@ that opens a table without an error doesn't prove that its numbers are right.
 import logging
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Final
 
 import pyarrow as pa
@@ -59,7 +60,8 @@ UNCHECKED_ICEBERG_TYPES: Final = (
 )
 
 
-def _total(summary: dict[str, str], name: str) -> int | None:
+def summary_total(summary: dict[str, str], name: str) -> int | None:
+    """Return a total that a writer recorded in a snapshot, or None if it didn't."""
     value = summary.get(f"total-{name}", "")
     return int(value) if value.isdecimal() else None
 
@@ -68,8 +70,8 @@ def _iceberg_features(table: Table, summary: dict[str, str]) -> list[str]:
     names = table.schema().column_names
     fields = [table.schema().find_field(name) for name in names]
     found = {
-        "Row-level deletes": bool(_total(summary, "delete-files")),
-        "Equality deletes": bool(_total(summary, "equality-deletes")),
+        "Row-level deletes": bool(summary_total(summary, "delete-files")),
+        "Equality deletes": bool(summary_total(summary, "equality-deletes")),
         "Default values": any(field.initial_default is not None for field in fields),
         "Changed partitioning": len(table.specs()) > 1,
         "Branches or tags": len(table.refs()) > 1,
@@ -79,7 +81,7 @@ def _iceberg_features(table: Table, summary: dict[str, str]) -> list[str]:
 
 def _iceberg_problems(table: Table, summary: dict[str, str]) -> list[str]:
     problems = []
-    if _total(summary, "equality-deletes"):
+    if summary_total(summary, "equality-deletes"):
         problems.append(
             "It has equality deletes. Only reading the data shows how many rows they remove"
         )
@@ -89,6 +91,10 @@ def _iceberg_problems(table: Table, summary: dict[str, str]) -> list[str]:
         if isinstance(kind, UNCHECKED_ICEBERG_TYPES):
             problems.append(f"Column {name} has the type {kind}, which has not been checked yet")
     return problems
+
+
+def _has_id(table: Table) -> bool:
+    return "table_uuid" in table.metadata.model_fields_set
 
 
 def report_iceberg(table: Table) -> TableReport:
@@ -101,7 +107,7 @@ def report_iceberg(table: Table) -> TableReport:
     if encrypted:
         problems = ["It is encrypted, which TableSleuth doesn't support"]
     # Deletes can overlap, so the total minus the deletes isn't always the number of rows.
-    counted = _total(summary, "delete-files") == 0
+    counted = summary_total(summary, "delete-files") == 0
     writer = [summary.get("engine-name"), summary.get("engine-version")]
     return TableReport(
         result="unreadable" if encrypted else "limited" if problems else "readable",
@@ -110,12 +116,13 @@ def report_iceberg(table: Table) -> TableReport:
         format_version=str(table.format_version),
         features=_iceberg_features(table, summary),
         last_writer=" ".join(filter(None, writer)) or None,
-        table_id=str(table.metadata.table_uuid),
+        # Old tables can lack an id, and then PyIceberg makes up a new one each time.
+        table_id=str(table.metadata.table_uuid) if _has_id(table) else None,
         location=table.location(),
         # Without a snapshot, nothing was ever written.
-        files=_total(summary, "data-files") if snapshot else 0,
-        bytes=_total(summary, "files-size") if snapshot else 0,
-        rows=(_total(summary, "records") if counted else None) if snapshot else 0,
+        files=summary_total(summary, "data-files") if snapshot else 0,
+        bytes=summary_total(summary, "files-size") if snapshot else 0,
+        rows=(summary_total(summary, "records") if counted else None) if snapshot else 0,
     )
 
 
@@ -191,23 +198,37 @@ def _refusal(error: Exception) -> str | None:
     return None
 
 
-def _report(kind: TableFormat, work: Callable[[], TableReport]) -> TableReport:
+@dataclass(frozen=True)
+class OpenTable:
+    """A table with its report. The table is None when it can't be read."""
+
+    report: TableReport
+    table: Table | DeltaTable | None
+
+
+def _examine[T: (Table, DeltaTable)](
+    kind: TableFormat, open_it: Callable[[], T], describe: Callable[[T], TableReport]
+) -> OpenTable:
     try:
-        return work()
+        table = open_it()
+        report = describe(table)
     except Exception as exc:
         problem = _refusal(exc)
         if problem is None:
             raise
         logger.warning("Table can't be read: %s", type(exc).__name__)
-        return TableReport(result="unreadable", format=kind, problems=[problem])
+        report = TableReport(result="unreadable", format=kind, problems=[problem])
+        return OpenTable(report, None)
+    return OpenTable(report, None if report.result == "unreadable" else table)
 
 
-def _check_catalog(source: CatalogSource) -> TableReport:
+def _open_in_catalog(source: CatalogSource) -> OpenTable:
     with open_catalog(source.catalog) as catalog:
         try:
-            return _report(
+            return _examine(
                 "iceberg",
-                lambda: report_iceberg(catalog.load_table((*source.namespace, source.table))),
+                lambda: catalog.load_table((*source.namespace, source.table)),
+                report_iceberg,
             )
         # The second one is a table that Glue doesn't mark as Iceberg.
         except NoSuchIcebergTableError, NoSuchPropertyException:
@@ -216,27 +237,33 @@ def _check_catalog(source: CatalogSource) -> TableReport:
             raise NotFoundError("There is no such table") from None
 
 
-def _check_path(source: PathSource) -> TableReport:
+def _open_at_path(source: PathSource) -> OpenTable:
     location = rules().resolve(source.path).rstrip("/")
     if find_format(location) == "delta":
-        return _report("delta", lambda: report_delta(open_delta(location)))
-    report = _report("iceberg", lambda: report_iceberg(open_iceberg(location)))
+        return _examine("delta", lambda: open_delta(location), report_delta)
+    opened = _examine("iceberg", lambda: open_iceberg(location), report_iceberg)
+    report = opened.report
     if report.result != "unreadable" and not location.endswith(".metadata.json"):
         report.result = "limited"
         report.problems.append(
             "It was opened without a catalog, so the newest metadata file is taken as the current "
             "one. If a catalog has this table, add it from there"
         )
-    return report
+    return opened
 
 
-async def check_table(source: CatalogSource | PathSource) -> TableReport:
-    """Open a table and report whether it can be read.
+async def open_table(source: CatalogSource | PathSource) -> OpenTable:
+    """Open a table and find out whether it can be read.
 
     Raises:
         ConnectionFailedError: The catalog or storage can't be used.
         NotFoundError: There is no such table.
     """
     if isinstance(source, CatalogSource):
-        return await call(f"Table in {source.catalog}", lambda: _check_catalog(source))
-    return await call("Table at a path", lambda: _check_path(source))
+        return await call(f"Table in {source.catalog}", lambda: _open_in_catalog(source))
+    return await call("Table at a path", lambda: _open_at_path(source))
+
+
+async def check_table(source: CatalogSource | PathSource) -> TableReport:
+    """Report whether a table can be read. Raises the same errors as ``open_table``."""
+    return (await open_table(source)).report

@@ -5,7 +5,9 @@ from celery import Celery
 from tablesleuth.config import settings
 
 celery_app = Celery(
-    "tablesleuth", broker=settings.redis_url, include=["tablesleuth.workers.diagnostics"]
+    "tablesleuth",
+    broker=settings.redis_url,
+    include=["tablesleuth.workers.diagnostics", "tablesleuth.workers.inspection"],
 )
 
 celery_app.conf.update(

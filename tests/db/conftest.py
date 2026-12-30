@@ -7,6 +7,7 @@ in ``_test``.
 import os
 from datetime import UTC, datetime
 
+import httpx2
 import pytest
 import pytest_asyncio
 from alembic import command
@@ -16,9 +17,11 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from tablesleuth.api.dependencies import get_session
 from tablesleuth.config import settings
 from tablesleuth.db import Base, TrackedTable
-from tablesleuth.services import task_updates
+from tablesleuth.main import app
+from tablesleuth.services import task_updates, tasks
 
 
 @pytest.fixture(scope="session")
@@ -75,3 +78,28 @@ async def table_ids(sessions):
         found = list(ids)
         await session.commit()
     return found
+
+
+@pytest.fixture(autouse=True)
+def queue(monkeypatch):
+    """Collect queued tasks instead of sending them to Redis."""
+    sent = []
+    monkeypatch.setattr(
+        tasks.celery_app, "send_task", lambda name, args, task_id: sent.append((name, args))
+    )
+    return sent
+
+
+@pytest_asyncio.fixture
+async def client(sessions):
+    """Call the API against the test database."""
+
+    async def session():
+        async with sessions() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = session
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client:
+        yield client
+    app.dependency_overrides.clear()

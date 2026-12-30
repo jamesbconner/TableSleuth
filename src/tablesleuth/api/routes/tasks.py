@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, status
 
 from tablesleuth.api.dependencies import Session
+from tablesleuth.api.errors import QUEUE_UNAVAILABLE
 from tablesleuth.db import BackgroundTask
 from tablesleuth.schemas.task import TaskDetail, TaskSummary
 from tablesleuth.services import tasks
@@ -29,9 +30,7 @@ async def start_test_task(session: Session) -> BackgroundTask:
     try:
         return await tasks.enqueue(session, "test")
     except tasks.QueueUnavailableError:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "The task queue can't be reached"
-        ) from None
+        raise QUEUE_UNAVAILABLE from None
 
 
 @router.get("/{task_id}", response_model=TaskDetail)
