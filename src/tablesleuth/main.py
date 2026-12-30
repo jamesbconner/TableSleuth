@@ -4,9 +4,13 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tablesleuth import __version__
-from tablesleuth.api.routes import health
+from tablesleuth.api import websocket
+from tablesleuth.api.origin import SameOriginMiddleware
+from tablesleuth.api.routes import health, tasks
+from tablesleuth.config import settings
 from tablesleuth.db.session import engine
 
 
@@ -31,7 +35,16 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(SameOriginMiddleware)
+    # Added last, so it runs first: the origin check relies on the host name being trusted.
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=[host.strip() for host in settings.allowed_hosts.split(",")],
+        www_redirect=False,
+    )
     app.include_router(health.router, prefix="/api")
+    app.include_router(tasks.router, prefix="/api")
+    app.include_router(websocket.router, prefix="/api")
     return app
 
 

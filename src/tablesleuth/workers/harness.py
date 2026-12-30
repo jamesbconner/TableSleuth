@@ -1,0 +1,121 @@
+"""Runs the body of a background task and keeps its record up to date."""
+
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from typing import Any, Final
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from tablesleuth.config import settings
+from tablesleuth.db import ACTIVE_STATUSES, BackgroundTask, TaskStatus
+from tablesleuth.schemas.task import LogLevel
+from tablesleuth.services import tasks
+
+logger = logging.getLogger(__name__)
+
+CANCEL_CHECK_SECONDS: Final = 1.0
+PROGRESS_INTERVAL_SECONDS: Final = 0.25
+TIME_LIMIT_SECONDS: Final = 3600.0
+
+
+class TaskRun:
+    """What a running task uses to report back."""
+
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], task_id: int) -> None:
+        """Create the reporter for one task."""
+        self._sessions = sessions
+        self._task_id = task_id
+        self._last_progress = float("-inf")
+
+    async def progress(self, current: int, total: int, message: str) -> None:
+        """Report progress. Cheap to call often: updates that follow too quickly are skipped."""
+        now = time.monotonic()
+        if current < total and now - self._last_progress < PROGRESS_INTERVAL_SECONDS:
+            return
+        self._last_progress = now
+        async with self._sessions() as session:
+            await tasks.set_progress(session, self._task_id, current, total, message)
+
+    async def log(self, message: str, level: LogLevel = "info") -> None:
+        """Add a line to the task's log."""
+        async with self._sessions() as session:
+            await tasks.add_log(session, self._task_id, level, message)
+
+
+# Does the task's work, and returns a summary of the result to keep.
+Work = Callable[[TaskRun], Awaitable[dict[str, Any]]]
+
+
+async def _until_cancelled(sessions: async_sessionmaker[AsyncSession], task_id: int) -> None:
+    """Return once the task is no longer active, because it was cancelled."""
+    query = select(BackgroundTask.status).where(BackgroundTask.id == task_id)
+    while True:
+        await asyncio.sleep(CANCEL_CHECK_SECONDS)
+        try:
+            async with sessions() as session:
+                if await session.scalar(query) not in ACTIVE_STATUSES:
+                    return
+        except Exception as exc:
+            # The work may not need the database right now, so it carries on.
+            logger.warning("Task %d: cancel check failed: %s", task_id, type(exc).__name__)
+
+
+async def _stop(*running: asyncio.Future[Any]) -> None:
+    for future in running:
+        future.cancel()
+    await asyncio.gather(*running, return_exceptions=True)
+
+
+async def _run(task_id: int, work: Work) -> None:
+    engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with sessions() as session:
+            if not await tasks.start(session, task_id):
+                logger.info("Task %d is no longer active, so it was not run", task_id)
+                return
+
+        working = asyncio.ensure_future(work(TaskRun(sessions, task_id)))
+        cancelled = asyncio.ensure_future(_until_cancelled(sessions, task_id))
+        try:
+            await asyncio.wait(
+                {working, cancelled},
+                timeout=TIME_LIMIT_SECONDS,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            finished = working.done()
+        finally:
+            await _stop(working, cancelled)
+
+        async with sessions() as session:
+            if not finished:
+                # No effect when the task was cancelled, because that is already its final state.
+                message = f"Stopped after {TIME_LIMIT_SECONDS:.0f} seconds, the longest allowed"
+                await tasks.finish(session, task_id, TaskStatus.FAILED, message)
+            elif error := working.exception():
+                logger.error("Task %d failed", task_id, exc_info=error)
+                message = str(error) or type(error).__name__
+                await tasks.add_log(session, task_id, "error", message)
+                await tasks.finish(session, task_id, TaskStatus.FAILED, message)
+            else:
+                await tasks.finish(
+                    session, task_id, TaskStatus.COMPLETED, "Completed", working.result()
+                )
+    finally:
+        await engine.dispose()
+
+
+def run_task(task_id: int, work: Work) -> None:
+    """Run a task from start to finish. Every Celery task calls this and nothing else.
+
+    Cancelling and the time limit take effect when ``work`` next awaits something, so blocking
+    calls belong in a thread.
+
+    Args:
+        task_id: The id of the task's record.
+        work: Does the work. An exception it raises marks the task as failed.
+    """
+    asyncio.run(_run(task_id, work))

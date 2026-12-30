@@ -12,7 +12,8 @@ of, how it changed, and what is slowing it down.
 ## Status: 1.0 is being built
 
 Version 1.0 is a web application that runs in Docker, and `main` is where it is being built.
-**It can't inspect tables yet.** So far it starts, and shows whether its services are connected.
+**It can't inspect tables yet.** So far it starts, runs a test task
+in the background with live progress, and shows whether its services are connected.
 
 To use TableSleuth today, install 0.6.1, the last version published to PyPI. It has the terminal
 and web interfaces, and its documentation is on the
@@ -53,6 +54,13 @@ Needs [uv](https://docs.astral.sh/uv/).
 
     make install-dev
     make check
+
+The tests in `tests/db` need PostgreSQL, and are skipped without it. To run them against the one in
+`docker compose`:
+
+    docker compose exec postgres createdb -U tablesleuth tablesleuth_test
+    export TEST_DATABASE_URL=postgresql+asyncpg://tablesleuth:tablesleuth_dev_password@127.0.0.1:5434/tablesleuth_test
+    uv run pytest tests/db
 
 For the frontend, `npm ci` and `npm run dev` in `frontend/` serve it at http://localhost:5174 and
 reload it as files change. It uses the API from `docker compose`.

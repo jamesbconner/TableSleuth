@@ -32,12 +32,14 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] Python 3.14 only: drop 3.13 from the CI matrix, `requires-python`, classifiers, and the ruff and mypy targets
   - [x] React app: page frame, themes, error handling
   - [x] API, worker, PostgreSQL, Redis and nginx in Compose, with health checks, Alembic and a smoke test in CI
-  - [ ] Task records, live progress over WebSocket, and the Tasks page
+  - [x] Task records, live progress over WebSocket, and the Tasks page
   - [ ] Optional API key, layering and complexity tests, generated frontend types
   - [ ] Celery beat, once something needs a schedule
   - [ ] `make.py`, `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline
+  - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
+  - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
 - [ ] M4 Explorer
 - [ ] M5 Findings and dashboard
 - [ ] M6 Profiling and performance (terminal parity)

@@ -117,9 +117,55 @@ jobs:
       - name: The app is served
         run: curl --fail --silent --show-error http://localhost:3101/status | grep '<div id="root">'
 
+      - name: A background task runs and sends live updates
+        run: docker compose exec -T api python - < tests/smoke/run_task.py
+
+      - name: A task starts again when its worker is restarted
+        run: |
+          task=http://localhost:3101/api/tasks/$(curl --fail --silent --show-error --request POST http://localhost:3101/api/tasks/test | jq .id)
+          sleep 3
+          docker compose restart worker
+          timeout 60 sh -c "until curl --silent $task | jq --exit-status '.status == \"completed\"'; do sleep 2; done"
+          curl --fail --silent --show-error "$task" | jq --exit-status '.event_log[] | select(.message | startswith("Restarted"))'
+
       - name: Tables match the migrations
         run: docker compose exec -T api alembic check
 
       - name: Show logs
         if: failure()
         run: docker compose logs
+
+  # The tests that need a real PostgreSQL. The other test jobs skip them.
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tablesleuth
+          POSTGRES_PASSWORD: tablesleuth
+          POSTGRES_DB: tablesleuth_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U tablesleuth -d tablesleuth_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://tablesleuth:tablesleuth@localhost:5432/tablesleuth_test
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          version: "0.14.0"
+
+      - name: Install dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Run PostgreSQL tests
+        run: uv run pytest tests/db

@@ -4,7 +4,9 @@ from celery import Celery
 
 from tablesleuth.config import settings
 
-celery_app = Celery("tablesleuth", broker=settings.redis_url)
+celery_app = Celery(
+    "tablesleuth", broker=settings.redis_url, include=["tablesleuth.workers.diagnostics"]
+)
 
 celery_app.conf.update(
     task_serializer="json",
@@ -17,5 +19,11 @@ celery_app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
+    # When stopped, a worker gives its tasks this long, then puts them back on the queue. This
+    # depends on REMAP_SIGTERM and stop_grace_period in docker-compose.yml.
+    worker_soft_shutdown_timeout=5.0,
+    # Redis hands a task to another worker when this much time passes without it finishing. It
+    # must be longer than the harness's time limit, or a slow task would run twice.
+    broker_transport_options={"visibility_timeout": 2 * 3600},
     broker_connection_retry_on_startup=True,
 )
