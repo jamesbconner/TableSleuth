@@ -1,5 +1,8 @@
 """Application settings, read from environment variables or a ``.env`` file."""
 
+import re
+
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +13,13 @@ class Settings(BaseSettings):
     gets its own values from ``docker-compose.yml``.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        # Keeps the key and the database password out of error messages.
+        hide_input_in_errors=True,
+    )
 
     database_url: str = (
         "postgresql+asyncpg://tablesleuth:tablesleuth_dev_password@127.0.0.1:5434/tablesleuth"
@@ -19,6 +28,15 @@ class Settings(BaseSettings):
     # Host names the app may be opened under, separated by commas. Any other name is refused,
     # because a malicious website can point a name of its own at this computer.
     allowed_hosts: str = "localhost,127.0.0.1"
+    # When set, the API needs this key in an X-API-Key header. nginx adds it for the browser.
+    tablesleuth_api_key: SecretStr = SecretStr("")
+
+    @field_validator("tablesleuth_api_key")
+    @classmethod
+    def _usable_in_a_header(cls, key: SecretStr) -> SecretStr:
+        if key.get_secret_value() and not re.fullmatch(r"[\w-]{16,}", key.get_secret_value(), re.A):
+            raise ValueError("use at least 16 letters, digits, dashes or underscores")
+        return key
 
 
 settings = Settings()

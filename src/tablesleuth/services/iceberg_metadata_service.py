@@ -79,7 +79,7 @@ class IcebergMetadataService:
         """Initialize the Iceberg metadata service."""
         self._adapter = IcebergAdapter()
 
-    def load_table(
+    def load_table(  # noqa: C901
         self,
         metadata_path: str | None = None,
         catalog_name: str | None = None,
@@ -237,7 +237,7 @@ class IcebergMetadataService:
 
         return snapshots
 
-    def get_snapshot_details(
+    def get_snapshot_details(  # noqa: C901
         self, table: IcebergTableInfo, snapshot_id: int
     ) -> IcebergSnapshotDetails:
         """Get detailed information about a specific snapshot.

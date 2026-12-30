@@ -237,7 +237,7 @@ class FileDiscoveryService:
         # Discover Parquet files from S3 location
         return self.discover_from_path(s3_location)
 
-    def _discover_from_s3_path(self, s3_path: str) -> list[FileRef]:
+    def _discover_from_s3_path(self, s3_path: str) -> list[FileRef]:  # noqa: C901
         """Discover Parquet files from an S3 path.
 
         Args:

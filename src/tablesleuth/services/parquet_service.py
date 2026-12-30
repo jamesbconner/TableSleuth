@@ -277,7 +277,7 @@ class ParquetInspector:
 
         return columns
 
-    def _extract_column_stats(
+    def _extract_column_stats(  # noqa: C901
         self, col_name: str, col_schema: Any, field: Any, col_metadata: list[Any]
     ) -> ColumnStats:
         """Extract statistics for a column from metadata.

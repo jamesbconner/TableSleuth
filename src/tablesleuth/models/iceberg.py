@@ -385,7 +385,7 @@ class PerformanceComparison:
         return (delta / self.metrics_a.files_scanned) * 100
 
     @property
-    def analysis(self) -> str:
+    def analysis(self) -> str:  # noqa: C901
         """Generate comprehensive analysis of performance differences.
 
         Considers multiple factors:

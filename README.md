@@ -31,6 +31,9 @@ Then open http://localhost:3101. There is no login, so it only accepts connectio
 computer. The API's own documentation is at http://localhost:3101/api/docs. To change ports or the
 database password, copy `.env.example` to `.env` first.
 
+Programs can also use the API directly, on port 8193. `TABLESLEUTH_API_KEY` in `.env` makes them send
+a key. It doesn't protect the web app, which adds the key by itself.
+
 `docker compose down` stops it and keeps the data.
 
 ## What is here

@@ -136,7 +136,7 @@ class DeltaForensics:
         }
 
     @staticmethod
-    def analyze_storage_waste(
+    def analyze_storage_waste(  # noqa: C901
         table: DeltaTable,
         current_version: int,
         retention_hours: int = 168,  # 7 days default
@@ -379,7 +379,7 @@ class DeltaForensics:
         return result
 
     @staticmethod
-    def analyze_zorder_effectiveness(
+    def analyze_zorder_effectiveness(  # noqa: C901
         table: DeltaTable,
         zorder_columns: list[str] | None = None,
         storage_options: dict[str, str] | None = None,
@@ -592,7 +592,7 @@ class DeltaForensics:
         }
 
     @staticmethod
-    def analyze_checkpoint_health(
+    def analyze_checkpoint_health(  # noqa: C901
         table: DeltaTable, storage_options: dict[str, str] | None = None
     ) -> dict[str, Any]:
         """Analyze checkpoint health and efficiency.
@@ -737,7 +737,7 @@ class DeltaForensics:
         }
 
     @staticmethod
-    def generate_recommendations(
+    def generate_recommendations(  # noqa: C901
         table: DeltaTable, snapshot: SnapshotInfo, storage_options: dict[str, str] | None = None
     ) -> list[dict[str, Any]]:
         """Generate actionable optimization recommendations.
@@ -965,7 +965,7 @@ class DeltaForensics:
         return recommendations
 
     @staticmethod
-    def analyze_partition_distribution(
+    def analyze_partition_distribution(  # noqa: C901
         snapshot: SnapshotInfo, partition_columns: list[str] | None = None
     ) -> dict[str, Any]:
         """Analyze partition distribution and detect skew.
@@ -1109,7 +1109,7 @@ class DeltaForensics:
         }
 
     @staticmethod
-    def track_rewrite_amplification(
+    def track_rewrite_amplification(  # noqa: C901
         table: DeltaTable, max_versions: int = 100, storage_options: dict[str, str] | None = None
     ) -> dict[str, Any]:
         """Track rewrite amplification across DML operations over time.

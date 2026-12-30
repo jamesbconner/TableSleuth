@@ -110,6 +110,7 @@ indent-width = 4
 [tool.ruff.lint]
 select = [
     "F",    # pyflakes
+    "C90",  # complexity
     "E",    # pycodestyle errors
     "W",    # pycodestyle warnings
     "UP",   # pyupgrade
@@ -121,10 +122,15 @@ select = [
     "RUF",  # ruff-specific rules
 ]
 
+# A function above this needs splitting. The ones from 0.6 carry a "noqa", which ruff reports as
+# unused once they are simple enough. Don't add new ones.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
 [tool.ruff.lint.per-file-ignores]
 # Long literals: schema JSON, ARNs and example commands read better on one line.
 "tests/**" = ["E501"]
-"resources/examples/**" = ["E501"]
+"resources/examples/**" = ["C901", "E501"]
 
 [tool.ruff.format]
 quote-style = "double"
