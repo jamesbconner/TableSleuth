@@ -10,28 +10,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from tablesleuth.config import AppConfig, CatalogConfig, GizmoConfig
 from tablesleuth.models import TableHandle
 from tablesleuth.models.file_ref import FileRef
 from tablesleuth.services.file_discovery import FileDiscoveryService
 from tablesleuth.services.formats.iceberg import IcebergAdapter
 from tablesleuth.services.parquet_service import ParquetInspector
-from tablesleuth.tui.app import TableSleuthApp
-
-
-@pytest.fixture
-def app_config() -> AppConfig:
-    """Create test app configuration."""
-    return AppConfig(
-        catalog=CatalogConfig(default=None),
-        gizmosql=GizmoConfig(),
-    )
-
-
-@pytest.fixture
-def table_handle() -> TableHandle:
-    """Create test table handle."""
-    return TableHandle(native=None, format_name="parquet")
 
 
 @pytest.fixture
@@ -45,12 +28,10 @@ class TestEndToEndSingleFile:
 
     def test_load_single_file_complete_flow(
         self,
-        app_config: AppConfig,
-        table_handle: TableHandle,
         adapter: IcebergAdapter,
         sample_parquet_file: Path,
     ) -> None:
-        """Test complete flow: discover file -> inspect -> create app."""
+        """Test complete flow: discover file -> inspect."""
         test_parquet_file = sample_parquet_file
         # Step 1: Discover file
         discovery = FileDiscoveryService()
@@ -65,17 +46,6 @@ class TestEndToEndSingleFile:
 
         assert file_info.num_rows > 0
         assert file_info.num_columns > 0
-
-        # Step 3: Create app with file
-        app = TableSleuthApp(
-            table_handle=table_handle,
-            adapter=adapter,
-            config=app_config,
-            files=files,
-        )
-
-        assert app is not None
-        assert len(app._files) == 1
 
     def test_single_file_data_flow(
         self,
@@ -112,12 +82,10 @@ class TestEndToEndDirectory:
 
     def test_load_directory_complete_flow(
         self,
-        app_config: AppConfig,
-        table_handle: TableHandle,
         adapter: IcebergAdapter,
         multi_file_directory: Path,
     ) -> None:
-        """Test complete flow: discover directory -> inspect files -> create app."""
+        """Test complete flow: discover directory -> inspect files."""
         test_dir = multi_file_directory
 
         # Step 1: Discover files in directory
@@ -131,16 +99,6 @@ class TestEndToEndDirectory:
         file_info = inspector.inspect_file(files[0].path)
 
         assert file_info is not None
-
-        # Step 3: Create app with files
-        app = TableSleuthApp(
-            table_handle=table_handle,
-            adapter=adapter,
-            config=app_config,
-            files=files,
-        )
-
-        assert len(app._files) == len(files)
 
     def test_directory_multiple_files_data_flow(
         self,
@@ -172,8 +130,6 @@ class TestEndToEndIcebergTable:
 
     def test_iceberg_table_discovery_flow(
         self,
-        app_config: AppConfig,
-        table_handle: TableHandle,
         adapter: IcebergAdapter,
     ) -> None:
         """Test Iceberg table file discovery flow."""
@@ -195,16 +151,6 @@ class TestEndToEndIcebergTable:
 
         assert len(files) == 1
         assert files[0].source == "iceberg"
-
-        # Create app with discovered files
-        app = TableSleuthApp(
-            table_handle=table_handle,
-            adapter=adapter,
-            config=app_config,
-            files=files,
-        )
-
-        assert len(app._files) == 1
 
 
 class TestEndToEndErrorHandling:
@@ -235,22 +181,6 @@ class TestEndToEndErrorHandling:
         # Nonexistent file
         with pytest.raises(FileNotFoundError):
             inspector.inspect_file("nonexistent.parquet")
-
-    def test_app_handles_empty_file_list(
-        self,
-        app_config: AppConfig,
-        table_handle: TableHandle,
-        adapter: IcebergAdapter,
-    ) -> None:
-        """Test app handles empty file list gracefully."""
-        app = TableSleuthApp(
-            table_handle=table_handle,
-            adapter=adapter,
-            config=app_config,
-            files=[],
-        )
-
-        assert len(app._files) == 0
 
 
 class TestEndToEndDataConsistency:
@@ -308,59 +238,3 @@ class TestEndToEndDataConsistency:
 
         # Schema shows logical columns (may differ for nested structures)
         assert len(file_info.schema) > 0
-
-
-class TestEndToEndAppIntegration:
-    """End-to-end tests for app integration."""
-
-    def test_app_with_inspector_integration(
-        self,
-        app_config: AppConfig,
-        table_handle: TableHandle,
-        adapter: IcebergAdapter,
-        sample_parquet_file: Path,
-    ) -> None:
-        """Test app integrates with inspector correctly."""
-        test_parquet_file = sample_parquet_file
-        # Discover and create app
-        discovery = FileDiscoveryService()
-        files = discovery.discover_from_path(test_parquet_file)
-
-        app = TableSleuthApp(
-            table_handle=table_handle,
-            adapter=adapter,
-            config=app_config,
-            files=files,
-        )
-
-        # Verify app has inspector
-        assert app._inspector is not None
-
-        # Verify inspector can inspect the file
-        file_info = app._inspector.inspect_file(files[0].path)
-        assert file_info is not None
-
-    def test_app_caching_integration(
-        self,
-        app_config: AppConfig,
-        table_handle: TableHandle,
-        adapter: IcebergAdapter,
-        sample_parquet_file: Path,
-    ) -> None:
-        """Test app caching works end-to-end."""
-        test_parquet_file = sample_parquet_file
-        discovery = FileDiscoveryService()
-        files = discovery.discover_from_path(test_parquet_file)
-
-        app = TableSleuthApp(
-            table_handle=table_handle,
-            adapter=adapter,
-            config=app_config,
-            files=files,
-        )
-
-        # Verify caches are initialized
-        assert hasattr(app, "_file_metadata_cache")
-        assert hasattr(app, "_profile_cache")
-        assert len(app._file_metadata_cache) == 0
-        assert len(app._profile_cache) == 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Example: Extract Parquet metadata programmatically.
 
-Demonstrates using ParquetInspector to extract metadata without TUI:
+Demonstrates using ParquetInspector to extract metadata:
 - Schema information
 - Row group statistics
 - Column statistics

@@ -1,4 +1,4 @@
 """TableSleuth - open table format forensics."""
 
 __all__ = ["__version__"]
-__version__ = "0.6.1"
+__version__ = "1.0.0.dev0"

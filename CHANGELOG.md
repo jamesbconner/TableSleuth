@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+Work towards 1.0, a web application that runs in Docker.
+
+### Added
+
+- Iceberg and Delta test tables written by Spark, with expected answers
+- CodeQL and Socket Security checks
+
+### Removed
+
+- Terminal interface, command line, FastAPI and Next.js web interface, and GizmoSQL profiling. All
+  remain on the `release/0.6` branch.
+- Publishing to PyPI. 0.6.1 is the last published version.
+- AWS CDK deployment of the 0.6 server
+- Iceberg metadata rewriting, which DuckDB 2 no longer needs
+
 ## [0.6.0] - 2026-02-23
 
 ### Added

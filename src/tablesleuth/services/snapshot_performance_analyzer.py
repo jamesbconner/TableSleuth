@@ -31,8 +31,6 @@ class SnapshotPerformanceAnalyzer:
             ValueError: If profiler doesn't support required methods
 
         Examples:
-            >>> from tablesleuth.services.profiling.gizmo_duckdb import GizmoDuckDbProfiler
-            >>> profiler = GizmoDuckDbProfiler(uri="grpc://localhost:31337")
             >>> analyzer = SnapshotPerformanceAnalyzer(profiler)
         """
         # Validate that profiler implements required interface

@@ -1,8 +1,10 @@
 """Unit tests for IcebergMetadataService (mocked, no Iceberg tables required)."""
 
+import sys
 from unittest.mock import Mock, patch
 
 import pytest
+from pyiceberg.io.pyarrow import PyArrowFileIO
 
 from tablesleuth.exceptions import SnapshotNotFoundError, TableLoadError
 from tablesleuth.models.iceberg import IcebergSnapshotInfo, IcebergTableInfo
@@ -518,3 +520,16 @@ class TestListSnapshots:
         assert result[0].total_delete_files == 0
         assert result[0].total_size_bytes == 1024000
         assert result[0].operation == "append"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the path fix only applies on Windows")
+@pytest.mark.parametrize(
+    ("location", "path"),
+    [
+        ("file:///D:/lake/t/v1.metadata.json", "D:/lake/t/v1.metadata.json"),
+        ("s3://bucket/t/v1.metadata.json", "bucket/t/v1.metadata.json"),
+    ],
+)
+def test_pyiceberg_opens_windows_file_uris(location, path):
+    """PyIceberg alone keeps a slash before the drive letter, which Windows rejects."""
+    assert PyArrowFileIO.parse_location(location)[2] == path
