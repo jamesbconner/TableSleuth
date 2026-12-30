@@ -3,6 +3,7 @@
 Run one with ``uv run python make.py <command>``, or without a command to see them all.
 """
 
+import io
 import json
 import os
 import shutil
@@ -161,4 +162,7 @@ def migration(message: str) -> None:
 
 
 if __name__ == "__main__":
+    # A Windows pipe can't show every symbol that the tools print.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
     cli()

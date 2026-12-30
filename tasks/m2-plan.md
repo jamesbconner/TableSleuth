@@ -74,7 +74,7 @@ table's own id changes, it was dropped and created again, and the page says so.
 
 - [x] **1. Storage.** Allowed folders, path mapping and S3 access in one service, with the PyIceberg
       `FileIO` from M0. Tests for links, `..`, Windows paths and paths inside metadata.
-- [ ] **2. Connections.** Read the catalog file, list namespaces and tables, check each catalog and
+- [x] **2. Connections.** Read the catalog file, list namespaces and tables, check each catalog and
       AWS. New rows on the Status page.
 - [ ] **3. Opening tables.** Detect and open both formats, and write the compatibility report. New test
       tables from Spark: clustering, row tracking, type widening, variant, v2 checkpoints and column
