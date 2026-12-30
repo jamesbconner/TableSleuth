@@ -7,7 +7,7 @@ name = "tablesleuth"
 version = "1.0.0.dev0"
 description = "Forensics for Parquet files and Iceberg and Delta Lake tables."
 readme = "README.md"
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.14.11,<3.15"
 license = { text = "Apache-2.0" }
 authors = [
     { name = "James Conner", email = "jamesbconner@gmail.com" }
