@@ -1,0 +1,103 @@
+{
+  "delta/clustering": {
+    "rows": 300,
+    "sum_id": 44850,
+    "live_files": 1,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      },
+      "3": {
+        "rows": 300,
+        "sum_id": 44850
+      },
+      "4": {
+        "rows": 300,
+        "sum_id": 44850
+      }
+    }
+  },
+  "delta/row_tracking": {
+    "rows": 100,
+    "sum_id": 4950,
+    "live_files": 2,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      },
+      "2": {
+        "rows": 100,
+        "sum_id": 4950
+      }
+    }
+  },
+  "delta/type_widening": {
+    "rows": 200,
+    "sum_id": 500000009900,
+    "live_files": 8,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      },
+      "4": {
+        "rows": 200,
+        "sum_id": 500000009900
+      }
+    }
+  },
+  "delta/variant": {
+    "rows": 100,
+    "sum_id": 4950,
+    "live_files": 4,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      }
+    }
+  },
+  "delta/v2_checkpoints": {
+    "rows": 500,
+    "sum_id": 124750,
+    "live_files": 10,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      },
+      "5": {
+        "rows": 500,
+        "sum_id": 124750
+      }
+    }
+  },
+  "delta/column_mapping": {
+    "rows": 200,
+    "sum_id": 19900,
+    "live_files": 6,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      },
+      "4": {
+        "rows": 200,
+        "sum_id": 19900
+      }
+    }
+  },
+  "delta/timestamp_ntz": {
+    "rows": 100,
+    "sum_id": 4950,
+    "live_files": 4,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      }
+    }
+  }
+}

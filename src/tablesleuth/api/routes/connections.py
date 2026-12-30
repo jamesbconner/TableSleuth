@@ -2,19 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query
 
+from tablesleuth.api.errors import http_error
 from tablesleuth.schemas.connections import AwsStatus, CatalogInfo
 from tablesleuth.services import connections
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 
 router = APIRouter(tags=["connections"])
-
-
-def _http_error(error: ConnectionFailedError | NotFoundError) -> HTTPException:
-    missing = isinstance(error, NotFoundError)
-    code = status.HTTP_404_NOT_FOUND if missing else status.HTTP_502_BAD_GATEWAY
-    return HTTPException(code, str(error))
 
 
 @router.get("/aws")
@@ -29,7 +24,7 @@ async def list_catalogs() -> list[CatalogInfo]:
     try:
         return await connections.list_catalogs()
     except ConnectionFailedError as exc:
-        raise _http_error(exc) from None
+        raise http_error(exc) from None
 
 
 @router.get("/catalogs/{name}/namespaces")
@@ -40,7 +35,7 @@ async def list_namespaces(
     try:
         return await connections.list_namespaces(name, parent or ())
     except (ConnectionFailedError, NotFoundError) as exc:
-        raise _http_error(exc) from None
+        raise http_error(exc) from None
 
 
 @router.get("/catalogs/{name}/tables")
@@ -49,4 +44,4 @@ async def list_tables(name: str, namespace: Annotated[list[str], Query(min_lengt
     try:
         return await connections.list_tables(name, namespace)
     except (ConnectionFailedError, NotFoundError) as exc:
-        raise _http_error(exc) from None
+        raise http_error(exc) from None

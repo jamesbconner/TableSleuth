@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Table
+         * @description Open a table and report whether TableSleuth can read it. Changes nothing.
+         */
+        post: operations["check_table_api_tables_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -238,10 +258,40 @@ export interface components {
              */
             kind: "glue" | "s3tables" | "rest" | "sqlite" | "unsupported";
         };
+        /**
+         * CatalogSource
+         * @description A table in one of the user's catalogs.
+         */
+        CatalogSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "catalog";
+            /** Catalog */
+            catalog: string;
+            /** Namespace */
+            namespace: string[];
+            /** Table */
+            table: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * PathSource
+         * @description A table's folder, or an Iceberg metadata file, on S3 or in the local tables folder.
+         */
+        PathSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "path";
+            /** Path */
+            path: string;
         };
         /**
          * ServiceStatus
@@ -269,6 +319,63 @@ export interface components {
             version: string;
             /** Services */
             services: components["schemas"]["ServiceStatus"][];
+        };
+        /**
+         * TableReport
+         * @description Whether TableSleuth can read a table, and what it found out while opening it.
+         */
+        TableReport: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "readable" | "limited" | "unreadable";
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "iceberg" | "delta";
+            /**
+             * Problems
+             * @description Why it is limited or unreadable
+             * @default []
+             */
+            problems: string[];
+            /** Format Version */
+            format_version?: string | null;
+            /**
+             * Features
+             * @description Optional parts of the format in use
+             * @default []
+             */
+            features: string[];
+            /**
+             * Last Writer
+             * @description The engine, if the table says so
+             */
+            last_writer?: string | null;
+            /**
+             * Table Id
+             * @description Changes when a table is recreated
+             */
+            table_id?: string | null;
+            /** Location */
+            location?: string | null;
+            /**
+             * Files
+             * @description Data files in the current version
+             */
+            files?: number | null;
+            /**
+             * Bytes
+             * @description Size of the current version, deletes included
+             */
+            bytes?: number | null;
+            /**
+             * Rows
+             * @description Empty when the metadata can't tell
+             */
+            rows?: number | null;
         };
         /**
          * TaskDetail
@@ -516,6 +623,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_table_api_tables_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogSource"] | components["schemas"]["PathSource"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableReport"];
                 };
             };
             /** @description Validation Error */

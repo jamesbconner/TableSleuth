@@ -2,6 +2,7 @@
 
 from typing import NoReturn
 
+from pyarrow.fs import FileSystem
 from pyiceberg.catalog.noop import NoopCatalog
 from pyiceberg.io import InputFile, OutputFile
 from pyiceberg.io.pyarrow import PyArrowFile, PyArrowFileIO
@@ -9,6 +10,7 @@ from pyiceberg.serializers import FromInputFile
 from pyiceberg.table import StaticTable
 from pyiceberg.typedef import EMPTY_DICT, Properties
 
+from tablesleuth.services.storage.aws import s3_defaults
 from tablesleuth.services.storage.paths import rules
 
 
@@ -18,6 +20,10 @@ class ReadOnlyFileIO(PyArrowFileIO):
     PyIceberg normally lets a table's own properties name the class that reads it. So always hand
     this one to the table directly.
     """
+
+    def _initialize_s3_fs(self, netloc: str | None) -> FileSystem:
+        self.properties = {**s3_defaults(self.properties), **self.properties}
+        return super()._initialize_s3_fs(netloc)
 
     def new_input(self, location: str) -> PyArrowFile:
         """Open a file for reading, wherever the table was when the location was recorded."""

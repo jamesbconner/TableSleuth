@@ -52,6 +52,8 @@ _BY_TYPE: Final[list[tuple[tuple[type[Exception], ...], str]]] = [
         ),
         NOT_REACHABLE,
     ),
+    ((FileNotFoundError,), "A file or folder of this table doesn't exist"),
+    ((PermissionError,), NO_PERMISSION),
     ((DatabaseError,), "The file can't be read as an Iceberg catalog"),
 ]
 
@@ -63,6 +65,19 @@ _BY_AWS_CODE: Final = [
     ("InvalidAccessKeyId", REFUSED),
     ("UnrecognizedClient", REFUSED),
     ("Signature", REFUSED),
+]
+
+
+# Reading from S3 fails with an OSError, where only the text says why. The first match counts.
+_BY_TEXT: Final = [
+    ("expired", EXPIRED),
+    ("INVALID_ACCESS_KEY_ID", REFUSED),
+    ("SIGNATURE", REFUSED),
+    ("ACCESS_DENIED", NO_PERMISSION),
+    ("necessary privileges", NO_PERMISSION),
+    ("HTTP status 400", "S3 refused the request. The AWS credentials may have expired"),
+    ("NETWORK_CONNECTION", NOT_REACHABLE),
+    ("Bucket", "There is no such bucket"),
 ]
 
 
@@ -80,4 +95,9 @@ def explain(error: Exception) -> str:
             return EXPIRED
         if "security token" in text or "signature" in text:
             return REFUSED
-    return next((text for types, text in _BY_TYPE if isinstance(error, types)), UNKNOWN)
+    for types, text in _BY_TYPE:
+        if isinstance(error, types):
+            return text
+    if isinstance(error, OSError):
+        return next((text for part, text in _BY_TEXT if part in str(error)), UNKNOWN)
+    return UNKNOWN

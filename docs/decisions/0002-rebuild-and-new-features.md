@@ -61,11 +61,16 @@ as planned for other tables.
 
 ## Not proven
 
-- Nothing here was tested against real AWS.
-- There are no test tables yet for variant, geometry, row lineage after an upgrade, liquid
-  clustering, or v2 checkpoints. Each feature adds its own.
-- Whether delta-rs reads liquid clustering, type widening and row tracking correctly. Its release
-  notes don't say, so M2 tests it.
+- There are no test tables yet for geometry and for row lineage after an upgrade. Each feature adds
+  its own.
+
+## Settled in M2
+
+- delta-rs lists the right files, and DuckDB reads the right rows, for Delta tables with clustering,
+  type widening, row tracking, variant, v2 checkpoints and column mapping.
+- delta-rs itself can't read the rows of a table with type widening. Rows are read with DuckDB.
+- PyIceberg 0.12.0 can't open an Iceberg table with a variant column. The compatibility report says so,
+  and Iceberg variants wait for a version that can.
 
 ## Sources
 

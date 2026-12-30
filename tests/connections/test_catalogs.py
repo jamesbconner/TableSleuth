@@ -18,7 +18,7 @@ from tablesleuth.services.connections import (
     errors,
     run,
 )
-from tablesleuth.services.storage import LocationRules, ReadOnlyFileIO
+from tablesleuth.services.storage import LocationRules, ReadOnlyFileIO, aws
 
 GLUE = "catalog:\n  lake:\n    type: glue\n"
 
@@ -95,7 +95,7 @@ async def test_glue_does_not_wait_for_minutes(catalog_file, aws_keys):
     catalog_file(GLUE)
     with catalogs.open_catalog("lake") as catalog:
         config = catalog.glue.meta.config
-    assert (config.connect_timeout, config.read_timeout) == (run.CONNECT_SECONDS, run.READ_SECONDS)
+    assert (config.connect_timeout, config.read_timeout) == (aws.CONNECT_SECONDS, aws.READ_SECONDS)
     assert config.retries["total_max_attempts"] == 2
 
 
@@ -216,7 +216,11 @@ def _refusal(code, text):
 async def test_a_rest_catalog_cannot_choose_the_reader(server):
     assert await connections.list_namespaces("server") == [["a"], ["b"]]
     with catalogs.open_catalog("server") as catalog:
-        assert type(catalog._load_file_io()) is ReadOnlyFileIO
+        table = {"py-io-impl": "x.Y", "s3.endpoint": "http://x", "s3.access-key-id": "key"}
+        reader = catalog._load_file_io(table)
+    assert type(reader) is ReadOnlyFileIO
+    assert reader.properties["s3.access-key-id"] == "key"
+    assert "s3.endpoint" not in reader.properties
 
 
 @pytest.mark.parametrize(
