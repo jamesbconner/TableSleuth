@@ -224,6 +224,7 @@ def inspect_file(self, file_path: str | Path) -> ParquetFileInfo:
     """Extract metadata from a Parquet file."""
     ...
 
+
 # Bad ✗
 def inspect_file(self, file_path):
     """Extract metadata from a Parquet file."""
@@ -241,10 +242,7 @@ Use Google-style docstrings for all public functions, classes, and modules:
 
 ```python
 def profile_single_column(
-    self,
-    view_name: str,
-    column: str,
-    filters: str | None = None
+    self, view_name: str, column: str, filters: str | None = None
 ) -> ColumnProfile:
     """Profile a single column with optional filters.
 
@@ -336,6 +334,7 @@ logger.debug("Executing query", extra={"query": query, "view": view_name})
 # tests/test_parquet_inspector.py
 import pytest
 from tablesleuth.services.parquet_service import ParquetInspector
+
 
 class TestParquetInspector:
     """Tests for ParquetInspector service."""

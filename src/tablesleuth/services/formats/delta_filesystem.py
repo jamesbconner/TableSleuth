@@ -8,13 +8,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from tablesleuth.services.formats.delta_log_parser import DeltaLogParser
 from tablesleuth.services.formats.delta_utils import get_filesystem_and_path
-
-if TYPE_CHECKING:
-    from pyarrow import fs as pafs
 
 # Runtime import for cloud storage operations
 try:

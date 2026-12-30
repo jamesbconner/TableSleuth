@@ -161,8 +161,14 @@ class SnapshotPerformanceAnalyzer:
             "sample_rows": "SELECT * FROM {table} LIMIT 1000",
             "table_stats": "SELECT COUNT(*) as row_count FROM {table}",
             "filtered_scan": "SELECT * FROM {table} WHERE {column} >= {value} LIMIT 1000",
-            "aggregation": "SELECT {column}, COUNT(*) as count FROM {table} GROUP BY {column} ORDER BY {column}",
+            "aggregation": (
+                "SELECT {column}, COUNT(*) as count FROM {table} "
+                "GROUP BY {column} ORDER BY {column}"
+            ),
             "point_lookup": "SELECT * FROM {table} WHERE {id_column} = {value} LIMIT 10",
-            "column_stats": "SELECT MIN({numeric_column}), MAX({numeric_column}), AVG({numeric_column}) FROM {table}",
+            "column_stats": (
+                "SELECT MIN({numeric_column}), MAX({numeric_column}), AVG({numeric_column}) "
+                "FROM {table}"
+            ),
             "distinct_count": "SELECT COUNT(DISTINCT {column}) FROM {table}",
         }

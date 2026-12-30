@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import Mock, patch
 
 import pyarrow.fs as pafs
-import pytest
 
 from tablesleuth.services.filesystem import FileSystem
 from tablesleuth.utils.path_utils import is_s3_path
@@ -191,7 +190,7 @@ class TestFileSystem:
     def test_s3_filesystem_initialization_with_region(self) -> None:
         """Test S3 filesystem is initialized with correct region."""
         with patch("pyarrow.fs.S3FileSystem") as mock_s3_fs:
-            fs = FileSystem(region="eu-central-1")
+            FileSystem(region="eu-central-1")
             mock_s3_fs.assert_called_once_with(region="eu-central-1")
 
     def test_open_file_local_write_mode(self, tmp_path: Path) -> None:

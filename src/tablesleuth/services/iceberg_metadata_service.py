@@ -10,6 +10,7 @@ from typing import Any
 
 from pyiceberg.catalog import load_catalog
 from pyiceberg.table import StaticTable, Table
+from pyiceberg.typedef import Properties
 
 # ---------------------------------------------------------------------------
 # Windows compatibility: fix PyIceberg's URI path parsing for local files.
@@ -22,14 +23,16 @@ from pyiceberg.table import StaticTable, Table
 # ---------------------------------------------------------------------------
 if sys.platform == "win32":
     try:
-        from pyiceberg.io.pyarrow import PyArrowFileIO as _PAFIO
+        from pyiceberg.io.pyarrow import PyArrowFileIO as _FileIO
 
         # Accessing a staticmethod via the class gives the raw function directly —
         # no .__func__ needed.
-        _orig_parse = _PAFIO.parse_location
+        _orig_parse = _FileIO.parse_location
         _WIN_DRIVE_PATH = re.compile(r"^/([A-Za-z]:/.*)")
 
-        def _win_parse_location(location: str, properties: dict | None = None) -> tuple:
+        def _win_parse_location(
+            location: str, properties: Properties | None = None
+        ) -> tuple[str, str, str]:
             if properties is None:
                 properties = {}
             scheme, netloc, path = _orig_parse(location, properties)
@@ -41,7 +44,7 @@ if sys.platform == "win32":
 
         # Must re-wrap as staticmethod so self.parse_location(...) doesn't
         # receive self as the first argument.
-        _PAFIO.parse_location = staticmethod(_win_parse_location)  # type: ignore[method-assign]
+        _FileIO.parse_location = staticmethod(_win_parse_location)  # type: ignore[method-assign]
     except Exception as _patch_err:
         logging.getLogger(__name__).warning(
             "Failed to apply Windows PyArrowFileIO path patch: %s", _patch_err
@@ -139,7 +142,8 @@ class IcebergMetadataService:
                         f"Failed to load table {table_identifier} from catalog {catalog_name}"
                     )
                     raise TableLoadError(
-                        f"Failed to load table '{table_identifier}' from catalog '{catalog_name}': {e}"
+                        f"Failed to load table '{table_identifier}' "
+                        f"from catalog '{catalog_name}': {e}"
                     ) from e
             else:
                 raise ValueError(

@@ -2,14 +2,11 @@
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, Mock, patch
-
-import pytest
+from unittest.mock import Mock
 
 from tablesleuth.models.file_ref import FileRef
 from tablesleuth.models.snapshot import SnapshotInfo
 from tablesleuth.services.delta_forensics import DeltaForensics
-from tablesleuth.services.formats.delta_log_parser import AddAction, CommitInfo, RemoveAction
 
 
 class TestAnalyzeFileSizes:

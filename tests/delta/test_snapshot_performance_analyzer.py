@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from unittest.mock import Mock
 
-import pytest
-
 from tablesleuth.models.iceberg import QueryPerformanceMetrics
 from tablesleuth.services.snapshot_performance_analyzer import (
     SnapshotPerformanceAnalyzer,
@@ -131,4 +129,4 @@ class TestSnapshotPerformanceAnalyzer:
         executed_query = call_args[0][0]
         assert "my_table" in executed_query
         assert "{table}" not in executed_query
-        assert "SELECT COUNT(*) FROM my_table" == executed_query
+        assert executed_query == "SELECT COUNT(*) FROM my_table"

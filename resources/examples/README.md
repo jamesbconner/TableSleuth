@@ -206,7 +206,7 @@ import subprocess
 result = subprocess.run(
     ["python", "resources/examples/delta_forensics.py", "s3://bucket/table/"],
     capture_output=True,
-    text=True
+    text=True,
 )
 
 # Parse output and send to monitoring system

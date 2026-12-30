@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import BinaryIO, Union
+from typing import BinaryIO
 
 import pyarrow.fs as pafs
 
@@ -93,7 +93,7 @@ class FileSystem:
         else:
             return Path(path).stat().st_size
 
-    def open_file(self, path: str, mode: str = "rb") -> Union[BinaryIO, pafs.NativeFile]:
+    def open_file(self, path: str, mode: str = "rb") -> BinaryIO | pafs.NativeFile:
         """Open file for reading.
 
         Supports local paths and S3 paths (s3://, s3a://, s3n://).

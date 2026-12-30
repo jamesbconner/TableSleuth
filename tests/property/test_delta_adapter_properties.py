@@ -3,7 +3,6 @@
 Tests universal properties of version listing, time travel, and snapshot loading.
 """
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 

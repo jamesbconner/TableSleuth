@@ -3,7 +3,6 @@
 Tests universal properties of schema change detection and evolution timeline.
 """
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 

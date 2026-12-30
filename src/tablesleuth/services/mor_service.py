@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Any
 
 from tablesleuth.models import FileRef, SnapshotInfo
 
@@ -72,5 +72,5 @@ def estimate_mor(snapshot: SnapshotInfo) -> SnapshotMorSummary:
     )
 
 
-def _partition_key(partition: dict) -> str:
+def _partition_key(partition: dict[str, Any]) -> str:
     return "|".join(f"{k}={v}" for k, v in sorted(partition.items()))

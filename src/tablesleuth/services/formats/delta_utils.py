@@ -50,23 +50,19 @@ def get_filesystem_and_path(
         # Create filesystem from URI and storage options
         filesystem, path = pafs_module.FileSystem.from_uri(table_uri)
 
-        # Apply storage options if provided
-        if storage_options:
-            # Convert storage options to PyArrow format
-            if table_uri.startswith("s3://"):
-                # S3 filesystem
-                s3_options = {}
-                if "AWS_ACCESS_KEY_ID" in storage_options:
-                    s3_options["access_key"] = storage_options["AWS_ACCESS_KEY_ID"]
-                if "AWS_SECRET_ACCESS_KEY" in storage_options:
-                    s3_options["secret_key"] = storage_options["AWS_SECRET_ACCESS_KEY"]
-                if "AWS_REGION" in storage_options:
-                    s3_options["region"] = storage_options["AWS_REGION"]
-                if "AWS_ENDPOINT_URL" in storage_options:
-                    s3_options["endpoint_override"] = storage_options["AWS_ENDPOINT_URL"]
-
-                if s3_options:
-                    filesystem = pafs_module.S3FileSystem(**s3_options)
+        # Apply storage options if provided, in PyArrow's names
+        if storage_options and table_uri.startswith("s3://"):
+            option_names = (
+                ("AWS_ACCESS_KEY_ID", "access_key"),
+                ("AWS_SECRET_ACCESS_KEY", "secret_key"),
+                ("AWS_REGION", "region"),
+                ("AWS_ENDPOINT_URL", "endpoint_override"),
+            )
+            s3_options = {
+                name: storage_options[key] for key, name in option_names if key in storage_options
+            }
+            if s3_options:
+                filesystem = pafs_module.S3FileSystem(**s3_options)
 
         return filesystem, path
     else:

@@ -338,7 +338,7 @@ class TestDeltaAdapter:
         adapter = DeltaAdapter()
         table_handle = adapter.open_table(str(temp_delta_table))
 
-        with pytest.raises(ValueError, match="Version .* is out of range"):
+        with pytest.raises(ValueError, match=r"Version .* is out of range"):
             adapter.load_snapshot(table_handle, 999)
 
     def test_load_snapshot_negative_version(self, temp_delta_table: Path) -> None:
@@ -346,7 +346,7 @@ class TestDeltaAdapter:
         adapter = DeltaAdapter()
         table_handle = adapter.open_table(str(temp_delta_table))
 
-        with pytest.raises(ValueError, match="Version .* is out of range"):
+        with pytest.raises(ValueError, match=r"Version .* is out of range"):
             adapter.load_snapshot(table_handle, -1)
 
     def test_iter_data_files(self, temp_delta_table: Path) -> None:
@@ -849,7 +849,7 @@ class TestDeltaAdapter:
         adapter = DeltaAdapter()
         table_handle = adapter.open_table(str(temp_delta_table))
 
-        with pytest.raises(ValueError, match="Version .* is out of range"):
+        with pytest.raises(ValueError, match=r"Version .* is out of range"):
             adapter.get_schema_at_version(table_handle, 999)
 
     def test_get_versions_with_metadata(self) -> None:

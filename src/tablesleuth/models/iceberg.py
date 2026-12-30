@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from pyiceberg.table import Table
 
@@ -77,6 +78,11 @@ class IcebergSnapshotInfo:
         return self.total_delete_files > 0
 
     @property
+    def deleted_records(self) -> int:
+        """Number of records removed by position and equality deletes."""
+        return self.position_deletes + self.equality_deletes
+
+    @property
     def delete_ratio(self) -> float:
         """Calculate percentage of deleted records.
 
@@ -85,8 +91,7 @@ class IcebergSnapshotInfo:
         """
         if self.total_records == 0:
             return 0.0
-        deleted = self.position_deletes + self.equality_deletes
-        return (deleted / self.total_records) * 100
+        return (self.deleted_records / self.total_records) * 100
 
     @property
     def read_amplification(self) -> float:
@@ -211,8 +216,8 @@ class IcebergSnapshotDetails:
     """
 
     snapshot_info: IcebergSnapshotInfo
-    data_files: list
-    delete_files: list
+    data_files: list[Any]
+    delete_files: list[Any]
     schema: SchemaInfo
     partition_spec: PartitionSpecInfo
     sort_order: SortOrderInfo | None
@@ -401,9 +406,6 @@ class PerformanceComparison:
             slower_name = (
                 self.table_b_name if self.execution_time_delta_pct > 0 else self.table_a_name
             )
-            faster_name = (
-                self.table_a_name if self.execution_time_delta_pct > 0 else self.table_b_name
-            )
             pct_diff = abs(self.execution_time_delta_pct)
 
             slower_metrics = self.metrics_b if self.execution_time_delta_pct > 0 else self.metrics_a
@@ -466,7 +468,7 @@ class PerformanceComparison:
                         factors.append(
                             f"  - Higher delete ratio: {slower_snapshot.delete_ratio:.1f}% vs "
                             f"{faster_snapshot.delete_ratio:.1f}% "
-                            f"({slower_snapshot.position_deletes + slower_snapshot.equality_deletes:,} deleted records)"
+                            f"({slower_snapshot.deleted_records:,} deleted records)"
                         )
 
                 # Factor 5: Record count difference
@@ -507,12 +509,13 @@ class PerformanceComparison:
                 lines.append("💡 Recommendation:")
                 if slower_snapshot.delete_ratio > 10:
                     lines.append(
-                        f"  - Consider compaction to remove {slower_snapshot.position_deletes + slower_snapshot.equality_deletes:,} "
+                        f"  - Consider compaction to remove {slower_snapshot.deleted_records:,} "
                         f"deleted records ({slower_snapshot.delete_ratio:.1f}% of table)"
                     )
                 if slower_snapshot.read_amplification > 1.5:
                     lines.append(
-                        f"  - High read amplification ({slower_snapshot.read_amplification:.2f}x) indicates "
+                        "  - High read amplification "
+                        f"({slower_snapshot.read_amplification:.2f}x) indicates "
                         f"merge-on-read overhead"
                     )
 

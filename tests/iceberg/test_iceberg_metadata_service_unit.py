@@ -239,9 +239,11 @@ class TestCompareSnapshots:
     def test_compare_snapshots_snapshot_not_found(self, service, mock_table):
         """Test comparing snapshots when one doesn't exist."""
         # Mock list_snapshots to return empty list
-        with patch.object(service, "list_snapshots", return_value=[]):
-            with pytest.raises(SnapshotNotFoundError, match="Snapshot .* not found"):
-                service.compare_snapshots(mock_table, 12345, 67890)
+        with (
+            patch.object(service, "list_snapshots", return_value=[]),
+            pytest.raises(SnapshotNotFoundError, match=r"Snapshot .* not found"),
+        ):
+            service.compare_snapshots(mock_table, 12345, 67890)
 
     def test_compare_snapshots_calculates_differences(self, service, mock_table):
         """Test snapshot comparison calculates correct differences."""

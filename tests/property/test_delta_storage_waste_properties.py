@@ -4,12 +4,10 @@ Tests universal properties of tombstone identification, storage waste calculatio
 and active-to-tombstone ratio.
 """
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tablesleuth.models.file_ref import FileRef
-from tablesleuth.models.snapshot import SnapshotInfo
 
 
 @settings(max_examples=100)
@@ -94,10 +92,7 @@ def test_property_active_to_tombstone_ratio(
     total_size = active_size + tombstone_size
 
     # Calculate expected ratio
-    if total_size > 0:
-        expected_ratio = active_size / total_size
-    else:
-        expected_ratio = 0
+    expected_ratio = active_size / total_size if total_size > 0 else 0
 
     # Property: ratio should be in valid range [0, 1]
     assert 0 <= expected_ratio <= 1
