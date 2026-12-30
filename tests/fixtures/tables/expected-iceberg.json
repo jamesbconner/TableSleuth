@@ -1,0 +1,158 @@
+{
+  "iceberg/v1_copy_on_write": {
+    "rows": 1990,
+    "sum_id": 1998955,
+    "snapshots": [
+      {
+        "id": "3613684083857161048",
+        "operation": "append",
+        "rows": 1000,
+        "sum_id": 499500
+      },
+      {
+        "id": "4405345848854519138",
+        "operation": "append",
+        "rows": 2000,
+        "sum_id": 1999000
+      },
+      {
+        "id": "4344034805557440865",
+        "operation": "overwrite",
+        "rows": 1990,
+        "sum_id": 1998955
+      }
+    ],
+    "files_by_content": {
+      "0": 4
+    }
+  },
+  "iceberg/v2_position_deletes": {
+    "rows": 2455,
+    "sum_id": 3074725,
+    "snapshots": [
+      {
+        "id": "560649661465133404",
+        "operation": "append",
+        "rows": 1000,
+        "sum_id": 499500
+      },
+      {
+        "id": "259397536461327551",
+        "operation": "append",
+        "rows": 2000,
+        "sum_id": 1999000
+      },
+      {
+        "id": "5825433678795008377",
+        "operation": "delete",
+        "rows": 1980,
+        "sum_id": 1980000
+      },
+      {
+        "id": "3946946254931165233",
+        "operation": "append",
+        "rows": 2480,
+        "sum_id": 3104750
+      },
+      {
+        "id": "5230393386561959546",
+        "operation": "delete",
+        "rows": 2455,
+        "sum_id": 3074725
+      }
+    ],
+    "files_by_content": {
+      "0": 6,
+      "1": 6
+    }
+  },
+  "iceberg/v2_evolved": {
+    "rows": 2000,
+    "sum_id": 1999000,
+    "snapshots": [
+      {
+        "id": "8745274151656104010",
+        "operation": "append",
+        "rows": 1000,
+        "sum_id": 499500
+      },
+      {
+        "id": "7060526290067530302",
+        "operation": "append",
+        "rows": 2000,
+        "sum_id": 1999000
+      }
+    ],
+    "files_by_content": {
+      "0": 25
+    }
+  },
+  "iceberg/v3_deletion_vectors": {
+    "rows": 1960,
+    "sum_id": 1960980,
+    "snapshots": [
+      {
+        "id": "2120502139886740134",
+        "operation": "append",
+        "rows": 1000,
+        "sum_id": 499500
+      },
+      {
+        "id": "7798364853950768469",
+        "operation": "append",
+        "rows": 2000,
+        "sum_id": 1999000
+      },
+      {
+        "id": "1453354282005619759",
+        "operation": "delete",
+        "rows": 1980,
+        "sum_id": 1980000
+      },
+      {
+        "id": "7649916522702192691",
+        "operation": "delete",
+        "rows": 1960,
+        "sum_id": 1960980
+      }
+    ],
+    "files_by_content": {
+      "0": 4,
+      "1": 4
+    }
+  },
+  "iceberg/v2_equality_deletes": {
+    "rows": 1997,
+    "sum_id": 1996950,
+    "snapshots": [
+      {
+        "id": "6383462362762977652",
+        "operation": "append",
+        "rows": 1000,
+        "sum_id": 499500
+      },
+      {
+        "id": "9040453212719981312",
+        "operation": "append",
+        "rows": 2000,
+        "sum_id": 1999000
+      },
+      {
+        "id": "8025303813074441013",
+        "operation": "delete",
+        "rows": 1996,
+        "sum_id": 1996945
+      },
+      {
+        "id": "2954794801612417006",
+        "operation": "append",
+        "rows": 1997,
+        "sum_id": 1996950
+      }
+    ],
+    "files_by_content": {
+      "2": 1,
+      "0": 5
+    }
+  }
+}

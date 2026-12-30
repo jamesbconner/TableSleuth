@@ -101,3 +101,6 @@ web-ui/.next/
 web-ui/out/
 web-ui/node_modules/
 web-ui/next-env.d.ts
+
+# Test tables include folders named data/
+!tests/fixtures/tables/**
