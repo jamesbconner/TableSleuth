@@ -8,6 +8,8 @@ Work towards 1.0, a web application that runs in Docker.
 
 ### Added
 
+- Docker Compose setup with the API, background worker, PostgreSQL, Redis and React app, and a page
+  showing whether they are connected
 - Iceberg and Delta test tables written by Spark, with expected answers
 - CodeQL and Socket Security checks
 

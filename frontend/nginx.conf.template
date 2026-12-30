@@ -1,0 +1,34 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_types text/css application/json application/javascript image/svg+xml;
+    gzip_min_length 1000;
+
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    # The address is in a variable so nginx looks it up again when the API container is replaced,
+    # and can start before the API does.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $api_url ${API_URL};
+
+    location /api/ {
+        proxy_pass $api_url;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # File names here change with their content.
+    location /assets/ {
+        expires 1y;
+    }
+
+    # Every other address is a page of the app.
+    location / {
+        try_files $uri /index.html;
+        expires -1;
+    }
+}

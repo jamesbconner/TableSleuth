@@ -1,0 +1,10 @@
+# Only what the image needs. Everything else, including .env files, stays out of the build.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!alembic.ini
+!alembic
+!src
+**/__pycache__
+src/tablesleuth/web

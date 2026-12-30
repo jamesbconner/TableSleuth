@@ -30,6 +30,12 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] Tools and dependencies in line with Jidou, matching pre-commit versions, Dependabot
   - [x] With the new frontend: put `javascript-typescript` back in `codeql.yml`
   - [x] Python 3.14 only: drop 3.13 from the CI matrix, `requires-python`, classifiers, and the ruff and mypy targets
+  - [x] React app: page frame, themes, error handling
+  - [x] API, worker, PostgreSQL, Redis and nginx in Compose, with health checks, Alembic and a smoke test in CI
+  - [ ] Task records, live progress over WebSocket, and the Tasks page
+  - [ ] Optional API key, layering and complexity tests, generated frontend types
+  - [ ] Celery beat, once something needs a schedule
+  - [ ] `make.py`, `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline
 - [ ] M4 Explorer

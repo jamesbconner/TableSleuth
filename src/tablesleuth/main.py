@@ -1,0 +1,38 @@
+"""The TableSleuth API."""
+
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from tablesleuth import __version__
+from tablesleuth.api.routes import health
+from tablesleuth.db.session import engine
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    """Close the database connections on shutdown."""
+    yield
+    await engine.dispose()
+
+
+def create_app() -> FastAPI:
+    """Create the FastAPI application.
+
+    Returns:
+        The application, with everything it serves under ``/api``.
+    """
+    app = FastAPI(
+        title="TableSleuth",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+    )
+    app.include_router(health.router, prefix="/api")
+    return app
+
+
+app = create_app()
