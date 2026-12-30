@@ -73,6 +73,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    # Keep in step with the Dockerfile and ci.yml.
+    "uv==0.14.0",
     "pandas>=3.1.2",
     # Testing
     "pytest>=9.2.0",
