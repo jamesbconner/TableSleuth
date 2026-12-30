@@ -1,8 +1,9 @@
 """Request and response models for tables."""
 
-from typing import Annotated, Literal
+from datetime import datetime
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
 
 TableFormat = Literal["iceberg", "delta"]
 
@@ -24,6 +25,12 @@ class PathSource(BaseModel):
 
 
 TableSource = Annotated[CatalogSource | PathSource, Field(discriminator="kind")]
+_SOURCE: TypeAdapter[CatalogSource | PathSource] = TypeAdapter(TableSource)
+
+
+def read_source(stored: dict[str, Any]) -> CatalogSource | PathSource:
+    """Read a source that was stored in the database."""
+    return _SOURCE.validate_python(stored)
 
 
 class TableReport(BaseModel):
@@ -42,3 +49,26 @@ class TableReport(BaseModel):
         default=None, description="Size of the current version, deletes included"
     )
     rows: int | None = Field(default=None, description="Empty when the metadata can't tell")
+
+
+class LibraryTable(BaseModel):
+    """A table in the library."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    source: TableSource
+    report: TableReport
+    reported_at: datetime
+    check_error: str | None = Field(description="Why the latest check could not open the table")
+    recreated_at: datetime | None = Field(
+        description="When a check last found another table under the same name"
+    )
+    created_at: datetime
+
+
+class TableChanges(BaseModel):
+    """What can be changed about a table in the library."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]

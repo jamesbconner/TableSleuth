@@ -3,6 +3,7 @@ import { NavLink } from 'react-router'
 import { ThemeToggle } from './ui/ThemeToggle'
 
 const LINKS = [
+  { to: '/tables', label: 'Tables' },
   { to: '/tasks', label: 'Tasks' },
   { to: '/status', label: 'Status' },
 ]
@@ -12,7 +13,7 @@ export function NavBar() {
     <nav className="sticky top-0 z-40 bg-gray-900 dark:bg-gray-950 text-white px-6 py-3 flex items-center gap-6">
       <span className="flex items-center gap-2 font-bold text-lg tracking-tight">
         <img src="/favicon.svg" alt="" className="h-7 w-7" />
-        TableSleuth
+        <span className="sr-only sm:not-sr-only">TableSleuth</span>
       </span>
       <div className="flex gap-4 flex-1">
         {LINKS.map(({ to, label }) => (

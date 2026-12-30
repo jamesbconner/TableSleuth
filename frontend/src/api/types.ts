@@ -5,6 +5,8 @@ type Schemas = components['schemas']
 
 export type AwsStatus = Schemas['AwsStatus']
 export type Catalog = Schemas['CatalogInfo']
+export type LibraryTable = Schemas['LibraryTable']
+export type TableSource = LibraryTable['source']
 export type SystemStatus = Schemas['SystemStatus']
 export type Task = Schemas['TaskSummary']
 export type TaskDetail = Schemas['TaskDetail']

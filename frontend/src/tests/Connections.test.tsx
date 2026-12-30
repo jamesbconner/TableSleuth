@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
+import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
 import { Connections } from '@/components/Connections'
 
@@ -14,7 +15,9 @@ afterAll(() => server.close())
 function show() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Connections />
+      <MemoryRouter>
+        <Connections />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -61,6 +64,32 @@ test('shows each catalog by itself, and checks again on request', async () => {
   fireEvent.click(button)
   expect(await screen.findByText('Connected')).toBeInTheDocument()
   expect(screen.queryByText('Expired')).not.toBeInTheDocument()
+})
+
+test('leads to the tables of each namespace, and shortens a long list', async () => {
+  const many = Array.from({ length: 12 }, (_, index) => [`n${index}`])
+  server.use(
+    http.get('/api/aws', () => HttpResponse.json({ state: 'ok', error: null })),
+    http.get('/api/catalogs', () =>
+      HttpResponse.json([
+        { name: 'my lake', kind: 'rest' },
+        { name: 'big', kind: 'glue' },
+      ]),
+    ),
+    http.get('/api/catalogs/my%20lake/namespaces', () => HttpResponse.json([['a.b']])),
+    http.get('/api/catalogs/big/namespaces', () => HttpResponse.json(many)),
+  )
+  show()
+  expect(await screen.findByRole('link', { name: 'a.b' })).toHaveAttribute(
+    'href',
+    '/tables/add?catalog=my+lake&namespace=a.b',
+  )
+  const big = within(await screen.findByRole('list', { name: 'Namespaces in big' }))
+  expect(big.getAllByRole('link')).toHaveLength(11)
+  expect(big.getByRole('link', { name: 'Show all 12' })).toHaveAttribute(
+    'href',
+    '/tables/add?catalog=big',
+  )
 })
 
 test('explains how to start when nothing is set up', async () => {

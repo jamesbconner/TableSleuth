@@ -1,0 +1,70 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { CatalogBrowser } from '@/components/CatalogBrowser'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { useAddTable } from '@/hooks/useLibrary'
+
+const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
+
+function PathForm() {
+  const [path, setPath] = useState('')
+  const add = useAddTable()
+  const navigate = useNavigate()
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    add.mutate(
+      { kind: 'path', path: path.trim() },
+      { onSuccess: (table) => navigate(`/tables/${table.id}`) },
+    )
+  }
+
+  return (
+    <form className="card mt-3 px-4 py-3" onSubmit={submit}>
+      <div className="flex flex-wrap gap-2">
+        <Input
+          aria-label="Path of the table"
+          aria-describedby="path-help"
+          placeholder="s3://bucket/folder/table"
+          className="min-w-0 flex-1 basis-64 font-mono"
+          spellCheck={false}
+          autoComplete="off"
+          maxLength={2000}
+          value={path}
+          onChange={(event) => setPath(event.target.value)}
+        />
+        <Button type="submit" disabled={!path.trim() || add.isPending}>
+          {add.isPending ? 'Checking…' : 'Add'}
+        </Button>
+      </div>
+      <p id="path-help" className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+        The folder of an Iceberg or Delta table, or an Iceberg metadata file. A local path must be
+        inside your tables folder.
+      </p>
+      {add.error && (
+        <p
+          role="alert"
+          className="mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]"
+        >
+          {add.error.message}.
+        </p>
+      )}
+    </form>
+  )
+}
+
+export default function AddTable() {
+  return (
+    <>
+      <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Add a table</h1>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+        TableSleuth checks whether it can read the table. It never changes one.
+      </p>
+      <h2 className={`${HEADING} mt-6`}>From a catalog</h2>
+      <CatalogBrowser />
+      <h2 className={`${HEADING} mt-6`}>From a path</h2>
+      <PathForm />
+    </>
+  )
+}

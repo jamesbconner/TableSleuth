@@ -1,9 +1,52 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import type { AwsStatus, Catalog } from '@/api/types'
 
 // Every check calls the user's catalogs, so it only runs when the page opens or on request.
 const ONCE = { staleTime: 60_000, retry: false, refetchOnWindowFocus: false } as const
+
+const CATALOGS = queryOptions({
+  queryKey: ['connections', 'catalogs'],
+  queryFn: () => api.get<Catalog[]>('/catalogs'),
+  ...ONCE,
+})
+
+function repeated(name: string, values: string[]) {
+  return new URLSearchParams(values.map((value) => [name, value])).toString()
+}
+
+function namespacesIn(catalog: string, parent: string[] = []) {
+  return queryOptions({
+    queryKey: ['connections', 'namespaces', catalog, ...parent],
+    queryFn: () =>
+      api.get<string[][]>(
+        `/catalogs/${encodeURIComponent(catalog)}/namespaces?${repeated('parent', parent)}`,
+      ),
+    ...ONCE,
+  })
+}
+
+export function useCatalogs() {
+  return useQuery(CATALOGS)
+}
+
+/** The namespaces directly under a parent, or the top ones. */
+export function useNamespaces(catalog: string, parent: string[], enabled: boolean) {
+  return useQuery({ ...namespacesIn(catalog, parent), enabled })
+}
+
+/** The names of the Iceberg tables in a namespace. */
+export function useCatalogTables(catalog: string, namespace: string[]) {
+  return useQuery({
+    queryKey: ['connections', 'tables', catalog, ...namespace],
+    queryFn: () =>
+      api.get<string[]>(
+        `/catalogs/${encodeURIComponent(catalog)}/tables?${repeated('namespace', namespace)}`,
+      ),
+    enabled: namespace.length > 0,
+    ...ONCE,
+  })
+}
 
 /** AWS and every catalog, each checked by itself so that a slow one doesn't hold up the others. */
 export function useConnections() {
@@ -13,17 +56,9 @@ export function useConnections() {
     queryFn: () => api.get<AwsStatus>('/aws'),
     ...ONCE,
   })
-  const catalogs = useQuery({
-    queryKey: ['connections', 'catalogs'],
-    queryFn: () => api.get<Catalog[]>('/catalogs'),
-    ...ONCE,
-  })
+  const catalogs = useCatalogs()
   const namespaces = useQueries({
-    queries: (catalogs.data ?? []).map(({ name }) => ({
-      queryKey: ['connections', 'namespaces', name],
-      queryFn: () => api.get<string[][]>(`/catalogs/${encodeURIComponent(name)}/namespaces`),
-      ...ONCE,
-    })),
+    queries: (catalogs.data ?? []).map(({ name }) => namespacesIn(name)),
   })
 
   return {

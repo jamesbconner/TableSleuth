@@ -7,6 +7,9 @@ import { ThemeProvider } from '@/stores/theme'
 
 // Loaded per route, so each page ships in its own chunk.
 const Status = lazy(() => import('@/pages/Status'))
+const Tables = lazy(() => import('@/pages/Tables'))
+const AddTable = lazy(() => import('@/pages/AddTable'))
+const TableDetail = lazy(() => import('@/pages/TableDetail'))
 const Tasks = lazy(() => import('@/pages/Tasks'))
 
 const queryClient = new QueryClient({
@@ -21,9 +24,12 @@ export default function App() {
           <ErrorBoundary>
             <Routes>
               <Route element={<Layout />}>
+                <Route path="/tables" element={<Tables />} />
+                <Route path="/tables/add" element={<AddTable />} />
+                <Route path="/tables/:id" element={<TableDetail />} />
                 <Route path="/tasks" element={<Tasks />} />
                 <Route path="/status" element={<Status />} />
-                <Route path="*" element={<Navigate to="/status" replace />} />
+                <Route path="*" element={<Navigate to="/tables" replace />} />
               </Route>
             </Routes>
           </ErrorBoundary>

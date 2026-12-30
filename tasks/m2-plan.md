@@ -80,7 +80,7 @@ table's own id changes, it was dropped and created again, and the page says so.
 - [x] **3. Opening tables.** Detect and open both formats, and write the compatibility report. New test
       tables from Spark: clustering, row tracking, type widening, variant, v2 checkpoints and column
       mapping for Delta; variant and default values for Iceberg v3.
-- [ ] **4. Library.** The database table, the API, and the Tables, Add and table pages.
+- [x] **4. Library.** The database table, the API, and the Tables, Add and table pages.
 - [ ] **5. S3 Tables.** Last run and failure reason of compaction, snapshot expiry and file cleanup,
       their settings, storage class and replication. Orphan file detection is marked as unavailable.
 

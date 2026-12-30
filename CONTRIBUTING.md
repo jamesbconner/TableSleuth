@@ -36,7 +36,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 ### Prerequisites
 
-- Python 3.14
+- Python 3.14.11 or a later 3.14, which `uv` installs
 - `uv` for dependency management
 - Git for version control
 

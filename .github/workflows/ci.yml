@@ -21,7 +21,7 @@ jobs:
           enable-cache: true
           version: "0.14.0"
 
-      # The Python version comes from .python-version.
+      # The Python version comes from requires-python in pyproject.toml.
       - name: Install dependencies
         run: uv sync --locked --extra dev
 
@@ -52,7 +52,7 @@ jobs:
           enable-cache: true
           version: "0.14.0"
 
-      # The Python version comes from .python-version.
+      # The Python version comes from requires-python in pyproject.toml.
       - name: Install dependencies
         run: uv sync --locked --extra dev
 

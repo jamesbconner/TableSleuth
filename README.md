@@ -65,6 +65,9 @@ Needs [uv](https://docs.astral.sh/uv/) and Node 26.
     npm ci --prefix frontend
     uv run python make.py check
 
+The first command also installs the uv version that this project uses. If yours is another one,
+activate `.venv` to use it.
+
 `uv run python make.py` lists the other commands. After changing what the API returns, run
 `generate-types`, so that the frontend knows about it.
 
