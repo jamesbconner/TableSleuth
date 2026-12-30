@@ -7,7 +7,7 @@ name = "tablesleuth"
 version = "1.0.0.dev0"
 description = "Forensics for Parquet files and Iceberg and Delta Lake tables."
 readme = "README.md"
-requires-python = ">=3.13,<3.15"
+requires-python = ">=3.14,<3.15"
 license = { text = "Apache-2.0" }
 authors = [
     { name = "James Conner", email = "jamesbconner@gmail.com" }
@@ -36,7 +36,6 @@ classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Database",
@@ -87,7 +86,7 @@ packages = ["src/tablesleuth"]
 # Ruff configuration
 # -----------------------
 [tool.ruff]
-target-version = "py313"
+target-version = "py314"
 src = ["src", "tests"]
 line-length = 100
 indent-width = 4
@@ -120,7 +119,7 @@ line-ending = "auto"
 # mypy configuration
 # -----------------------
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 mypy_path = "src"
 namespace_packages = true
 explicit_package_bases = true
