@@ -26,7 +26,7 @@ EXPIRED: Final = "The AWS credentials have expired. Sign in again"
 REFUSED: Final = "The credentials were not accepted"
 NO_PERMISSION: Final = "These credentials have no permission for this"
 NOT_REACHABLE: Final = "Not reachable"
-UNKNOWN: Final = "Failed for an unexpected reason. The API's log has the details"
+UNKNOWN: Final = "Failed for an unexpected reason. The log has the details"
 
 _BY_TYPE: Final[list[tuple[tuple[type[Exception], ...], str]]] = [
     ((aws.NoCredentialsError, aws.PartialCredentialsError), NO_CREDENTIALS),

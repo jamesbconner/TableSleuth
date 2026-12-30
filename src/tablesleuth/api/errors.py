@@ -1,8 +1,14 @@
 """Turns the errors of services into HTTP answers."""
 
+from typing import Final
+
 from fastapi import HTTPException, status
 
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+
+QUEUE_UNAVAILABLE: Final = HTTPException(
+    status.HTTP_503_SERVICE_UNAVAILABLE, "The task queue can't be reached"
+)
 
 
 def http_error(error: ConnectionFailedError | NotFoundError) -> HTTPException:

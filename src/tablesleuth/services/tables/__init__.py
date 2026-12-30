@@ -1,5 +1,5 @@
 """Opens Iceberg and Delta tables."""
 
-from tablesleuth.services.tables.check import check_table
+from tablesleuth.services.tables.check import OpenTable, check_table, open_table, summary_total
 
-__all__ = ["check_table"]
+__all__ = ["OpenTable", "check_table", "open_table", "summary_total"]

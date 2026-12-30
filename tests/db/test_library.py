@@ -1,11 +1,7 @@
 """Tests for the library and its endpoints. Opening tables is replaced."""
 
-import httpx2
 import pytest
-import pytest_asyncio
 
-from tablesleuth.api.dependencies import get_session
-from tablesleuth.main import app
 from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import TableReport
 from tablesleuth.services import library
@@ -13,21 +9,6 @@ from tablesleuth.services.connections import ConnectionFailedError, NotFoundErro
 from tablesleuth.services.storage import LocationRules
 
 ORDERS = {"kind": "catalog", "catalog": "lake", "namespace": ["sales"], "table": "orders"}
-
-
-@pytest_asyncio.fixture
-async def client(sessions):
-    """Call the API against the test database."""
-
-    async def session():
-        async with sessions() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = session
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client:
-        yield client
-    app.dependency_overrides.clear()
 
 
 @pytest.fixture(autouse=True)

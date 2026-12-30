@@ -196,6 +196,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/inspections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inspections
+         * @description List the newest finished inspections first. One that failed is only a failed task.
+         */
+        get: operations["list_inspections_api_tables__table_id__inspections_get"];
+        put?: never;
+        /**
+         * Start Inspection
+         * @description Start an inspection, or return the one that is active for this table.
+         */
+        post: operations["start_inspection_api_tables__table_id__inspections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tables/{table_id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Snapshots
+         * @description List the snapshots that inspections found, also those that the table has dropped since.
+         */
+        get: operations["list_snapshots_api_tables__table_id__snapshots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/maintenance": {
         parameters: {
             query?: never;
@@ -353,6 +397,46 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * InspectionInfo
+         * @description An inspection that came to an end.
+         */
+        InspectionInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Task Id
+             * @description Empty when the task's record was deleted
+             */
+            task_id: number | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "complete" | "partial" | "unreadable";
+            /**
+             * Missing
+             * @description What could not be read, and why
+             */
+            missing: string[];
+            /**
+             * Snapshot Id
+             * @description The current snapshot at that moment
+             */
+            snapshot_id: string | null;
+            /** New Snapshots */
+            new_snapshots: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Finished At
+             * Format: date-time
+             */
+            finished_at: string;
+        };
+        /**
          * LibraryTable
          * @description A table in the library.
          */
@@ -486,6 +570,58 @@ export interface components {
             ok: boolean;
             /** Error */
             error?: string | null;
+        };
+        /**
+         * SnapshotInfo
+         * @description One snapshot. A total is empty when the table's metadata doesn't say.
+         */
+        SnapshotInfo: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /**
+             * Committed At
+             * Format: date-time
+             */
+            committed_at: string;
+            /** Operation */
+            operation: string | null;
+            /** Schema Id */
+            schema_id: number | null;
+            /** Data Files */
+            data_files: number | null;
+            /** Delete Files */
+            delete_files: number | null;
+            /** Bytes */
+            bytes: number | null;
+            /**
+             * Stored Rows
+             * @description Rows in the data files, before deletes
+             */
+            stored_rows: number | null;
+            /**
+             * Rows
+             * @description Rows that are left after deletes
+             */
+            rows: number | null;
+            /**
+             * In Table
+             * @description False when the table itself no longer has it
+             */
+            in_table: boolean;
+            /** Is Current */
+            is_current: boolean;
+        };
+        /**
+         * SnapshotPage
+         * @description Some of a table's snapshots, newest first.
+         */
+        SnapshotPage: {
+            /** Total */
+            total: number;
+            /** Snapshots */
+            snapshots: components["schemas"]["SnapshotInfo"][];
         };
         /**
          * SystemStatus
@@ -997,6 +1133,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryTable"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_inspections_api_tables__table_id__inspections_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InspectionInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_inspection_api_tables__table_id__inspections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_snapshots_api_tables__table_id__snapshots_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotPage"];
                 };
             };
             /** @description Validation Error */

@@ -119,16 +119,27 @@ async def check_again(session: AsyncSession, table_id: int) -> TrackedTable:
     """
     source = read_source((await get_table(session, table_id)).source)
     await session.rollback()
-    report, error = None, None
     try:
         report = await tables.check_table(source)
     except (ConnectionFailedError, NotFoundError) as exc:
-        error = str(exc)
+        return await save_check(session, table_id, str(exc))
+    return await save_check(session, table_id, report)
 
-    # It can have been removed or renamed in the meantime.
+
+async def save_check(
+    session: AsyncSession, table_id: int, outcome: TableReport | str
+) -> TrackedTable:
+    """Keep what a check found, or why it could not open the table.
+
+    Raises:
+        NotFoundError: The table was removed from the library in the meantime.
+    """
     table = await get_table(session, table_id)
-    table.check_error = error
-    if report is not None:
+    if isinstance(outcome, str):
+        table.check_error = outcome
+    else:
+        report = outcome
+        table.check_error = None
         now = datetime.now(UTC)
         if _was_recreated(table.report, report):
             table.recreated_at = now

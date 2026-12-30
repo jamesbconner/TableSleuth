@@ -23,13 +23,20 @@ PROGRESS_INTERVAL_SECONDS: Final = 0.25
 TIME_LIMIT_SECONDS: Final = 3600.0
 
 
+class TaskFailedError(Exception):
+    """The work can't be done. The message is shown to the user, unlike that of other errors."""
+
+
+UNEXPECTED: Final = "Failed for an unexpected reason. The worker's log has the details"
+
+
 class TaskRun:
     """What a running task uses to report back."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], task_id: int) -> None:
         """Create the reporter for one task."""
-        self._sessions = sessions
-        self._task_id = task_id
+        self.sessions = sessions
+        self.task_id = task_id
         self._last_progress = float("-inf")
 
     async def progress(self, current: int, total: int, message: str) -> None:
@@ -38,13 +45,13 @@ class TaskRun:
         if current < total and now - self._last_progress < PROGRESS_INTERVAL_SECONDS:
             return
         self._last_progress = now
-        async with self._sessions() as session:
-            await tasks.set_progress(session, self._task_id, current, total, message)
+        async with self.sessions() as session:
+            await tasks.set_progress(session, self.task_id, current, total, message)
 
     async def log(self, message: str, level: LogLevel = "info") -> None:
         """Add a line to the task's log."""
-        async with self._sessions() as session:
-            await tasks.add_log(session, self._task_id, level, message)
+        async with self.sessions() as session:
+            await tasks.add_log(session, self.task_id, level, message)
 
 
 # Does the task's work, and returns a summary of the result to keep.
@@ -110,7 +117,7 @@ async def _run(task_id: int, work: Work) -> None:
                 await tasks.finish(session, task_id, TaskStatus.FAILED, message)
             elif error := working.exception():
                 logger.error("Task %d failed", task_id, exc_info=error)
-                message = str(error) or type(error).__name__
+                message = str(error) if isinstance(error, TaskFailedError) else UNEXPECTED
                 await tasks.add_log(session, task_id, "error", message)
                 await tasks.finish(session, task_id, TaskStatus.FAILED, message)
             else:

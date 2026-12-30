@@ -2,41 +2,12 @@
 
 import asyncio
 
-import httpx2
 import pytest
-import pytest_asyncio
 
-from tablesleuth.api.dependencies import get_session
 from tablesleuth.db import BackgroundTask, TaskStatus
-from tablesleuth.main import app
 from tablesleuth.services import library, tasks
 from tablesleuth.services.lost_tasks import SAME_ALLOWED, LostTaskWatch
 from tablesleuth.workers import harness
-
-
-@pytest.fixture(autouse=True)
-def queue(monkeypatch):
-    """Collect queued tasks instead of sending them to Redis."""
-    sent = []
-    monkeypatch.setattr(
-        tasks.celery_app, "send_task", lambda name, args, task_id: sent.append((name, args))
-    )
-    return sent
-
-
-@pytest_asyncio.fixture
-async def client(sessions):
-    """Call the API against the test database."""
-
-    async def session():
-        async with sessions() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = session
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client:
-        yield client
-    app.dependency_overrides.clear()
 
 
 async def _new_task(sessions) -> int:
@@ -75,7 +46,7 @@ async def test_a_task_runs_and_reports_back(sessions, queue, published):
 
 async def test_an_error_fails_the_task_and_is_logged(sessions):
     async def work(run):
-        raise ValueError("Table has no metadata")
+        raise harness.TaskFailedError("Table has no metadata")
 
     task_id = await _new_task(sessions)
     await harness._run(task_id, work)
@@ -83,6 +54,18 @@ async def test_an_error_fails_the_task_and_is_logged(sessions):
     task = await _get(sessions, task_id)
     assert (task.status, task.progress_message) == (TaskStatus.FAILED, "Table has no metadata")
     assert task.event_log[-1]["level"] == "error"
+
+
+async def test_the_text_of_an_unexpected_error_is_not_shown(sessions):
+    async def work(run):
+        raise ValueError("s3://secret")
+
+    task_id = await _new_task(sessions)
+    await harness._run(task_id, work)
+
+    task = await _get(sessions, task_id)
+    assert task.status is TaskStatus.FAILED
+    assert "secret" not in task.progress_message + str(task.event_log)
 
 
 async def test_cancelling_stops_the_work(sessions, monkeypatch):
