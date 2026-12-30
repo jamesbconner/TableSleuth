@@ -8,6 +8,14 @@ updates:
     groups:
       uv-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # s3fs pins botocore closely, so boto3 can't move alone and the whole run fails.
+      # Security updates still come through; `uv lock --upgrade` moves both together.
+      - dependency-name: "boto3"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
 
   - package-ecosystem: "npm"
     directory: "/frontend"
