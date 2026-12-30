@@ -1,9 +1,9 @@
 """Write the M0 test tables with Spark and record what Spark reads back.
 
-Usage: make_fixtures.py iceberg|delta. The two can run at the same time.
+Usage: make_fixtures.py iceberg|delta|iceberg-features|delta-features. They can run at the same time.
 
 Runs inside the Spark container. Output goes to /fixtures: one folder per table
-plus expected-<format>.json, which the DuckDB checks compare against.
+plus expected-<group>.json, which the DuckDB checks compare against.
 """
 
 import json
@@ -195,9 +195,105 @@ def make_delta() -> None:
     expected["delta/cleaned_log"]["commits_on_disk"] = commits
 
 
-FORMAT = sys.argv[1]
-{"iceberg": make_iceberg, "delta": make_delta}[FORMAT]()
-for crc in (ROOT / FORMAT).rglob(".*.crc"):
+def make_iceberg_features() -> None:
+    t = "ice.iceberg.v3_variant"
+    sql(
+        f"CREATE TABLE {t} (id BIGINT, details VARIANT) USING iceberg "
+        "TBLPROPERTIES ('format-version'='3')"
+    )
+    sql(f"INSERT INTO {t} SELECT id, parse_json(concat('{{\"n\":', id, '}}')) FROM range(0, 200)")
+    record_iceberg("v3_variant")
+    expected["iceberg/v3_variant"]["sum_n"] = sql(
+        f"SELECT sum(variant_get(details, '$.n', 'bigint')) s FROM {t}"
+    ).first()["s"]
+
+    # Rows written before the column existed get the default, which only the metadata holds.
+    t = iceberg("v3_default_values", 3)
+    sql(f"INSERT INTO {t} {rows(0, 100)}")
+    ice = spark._jvm.org.apache.iceberg
+    table = ice.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, t)
+    table.updateSchema().addColumn(
+        "level", ice.types.Types.IntegerType.get(), ice.expressions.Expressions.lit(7)
+    ).commit()
+    sql(f"REFRESH TABLE {t}")
+    sql(f"INSERT INTO {t} SELECT id, 'c', 1.0, 1 FROM range(100, 200)")
+    record_iceberg("v3_default_values")
+    expected["iceberg/v3_default_values"]["sum_level"] = sql(
+        f"SELECT sum(level) s FROM {t}"
+    ).first()["s"]
+
+    t = iceberg("v2_data_elsewhere", 2, f",'write.data.path'='{ROOT}/iceberg/elsewhere'")
+    sql(f"INSERT INTO {t} {rows(0, 200)}")
+    record_iceberg("v2_data_elsewhere")
+
+
+def delta(name: str, columns: str, properties: str = "", extra: str = "") -> str:
+    table = f"delta.`{ROOT / 'delta' / name}`"
+    sql(
+        f"CREATE TABLE {table} ({columns}) USING delta {extra} "
+        f"TBLPROPERTIES ('delta.enableDeletionVectors'='false'{properties})"
+    )
+    return table
+
+
+def make_delta_features() -> None:
+    plain = "id BIGINT, category STRING, amount DOUBLE"
+
+    t = delta("clustering", plain, extra="CLUSTER BY (category)")
+    for i in range(3):
+        sql(f"INSERT INTO {t} {rows(i * 100, (i + 1) * 100)}")
+    sql(f"OPTIMIZE {t}")
+    record_delta("clustering", [1, 3, 4])
+
+    t = delta("row_tracking", plain, ",'delta.enableRowTracking'='true'")
+    sql(f"INSERT INTO {t} {rows(0, 100)}")
+    sql(f"UPDATE {t} SET amount = 0 WHERE id < 10")
+    record_delta("row_tracking", [1, 2])
+
+    t = delta("type_widening", "id INT, amount FLOAT", ",'delta.enableTypeWidening'='true'")
+    sql(f"INSERT INTO {t} SELECT cast(id AS int), cast(id AS float) FROM range(0, 100)")
+    sql(f"ALTER TABLE {t} ALTER COLUMN id TYPE BIGINT")
+    sql(f"ALTER TABLE {t} ALTER COLUMN amount TYPE DOUBLE")
+    sql(f"INSERT INTO {t} SELECT id + 5000000000, 1.0 FROM range(0, 100)")
+    record_delta("type_widening", [1, 4])
+
+    t = delta("variant", "id BIGINT, details VARIANT")
+    sql(f"INSERT INTO {t} SELECT id, parse_json(concat('{{\"n\":', id, '}}')) FROM range(0, 100)")
+    record_delta("variant", [1])
+
+    t = delta(
+        "v2_checkpoints",
+        plain,
+        ",'delta.checkpointPolicy'='v2','delta.checkpointInterval'='2'",
+    )
+    for i in range(5):
+        sql(f"INSERT INTO {t} {rows(i * 100, (i + 1) * 100)}")
+    record_delta("v2_checkpoints", [1, 5])
+
+    t = delta("column_mapping", plain, ",'delta.columnMapping.mode'='name'")
+    sql(f"INSERT INTO {t} {rows(0, 100)}")
+    sql(f"ALTER TABLE {t} RENAME COLUMN category TO kind")
+    sql(f"ALTER TABLE {t} DROP COLUMN amount")
+    sql(f"INSERT INTO {t} SELECT id, 'new' FROM range(100, 200)")
+    record_delta("column_mapping", [1, 4])
+
+    t = delta(
+        "timestamp_ntz",
+        "id BIGINT, at TIMESTAMP_NTZ",
+        ",'delta.feature.vacuumProtocolCheck'='supported'",
+    )
+    sql(f"INSERT INTO {t} SELECT id, timestamp_ntz '2026-01-01 00:00:00' FROM range(0, 100)")
+    record_delta("timestamp_ntz", [1])
+
+
+GROUP = sys.argv[1]
+{
+    "iceberg": make_iceberg,
+    "delta": make_delta,
+    "iceberg-features": make_iceberg_features,
+    "delta-features": make_delta_features,
+}[GROUP]()
+for crc in (ROOT / GROUP.split("-")[0]).rglob(".*.crc"):
     crc.unlink()
-(ROOT / f"expected-{FORMAT}.json").write_text(json.dumps(expected, indent=2) + "\n")
+(ROOT / f"expected-{GROUP}.json").write_text(json.dumps(expected, indent=2) + "\n")
 spark.stop()

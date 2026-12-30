@@ -77,7 +77,7 @@ table's own id changes, it was dropped and created again, and the page says so.
       `FileIO` from M0. Tests for links, `..`, Windows paths and paths inside metadata.
 - [x] **2. Connections.** Read the catalog file, list namespaces and tables, check each catalog and
       AWS. New rows on the Status page.
-- [ ] **3. Opening tables.** Detect and open both formats, and write the compatibility report. New test
+- [x] **3. Opening tables.** Detect and open both formats, and write the compatibility report. New test
       tables from Spark: clustering, row tracking, type widening, variant, v2 checkpoints and column
       mapping for Delta; variant and default values for Iceberg v3.
 - [ ] **4. Library.** The database table, the API, and the Tables, Add and table pages.
@@ -93,8 +93,10 @@ then. An AWS stand-in (moto) covers S3 and Glue in CI.
   milestone is called done, 2 to 5 are tried with a read-only profile on the maintainer's PC.
 - **Temporary AWS credentials expire,** and a container can't renew a sign-in made on the PC. The
   Status page has to say so clearly.
-- **Tables with files outside their own folder.** PyIceberg should manage with path mapping, and DuckDB
-  may not. Checked in 3, so that M4 knows.
+- **Tables with files outside their own folder.** Checked in 3: PyIceberg finds them through path
+  mapping. DuckDB fails when such a table was also moved, so M4 needs a clear message for that.
+- **Paths in a Delta log.** delta-rs lists files that a table names outside its folder. M4 has to check
+  each one before it reads any.
 - **Catalogs with thousands of tables.** Lists load one namespace at a time.
 
 ## Not in M2

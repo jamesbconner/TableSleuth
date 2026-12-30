@@ -4,7 +4,8 @@ import boto3
 
 from tablesleuth.schemas.connections import AwsStatus
 from tablesleuth.services.connections.errors import ConnectionFailedError
-from tablesleuth.services.connections.run import aws_session, call
+from tablesleuth.services.connections.run import call
+from tablesleuth.services.storage.aws import aws_session
 
 
 def _identify() -> bool:

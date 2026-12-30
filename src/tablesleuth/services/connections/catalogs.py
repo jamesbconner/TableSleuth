@@ -18,6 +18,8 @@ from pyiceberg.catalog.glue import GlueCatalog
 from pyiceberg.catalog.rest import NAMESPACE_SEPARATOR_PROPERTY, PREFIX, RestCatalog
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.exceptions import NoSuchNamespaceError
+from pyiceberg.io import FileIO
+from pyiceberg.typedef import EMPTY_DICT
 from pyiceberg.utils.config import Config
 from requests import Session
 from sqlalchemy.engine import make_url
@@ -25,8 +27,9 @@ from sqlalchemy.exc import ArgumentError
 
 from tablesleuth.schemas.connections import CatalogInfo, CatalogKind
 from tablesleuth.services.connections.errors import ConnectionFailedError, NotFoundError
-from tablesleuth.services.connections.run import CONNECT_SECONDS, READ_SECONDS, aws_session, call
-from tablesleuth.services.storage import rules
+from tablesleuth.services.connections.run import call
+from tablesleuth.services.storage import ReadOnlyFileIO, rules
+from tablesleuth.services.storage.aws import CONNECT_SECONDS, READ_SECONDS, aws_session
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +37,14 @@ type Properties = dict[str, Any]
 
 # Both only shape the addresses of requests.
 SERVER_MAY_SET: Final = (PREFIX, NAMESPACE_SEPARATOR_PROPERTY)
+# Temporary credentials for one table, which some servers hand out.
+TABLE_MAY_SET: Final = (
+    "s3.access-key-id",
+    "s3.secret-access-key",
+    "s3.session-token",
+    "s3.region",
+    "client.region",
+)
 READER: Final = "tablesleuth.services.storage.ReadOnlyFileIO"
 
 
@@ -62,7 +73,31 @@ def _kind(properties: Properties) -> CatalogKind:
     return "unsupported"
 
 
-class _RestCatalog(RestCatalog):
+class _OwnReader:
+    """Makes a catalog read tables with our reader.
+
+    PyIceberg gives the reader every property of the table and its server. One names the class to
+    use, which could run any code, and others say where to connect to.
+    """
+
+    properties: Properties
+
+    def _load_file_io(
+        self, properties: Properties = EMPTY_DICT, location: str | None = None
+    ) -> FileIO:
+        sent: Properties = {key: properties[key] for key in TABLE_MAY_SET if key in properties}
+        return ReadOnlyFileIO({**self.properties, **sent})
+
+
+class _GlueCatalog(_OwnReader, GlueCatalog):
+    pass
+
+
+class _SqlCatalog(_OwnReader, SqlCatalog):
+    pass
+
+
+class _RestCatalog(_OwnReader, RestCatalog):
     """A REST catalog that doesn't trust its server, and gives up when that doesn't answer."""
 
     def _fetch_config(self) -> None:
@@ -95,7 +130,7 @@ class _RestCatalog(RestCatalog):
 
 def _open_glue(name: str, properties: Properties) -> Catalog:
     limits = {BOTOCORE_SESSION: aws_session(), "glue.max-retries": 1}
-    return GlueCatalog(name, **{**properties, **limits})
+    return _GlueCatalog(name, **{**properties, **limits})
 
 
 def _open_rest(name: str, properties: Properties) -> Catalog:
@@ -116,7 +151,7 @@ def _open_sqlite(name: str, properties: Properties) -> Catalog:
         "uri": f"sqlite:///file:{quote(path.as_posix(), safe='/:')}?mode=ro&uri=true",
         "init_catalog_tables": "false",
     }
-    return SqlCatalog(name, **{**properties, **read_only})
+    return _SqlCatalog(name, **{**properties, **read_only})
 
 
 _OPENERS: Final[dict[CatalogKind, Callable[[str, Properties], Catalog]]] = {

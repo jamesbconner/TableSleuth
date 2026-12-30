@@ -85,7 +85,10 @@ dev = [
     "mypy>=2.5.0",
     "bandit[toml]>=1.9.4",
     "pre-commit>=4.7.0",
+    # An AWS inside the tests. Flask runs its server, for libraries that boto3 mocks can't reach.
     "moto[glue,s3]>=5.2.7",
+    "flask>=3.1.3",
+    "flask-cors>=6.1.0",
 ]
 
 [project.urls]
