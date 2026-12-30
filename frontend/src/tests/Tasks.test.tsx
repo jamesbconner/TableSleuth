@@ -1,0 +1,135 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import type { Task } from '@/hooks/useTasks'
+import Tasks from '@/pages/Tasks'
+
+class FakeSocket {
+  static readonly OPEN = 1
+  static all: FakeSocket[] = []
+  readyState = 0
+  onopen?: () => void
+  onmessage?: () => void
+  onclose?: () => void
+  close = vi.fn()
+
+  constructor(readonly url: string) {
+    FakeSocket.all.push(this)
+  }
+
+  open() {
+    this.readyState = 1
+    this.onopen?.()
+  }
+}
+
+function task(changes: Partial<Task> = {}): Task {
+  return {
+    id: 1,
+    task_type: 'test',
+    status: 'running',
+    progress_current: 5,
+    progress_total: 20,
+    progress_message: 'Step 5 of 20',
+    created_at: '2026-12-30T12:00:00Z',
+    completed_at: null,
+    ...changes,
+  }
+}
+
+let tasks: Task[]
+const server = setupServer(
+  http.get('/api/tasks', () => HttpResponse.json(tasks)),
+  http.get('/api/tasks/1', () =>
+    HttpResponse.json({
+      ...tasks[0],
+      event_log: [{ time: '2026-12-30T12:00:01Z', level: 'info', message: 'Counting to 20' }],
+    }),
+  ),
+  http.post('/api/tasks/test', () => {
+    tasks = [task({ status: 'pending', progress_total: 0 })]
+    return HttpResponse.json(tasks[0], { status: 202 })
+  }),
+  http.post('/api/tasks/1/cancel', () => {
+    tasks = [task({ status: 'completed' })]
+    return HttpResponse.json({ detail: 'This task has already finished' }, { status: 409 })
+  }),
+  http.delete('/api/tasks/1', () => {
+    tasks = []
+    return new HttpResponse(null, { status: 204 })
+  }),
+)
+
+beforeAll(() => server.listen())
+beforeEach(() => {
+  tasks = [task()]
+  FakeSocket.all = []
+  vi.stubGlobal('WebSocket', FakeSocket)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  server.resetHandlers()
+})
+afterAll(() => server.close())
+
+function show() {
+  return render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <Tasks />
+    </QueryClientProvider>,
+  )
+}
+
+test('an update from the server refreshes the progress', async () => {
+  show()
+  const progress = await screen.findByRole('progressbar')
+  expect(progress).toHaveAttribute('value', '5')
+
+  act(() => FakeSocket.all[0].open())
+  tasks = [task({ progress_current: 9 })]
+  act(() => FakeSocket.all[0].onmessage?.())
+  await waitFor(() => expect(progress).toHaveAttribute('value', '9'))
+})
+
+test('a lost connection is made again, and closed with the page', async () => {
+  const { unmount } = show()
+  await screen.findByText('Running')
+  act(() => FakeSocket.all[0].onclose?.())
+  await waitFor(() => expect(FakeSocket.all).toHaveLength(2), { timeout: 3_000 })
+
+  act(() => FakeSocket.all[1].open())
+  unmount()
+  expect(FakeSocket.all[1].close).toHaveBeenCalled()
+  FakeSocket.all[1].onclose?.()
+  await new Promise((resolve) => setTimeout(resolve, 1_200))
+  expect(FakeSocket.all).toHaveLength(2)
+})
+
+test('a test task can be started from an empty list', async () => {
+  tasks = []
+  show()
+  expect(await screen.findByText(/No tasks yet/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Run a test task' }))
+  expect(await screen.findByText('Waiting')).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('the log opens on request', async () => {
+  show()
+  const card = within(await screen.findByRole('listitem', { name: 'Test task 1' }))
+  fireEvent.click(card.getByRole('button', { name: 'Show log' }))
+  expect(await card.findByText('Counting to 20')).toBeInTheDocument()
+})
+
+test('cancelling a task that has just finished explains why and shows its state', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByText('This task has already finished')).toBeInTheDocument()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  expect(await screen.findByText(/No tasks yet/)).toBeInTheDocument()
+})

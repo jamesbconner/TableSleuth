@@ -6,7 +6,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from tablesleuth import __version__
-from tablesleuth.api.routes import health
+from tablesleuth.api import websocket
+from tablesleuth.api.origin import SameOriginMiddleware
+from tablesleuth.api.routes import health, tasks
 from tablesleuth.db.session import engine
 
 
@@ -31,7 +33,10 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    app.add_middleware(SameOriginMiddleware)
     app.include_router(health.router, prefix="/api")
+    app.include_router(tasks.router, prefix="/api")
+    app.include_router(websocket.router, prefix="/api")
     return app
 
 

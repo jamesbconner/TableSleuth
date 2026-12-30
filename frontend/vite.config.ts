@@ -13,7 +13,7 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:8193',
+      '/api': { target: 'http://127.0.0.1:8193', ws: true },
     },
   },
 })

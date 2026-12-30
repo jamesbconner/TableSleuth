@@ -2,7 +2,10 @@ import clsx from 'clsx'
 import { NavLink } from 'react-router'
 import { ThemeToggle } from './ui/ThemeToggle'
 
-const LINKS = [{ to: '/status', label: 'Status' }]
+const LINKS = [
+  { to: '/tasks', label: 'Tasks' },
+  { to: '/status', label: 'Status' },
+]
 
 export function NavBar() {
   return (

@@ -21,6 +21,14 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    location /api/ws/ {
+        proxy_pass $api_url;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $http_host;
+    }
+
     # File names here change with their content.
     location /assets/ {
         expires 1y;

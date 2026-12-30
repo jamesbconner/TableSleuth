@@ -78,6 +78,13 @@ services:
   worker:
     <<: *backend
     command: celery -A tablesleuth.workers.celery_app worker --loglevel=info --concurrency=${CELERY_CONCURRENCY:-2}
+    environment:
+      <<: *backend-environment
+      # Docker stops a container with SIGTERM, on which Celery waits for its tasks until it is
+      # killed, and they are lost. On SIGQUIT it puts unfinished tasks back on the queue.
+      REMAP_SIGTERM: SIGQUIT
+    # Must be longer than worker_soft_shutdown_timeout in celery_app.py.
+    stop_grace_period: 30s
     depends_on: *backend-depends-on
     healthcheck:
       test: ["CMD-SHELL", "celery -A tablesleuth.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
