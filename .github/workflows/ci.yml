@@ -32,7 +32,7 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Type check
-        run: uv run mypy src
+        run: uv run mypy src make.py
 
       - name: Security scan
         run: uv run bandit -c pyproject.toml -r src
@@ -98,6 +98,17 @@ jobs:
       # Also checks the types: `build` runs `tsc -b` first.
       - name: Build
         run: npm run build
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          version: "0.14.0"
+
+      - name: The types for the API are current
+        run: |
+          uv sync --locked --extra dev
+          uv run python ../make.py generate-types --check
 
   # Starts the whole application the way a user does, and asks it for its status through nginx.
   compose:

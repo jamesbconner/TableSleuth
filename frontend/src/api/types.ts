@@ -1,0 +1,9 @@
+// The names the app uses for the API's types. generated.ts is written by `make.py generate-types`.
+import type { components } from './generated'
+
+type Schemas = components['schemas']
+
+export type SystemStatus = Schemas['SystemStatus']
+export type Task = Schemas['TaskSummary']
+export type TaskDetail = Schemas['TaskDetail']
+export type TaskEvent = Schemas['TaskEvent']

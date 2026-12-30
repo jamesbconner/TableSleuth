@@ -108,6 +108,6 @@ export default [
     rules: { complexity: 'off' },
   },
   {
-    ignores: ['dist/**', 'node_modules/**'],
+    ignores: ['dist/**', 'node_modules/**', 'src/api/generated.ts'],
   },
 ]

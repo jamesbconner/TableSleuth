@@ -49,25 +49,29 @@ a key. It doesn't protect the web app, which adds the key by itself.
 | `tests/fixtures/tables/` | Iceberg and Delta test tables, with the answers Spark gave for them |
 | `docs/decisions/` | Design decisions and the evidence behind them |
 | `resources/examples/` | Scripts that call the analysis code directly |
+| `make.py` | Development commands |
 | `tasks/todo.md` | Progress on 1.0 |
 
 ## Development
 
-Needs [uv](https://docs.astral.sh/uv/).
+Needs [uv](https://docs.astral.sh/uv/) and Node 26.
 
-    make install-dev
-    make check
+    uv sync --extra dev
+    npm ci --prefix frontend
+    uv run python make.py check
+
+`uv run python make.py` lists the other commands. After changing what the API returns, run
+`generate-types`, so that the frontend knows about it.
 
 The tests in `tests/db` need PostgreSQL, and are skipped without it. To run them against the one in
 `docker compose`:
 
-    docker compose exec postgres createdb -U tablesleuth tablesleuth_test
+    uv run python make.py test-db
     export TEST_DATABASE_URL=postgresql+asyncpg://tablesleuth:tablesleuth_dev_password@127.0.0.1:5434/tablesleuth_test
     uv run pytest tests/db
 
-For the frontend, `npm ci` and `npm run dev` in `frontend/` serve it at http://localhost:5174 and
-reload it as files change. It uses the API from `docker compose`.
+`npm run dev` in `frontend/` serves the frontend at http://localhost:5174 and reloads it as files change. It uses the API from `docker compose`.
 
-After changing the backend, `docker compose up --build --detach` restarts what changed.
+After changing the backend, `uv run python make.py up` restarts what changed.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. Licensed under [Apache 2.0](LICENSE).
