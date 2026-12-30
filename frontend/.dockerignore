@@ -1,0 +1,6 @@
+# Host installs and build output must not reach the image.
+node_modules
+dist
+coverage
+*.tsbuildinfo
+.env*

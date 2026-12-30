@@ -12,7 +12,7 @@ of, how it changed, and what is slowing it down.
 ## Status: 1.0 is being built
 
 Version 1.0 is a web application that runs in Docker, and `main` is where it is being built.
-**There is nothing to run on `main` yet**, only the analysis code and its tests.
+**It can't inspect tables yet.** So far it starts, and shows whether its services are connected.
 
 To use TableSleuth today, install 0.6.1, the last version published to PyPI. It has the terminal
 and web interfaces, and its documentation is on the
@@ -20,10 +20,26 @@ and web interfaces, and its documentation is on the
 
     pip install "tablesleuth[web]==0.6.1"
 
+## Running it
+
+Needs Docker with Compose.
+
+    docker compose up --build
+
+Then open http://localhost:3101. There is no login, so it only accepts connections from the same
+computer. The API's own documentation is at http://localhost:3101/api/docs. To change ports or the
+database password, copy `.env.example` to `.env` first.
+
+`docker compose down` stops it and keeps the data.
+
 ## What is here
 
 | Path | Contents |
 |---|---|
+| `frontend/` | The React app, served by nginx |
+| `src/tablesleuth/main.py`, `api/` | The FastAPI application |
+| `src/tablesleuth/workers/` | Background tasks, run by Celery |
+| `src/tablesleuth/db/`, `alembic/` | PostgreSQL tables and migrations |
 | `src/tablesleuth/services/` | Parquet, Iceberg and Delta analysis, file discovery, S3 and local storage |
 | `src/tablesleuth/models/` | The data those services return |
 | `tests/fixtures/tables/` | Iceberg and Delta test tables, with the answers Spark gave for them |
@@ -37,5 +53,10 @@ Needs [uv](https://docs.astral.sh/uv/).
 
     make install-dev
     make check
+
+For the frontend, `npm ci` and `npm run dev` in `frontend/` serve it at http://localhost:5174 and
+reload it as files change. It uses the API from `docker compose`.
+
+After changing the backend, `docker compose up --build --detach` restarts what changed.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. Licensed under [Apache 2.0](LICENSE).

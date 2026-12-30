@@ -1,0 +1,101 @@
+# TableSleuth: docker compose up --build, then open http://localhost:3101
+#
+# Ports are only open on this computer, because there is no login. They differ from Jidou's,
+# so both can run at the same time.
+
+name: tablesleuth
+
+x-backend: &backend
+  build: .
+  image: tablesleuth-backend
+  restart: unless-stopped
+  environment: &backend-environment
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tablesleuth}:${POSTGRES_PASSWORD:-tablesleuth_dev_password}@postgres:5432/${POSTGRES_DB:-tablesleuth}
+    REDIS_URL: redis://redis:6379/0
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tablesleuth}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tablesleuth_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-tablesleuth}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: the first start runs a temporary server that only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6381}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Brings the database schema up to date, then exits.
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: alembic upgrade head
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${API_PORT:-8193}:8193"
+    depends_on: &backend-depends-on
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8193/api/health', timeout=8)
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  worker:
+    <<: *backend
+    command: celery -A tablesleuth.workers.celery_app worker --loglevel=info --concurrency=${CELERY_CONCURRENCY:-2}
+    depends_on: *backend-depends-on
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A tablesleuth.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+
+  frontend:
+    build: ./frontend
+    image: tablesleuth-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3101}:80"
+    environment:
+      API_URL: http://api:8193
+
+volumes:
+  postgres_data:
+  redis_data:

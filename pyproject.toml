@@ -50,8 +50,20 @@ classifiers = [
     "Typing :: Typed",
 ]
 
-# Table format support
 dependencies = [
+    # API
+    "fastapi>=0.141.1",
+    "uvicorn[standard]>=0.52.1",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.15.0",
+    # Database
+    "sqlalchemy[asyncio]>=2.0.51",
+    "asyncpg>=0.30",
+    "alembic>=1.19.1",
+    # Background tasks
+    "celery[redis]>=5.6.3",
+    "redis>=5.2",
+    # Table formats
     "pyiceberg[s3fs,sql-sqlite,glue]>=0.12.0",
     "deltalake>=1.7.0",
     "pyarrow>=27.0.0",
@@ -67,6 +79,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "hypothesis>=6.178.0",
+    "httpx2>=2.10.0",  # used by FastAPI's test client
     # Linting, types and security. Keep in step with .pre-commit-config.yaml.
     "ruff>=0.17.8",
     "mypy>=2.5.0",
@@ -141,6 +154,7 @@ ignore_missing_imports = false
 # Per-module overrides for third-party libraries
 [[tool.mypy.overrides]]
 module = [
+    "celery.*",
     "pyiceberg.*",
     "deltalake.*",
     "boto3.*",
