@@ -25,7 +25,7 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] 0.6 metadata workarounds: none still needed
   - [x] Test tables in `tests/fixtures/tables`
   - [ ] Real S3 and Glue table (needs a table name and an AWS profile)
-- [ ] M1 Walking skeleton
+- [x] M1 Walking skeleton
   - [x] Remove the 0.6 interfaces, GizmoSQL, CDK and PyPI publishing
   - [x] Tools and dependencies in line with Jidou, matching pre-commit versions, Dependabot
   - [x] With the new frontend: put `javascript-typescript` back in `codeql.yml`
@@ -36,12 +36,13 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] Optional API key, layering and complexity checks
   - [x] Generated frontend types, checked in CI
   - [x] `make.py` in place of the Makefile
-  - [ ] Celery beat, once something needs a schedule
+  - Celery beat moved to M7, where scheduled inspections need it
   - [x] `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
 
 From M2 on, 0.6 code is rebuilt on the current libraries rather than carried over, and ten features are added: `docs/decisions/0002-rebuild-and-new-features.md`
 
 - [ ] M2 Connect to tables, compatibility report, S3 Tables status (to M5)
+  - Plan and progress: `tasks/m2-plan.md`
 - [ ] M3 Inspection pipeline
   - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
@@ -49,7 +50,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
 - [ ] M6 Profiling and performance (terminal parity), with Parquet indexes and bloom filters
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
-- [ ] M7 New abilities, with Iceberg v3 readiness
+- [ ] M7 New abilities, with Iceberg v3 readiness and scheduled inspections (Celery beat)
 - [ ] M8 Harden and release 1.0
 - [ ] M9 Host on AWS (after 1.0)
 - [ ] M10 Host on Azure, including Azure storage (after 1.0)
