@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tablesleuth.models.iceberg import (
     IcebergSnapshotInfo,
     PerformanceComparison,
@@ -657,3 +659,50 @@ class TestPerformanceComparison:
 
         analysis = comparison.analysis
         assert "similar" in analysis.lower()
+
+
+@pytest.mark.parametrize("slower_ms", [100.0, 200.0], ids=["similar speed", "slower"])
+def test_analysis_counts_deleted_records_not_delete_files(slower_ms):
+    """5 delete files hold 150 deleted records; the text must report the records."""
+
+    def snapshot(snapshot_id, delete_files, position_deletes, equality_deletes):
+        return IcebergSnapshotInfo(
+            snapshot_id=snapshot_id,
+            parent_snapshot_id=None,
+            timestamp_ms=snapshot_id,
+            operation="APPEND",
+            summary={},
+            manifest_list="",
+            schema_id=0,
+            total_records=1000,
+            total_data_files=10,
+            total_delete_files=delete_files,
+            total_size_bytes=1000,
+            position_deletes=position_deletes,
+            equality_deletes=equality_deletes,
+        )
+
+    def metrics(milliseconds):
+        return QueryPerformanceMetrics(
+            execution_time_ms=milliseconds,
+            files_scanned=10,
+            bytes_scanned=1000,
+            rows_scanned=1000,
+            rows_returned=500,
+            memory_peak_mb=1.0,
+        )
+
+    analysis = PerformanceComparison(
+        query="SELECT 1",
+        table_a_name="with_deletes" if slower_ms == 100.0 else "without",
+        table_b_name="without" if slower_ms == 100.0 else "with_deletes",
+        metrics_a=metrics(100.0),
+        metrics_b=metrics(slower_ms),
+        snapshot_a_info=snapshot(1, 5, 100, 50) if slower_ms == 100.0 else snapshot(1, 0, 0, 0),
+        snapshot_b_info=snapshot(2, 0, 0, 0) if slower_ms == 100.0 else snapshot(2, 5, 100, 50),
+    ).analysis
+
+    assert "Consider compaction to remove 150 deleted records" in analysis
+    if slower_ms == 200.0:
+        assert "(150 deleted records)" in analysis
+        assert "5 delete files" in analysis

@@ -78,6 +78,11 @@ class IcebergSnapshotInfo:
         return self.total_delete_files > 0
 
     @property
+    def deleted_records(self) -> int:
+        """Number of records removed by position and equality deletes."""
+        return self.position_deletes + self.equality_deletes
+
+    @property
     def delete_ratio(self) -> float:
         """Calculate percentage of deleted records.
 
@@ -86,8 +91,7 @@ class IcebergSnapshotInfo:
         """
         if self.total_records == 0:
             return 0.0
-        deleted = self.position_deletes + self.equality_deletes
-        return (deleted / self.total_records) * 100
+        return (self.deleted_records / self.total_records) * 100
 
     @property
     def read_amplification(self) -> float:
@@ -414,12 +418,6 @@ class PerformanceComparison:
                 self.snapshot_a_info if self.execution_time_delta_pct > 0 else self.snapshot_b_info
             )
 
-            slower_deletes = (
-                slower_snapshot.position_deletes + slower_snapshot.equality_deletes
-                if slower_snapshot
-                else 0
-            )
-
             lines.append(f"• Query is {pct_diff:.1f}% slower on {slower_name}")
 
             # Analyze contributing factors
@@ -470,7 +468,7 @@ class PerformanceComparison:
                         factors.append(
                             f"  - Higher delete ratio: {slower_snapshot.delete_ratio:.1f}% vs "
                             f"{faster_snapshot.delete_ratio:.1f}% "
-                            f"({slower_deletes:,} deleted records)"
+                            f"({slower_snapshot.deleted_records:,} deleted records)"
                         )
 
                 # Factor 5: Record count difference
@@ -511,7 +509,7 @@ class PerformanceComparison:
                 lines.append("💡 Recommendation:")
                 if slower_snapshot.delete_ratio > 10:
                     lines.append(
-                        f"  - Consider compaction to remove {slower_deletes:,} "
+                        f"  - Consider compaction to remove {slower_snapshot.deleted_records:,} "
                         f"deleted records ({slower_snapshot.delete_ratio:.1f}% of table)"
                     )
                 if slower_snapshot.read_amplification > 1.5:
