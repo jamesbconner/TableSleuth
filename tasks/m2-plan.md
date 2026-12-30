@@ -42,6 +42,7 @@ Catalogs can't be edited in the browser, so no secret passes through it.
 3. **A table never chooses its reader.** PyIceberg lets a table's own properties name the class that
    reads its files, which would skip the checks above. Tables opened through a catalog need our
    reader set explicitly too, and so do any storage addresses in their properties.
+   A REST server also sends settings, with the catalog and with each table. Only harmless ones are kept.
 4. **Every remote call has a timeout,** and runs outside the API's event loop. A catalog that hangs
    doesn't block the others.
 5. **Errors are translated:** no credentials, expired credentials, no permission, not found, not
@@ -74,7 +75,7 @@ table's own id changes, it was dropped and created again, and the page says so.
 
 - [x] **1. Storage.** Allowed folders, path mapping and S3 access in one service, with the PyIceberg
       `FileIO` from M0. Tests for links, `..`, Windows paths and paths inside metadata.
-- [ ] **2. Connections.** Read the catalog file, list namespaces and tables, check each catalog and
+- [x] **2. Connections.** Read the catalog file, list namespaces and tables, check each catalog and
       AWS. New rows on the Status page.
 - [ ] **3. Opening tables.** Detect and open both formats, and write the compatibility report. New test
       tables from Spark: clustering, row tracking, type widening, variant, v2 checkpoints and column

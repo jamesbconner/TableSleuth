@@ -85,6 +85,7 @@ dev = [
     "mypy>=2.5.0",
     "bandit[toml]>=1.9.4",
     "pre-commit>=4.7.0",
+    "moto[glue,s3]>=5.2.7",
 ]
 
 [project.urls]

@@ -11,6 +11,7 @@ Work towards 1.0, a web application that runs in Docker.
 - Docker Compose setup with the API, background worker, PostgreSQL, Redis and React app, and a page
   showing whether they are connected
 - Read-only access to local folders and S3, including tables that were written on another machine
+- Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)
 - Background tasks with live progress, a log and cancelling, and a Tasks page
 - Iceberg and Delta test tables written by Spark, with expected answers

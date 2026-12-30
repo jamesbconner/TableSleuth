@@ -30,6 +30,8 @@ test(
     expect(screen.queryByText('Database')).not.toBeInTheDocument()
 
     server.use(
+      http.get('/api/aws', () => HttpResponse.json({ state: 'not_set_up', error: null })),
+      http.get('/api/catalogs', () => HttpResponse.json([])),
       http.get('/api/status', () =>
         HttpResponse.json({
           ok: false,

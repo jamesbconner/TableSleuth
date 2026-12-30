@@ -10,7 +10,7 @@ from tablesleuth import __version__
 from tablesleuth.api import websocket
 from tablesleuth.api.api_key import ApiKeyMiddleware
 from tablesleuth.api.origin import SameOriginMiddleware
-from tablesleuth.api.routes import health, tasks
+from tablesleuth.api.routes import connections, health, tasks
 from tablesleuth.config import settings
 from tablesleuth.db.session import engine
 
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
         www_redirect=False,
     )
     app.include_router(health.router, prefix="/api")
+    app.include_router(connections.router, prefix="/api")
     app.include_router(tasks.router, prefix="/api")
     app.include_router(websocket.router, prefix="/api")
     return app
