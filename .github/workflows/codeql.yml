@@ -34,9 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Add javascript-typescript back with the 1.0 frontend: CodeQL fails when a
-        # language has no source files.
-        language: [actions, python]
+        language: [actions, javascript-typescript, python]
     steps:
       - uses: actions/checkout@v7
 
@@ -44,7 +42,7 @@ jobs:
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          # Both languages are interpreted; no build step is needed.
+          # These languages are interpreted; no build step is needed.
           build-mode: none
           queries: security-and-quality
 

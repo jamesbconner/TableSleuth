@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+
+/* Graphite Tide palette — replaces Tailwind's default gray scale with a
+   blue-black graphite neutral, and adds ocean (primary/success, saturated
+   blue), seafoam (secondary/informational, blue-green), and ember (danger/
+   attention, vivid amber) as brand accents. Overriding --color-gray-*
+   reskins every existing gray utility (the bg, text and border families) and
+   the border-color compat rule below with no per-component changes. Never
+   write a star followed by a slash inside this comment: it ends the comment
+   early and silently drops the @theme block below. The 200/400/
+   800/900/950 stops in ocean/seafoam/ember are interpolated between the
+   picked 50/100/300/500/600/700 anchors, not independently chosen.
+
+   IMPORTANT: ocean/seafoam/ember live in a plain :root block below, not in
+   this @theme block, and are referenced only via arbitrary-value syntax,
+   e.g. bg-[var(--color-ocean-500)]. On the tailwindcss and
+   at-tailwindcss-vite 4.3.3 packages used here, a custom color added to
+   @theme alongside other theme changes can silently end up with its utility
+   classes generated but its underlying --color-* definition missing from
+   the stylesheet actually served to the page (a plain curl of this file
+   shows the definition; the live page does not) -- the class resolves to a
+   transparent no-op with no console error. A plain :root declaration is
+   ordinary CSS with no Tailwind theme processing, so it does not hit that
+   path. Confirmed by reproduction; do not move these into @theme or use the
+   named utility form without retesting a cold dev server start first. */
+@theme {
+  --color-gray-50: #f5f7f9;
+  --color-gray-100: #e9edf1;
+  --color-gray-200: #d3dae1;
+  --color-gray-300: #afbac6;
+  --color-gray-400: #808f9e;
+  --color-gray-500: #5c6c7c;
+  --color-gray-600: #445261;
+  --color-gray-700: #303c49;
+  --color-gray-800: #202a35;
+  --color-gray-900: #121922;
+  --color-gray-950: #0a0f15;
+}
+
+:root {
+  --color-ocean-50: #e9f3fb;
+  --color-ocean-100: #cce5f5;
+  --color-ocean-200: #a3d0ec;
+  --color-ocean-300: #74b4e3;
+  --color-ocean-400: #4b9ad3;
+  --color-ocean-500: #1d80c4;
+  --color-ocean-600: #1868a0;
+  --color-ocean-700: #14527e;
+  --color-ocean-800: #103f60;
+  --color-ocean-900: #0c2f48;
+  --color-ocean-950: #081f30;
+
+  --color-seafoam-50: #e9f9f3;
+  --color-seafoam-100: #ccf0e2;
+  --color-seafoam-200: #9fe2c8;
+  --color-seafoam-300: #78d2af;
+  --color-seafoam-400: #4dbd92;
+  --color-seafoam-500: #22a87a;
+  --color-seafoam-600: #1b8a64;
+  --color-seafoam-700: #156d4f;
+  --color-seafoam-800: #10543d;
+  --color-seafoam-900: #0c3d2d;
+  --color-seafoam-950: #08281e;
+
+  --color-ember-50: #fdf2e7;
+  --color-ember-100: #fbe4cc;
+  --color-ember-200: #f7cda0;
+  --color-ember-300: #f0b173;
+  --color-ember-400: #e89d58;
+  --color-ember-500: #e08a3c;
+  --color-ember-600: #c06f2a;
+  --color-ember-700: #96541f;
+  --color-ember-800: #6e3d16;
+  --color-ember-900: #4a2a10;
+  --color-ember-950: #2e1a0a;
+}
+
+/* Global dark mode toggle: activates any `dark:` utility whenever the
+   element is, or is inside, something carrying a `.dark` class (applied to
+   <html> by ThemeProvider in stores/theme.tsx). Overrides Tailwind v4's
+   default prefers-color-scheme-based behavior, since the app always
+   defaults to light and switches only via the manual ThemeToggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* v4 changed the default border/divide color from gray-200 to currentColor
+   (see https://tailwindcss.com/docs/upgrade-guide#default-border-color) —
+   this is the official compat rule to preserve the old default, since this
+   codebase has many bare `border`/`border-t`/`border-b`/`divide-y` utilities
+   that never specify an explicit color and would otherwise render near-black rules. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+  .dark *,
+  .dark ::after,
+  .dark ::before,
+  .dark ::backdrop,
+  .dark ::file-selector-button {
+    border-color: var(--color-gray-700, currentColor);
+  }
+
+  /* Graphite-toned scrollbars in place of the OS default grey. Transparent
+     track lets it blend into whatever surface it sits on.
+
+     Two disjoint code paths, not a shared one with a WebKit patch on top:
+     on Chromium, merely *setting* scrollbar-width/scrollbar-color (even to
+     "auto") switches it from native scrollbars to its standard-properties
+     renderer — and that renderer's "thin" keyword is asymmetric, sizing the
+     horizontal bar to ~15px vs. ~10px vertical on Windows. There's no
+     numeric scrollbar-width value to sidestep it with. So Chromium/WebKit
+     must never see scrollbar-width/scrollbar-color at all; it's confined
+     below to browsers that lack ::-webkit-scrollbar (Firefox), which
+     doesn't have this bug. Chromium instead gets explicit, equal-thickness
+     sizing via the legacy pseudo-elements, unconditionally — Firefox simply
+     ignores unknown pseudo-elements, so both rules can coexist safely. */
+  @supports not selector(::-webkit-scrollbar) {
+    :root {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-gray-500) transparent;
+    }
+    :root.dark {
+      scrollbar-color: var(--color-gray-600) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-gray-500);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  :root.dark ::-webkit-scrollbar-thumb {
+    background-color: var(--color-gray-600);
+  }
+}
+
+@layer components {
+  /* Card/panel wrapper used for page sections. */
+  .card {
+    @apply bg-white dark:bg-gray-900 rounded-lg shadow;
+  }
+}

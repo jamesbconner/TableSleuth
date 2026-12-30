@@ -24,6 +24,11 @@ wheels/
 .installed.cfg
 *.egg
 
+# Node
+node_modules/
+*.tsbuildinfo
+frontend/coverage/
+
 # Virtual environments
 venv/
 env/

@@ -28,7 +28,7 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
 - [ ] M1 Walking skeleton
   - [x] Remove the 0.6 interfaces, GizmoSQL, CDK and PyPI publishing
   - [x] Tools and dependencies in line with Jidou, matching pre-commit versions, Dependabot
-  - [ ] With the new frontend: put `javascript-typescript` back in `codeql.yml`
+  - [x] With the new frontend: put `javascript-typescript` back in `codeql.yml`
   - [x] Python 3.14 only: drop 3.13 from the CI matrix, `requires-python`, classifiers, and the ruff and mypy targets
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline

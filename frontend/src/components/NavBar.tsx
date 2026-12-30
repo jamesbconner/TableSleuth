@@ -1,0 +1,33 @@
+import clsx from 'clsx'
+import { NavLink } from 'react-router'
+import { ThemeToggle } from './ui/ThemeToggle'
+
+const LINKS = [{ to: '/status', label: 'Status' }]
+
+export function NavBar() {
+  return (
+    <nav className="sticky top-0 z-40 bg-gray-900 dark:bg-gray-950 text-white px-6 py-3 flex items-center gap-6">
+      <span className="flex items-center gap-2 font-bold text-lg tracking-tight">
+        <img src="/favicon.svg" alt="" className="h-7 w-7" />
+        TableSleuth
+      </span>
+      <div className="flex gap-4 flex-1">
+        {LINKS.map(({ to, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              clsx(
+                'text-sm transition-colors',
+                isActive ? 'text-white font-medium' : 'text-gray-400 hover:text-white',
+              )
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
+      </div>
+      <ThemeToggle />
+    </nav>
+  )
+}
