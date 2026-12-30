@@ -21,3 +21,9 @@
 - **What happened:** The user asked what 0.6's SQLite catalog was for. I answered from one service file and proposed dropping it, without reading the 0.6 documentation or history.
 - **Rule:** Before removing or replacing something from 0.6, read its documentation, the code that uses it and the commits that added it. State the need it served, then show how 1.0 meets that need.
 - **Check:** Can I say what the user could do because of it?
+
+## The user chooses when to merge (2026-12-30)
+
+- **What happened:** I ended most reports by asking to merge, often in the same question as the next step or a plan's approval. The user answered: "I choose when to merge to main."
+- **Rule:** Report that a pull request is ready, with its check results, and leave it there. Approving a plan or asking for the next piece is not approval to merge.
+- **Check:** Did the user say to merge this pull request? If not, build the next piece on top of its branch.
