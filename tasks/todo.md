@@ -9,7 +9,7 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
 - [x] Repository: same one, 0.6 on a release branch
 - [x] PyPI: publishing stops; M1 deletes `.github/workflows/publish.yml`
 - [x] SQL console: yes, read-only, off by default (M7)
-- [x] Orphan file detection: in 1.0, report only (M7)
+- [x] Orphan file detection: in 1.0, report only (M7). Turned off for S3 Tables, which hide individual files by design
 - [x] Cloud order: AWS, then Azure, both with Terraform and guides written for a CDK user
 - [x] Python: 3.14, moving to 3.15 when PyIceberg ships wheels for it
 - [x] Approve the plan
@@ -38,15 +38,18 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] `make.py` in place of the Makefile
   - [ ] Celery beat, once something needs a schedule
   - [ ] `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
-- [ ] M2 Connect to tables
+
+From M2 on, 0.6 code is rebuilt on the current libraries rather than carried over, and ten features are added: `docs/decisions/0002-rebuild-and-new-features.md`
+
+- [ ] M2 Connect to tables, compatibility report, S3 Tables status (to M5)
 - [ ] M3 Inspection pipeline
   - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
-- [ ] M4 Explorer
-- [ ] M5 Findings and dashboard
-- [ ] M6 Profiling and performance (terminal parity)
+- [ ] M4 Explorer, with branches and tags, deletion vectors and newer types
+- [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
+- [ ] M6 Profiling and performance (terminal parity), with Parquet indexes and bloom filters
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
-- [ ] M7 New abilities
+- [ ] M7 New abilities, with Iceberg v3 readiness
 - [ ] M8 Harden and release 1.0
 - [ ] M9 Host on AWS (after 1.0)
 - [ ] M10 Host on Azure, including Azure storage (after 1.0)
