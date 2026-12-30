@@ -38,6 +38,10 @@ function table({ report, ...changes }: Changes = {}): LibraryTable {
   }
 }
 
+function source(name: string): TableSource {
+  return { kind: 'catalog', catalog: 'lake', namespace: ['sales'], table: name }
+}
+
 let library: LibraryTable[]
 const server = setupServer(
   http.get('/api/tables', () => HttpResponse.json(library)),
@@ -149,6 +153,72 @@ test('a table is found by going through a catalog, and added once', async () => 
     table: 'orders',
   })
   expect(router.state.location.search).toBe('?catalog=my+lake&namespace=a.b')
+})
+
+function haveCatalog(tables: string[]) {
+  server.use(
+    http.get('/api/catalogs', () => HttpResponse.json([{ name: 'lake', kind: 'glue' }])),
+    http.get('/api/catalogs/lake/namespaces', () => HttpResponse.json([['sales']])),
+    http.get('/api/catalogs/lake/tables', () => HttpResponse.json(tables)),
+  )
+}
+
+test('all tables of a namespace are added one by one, and failures are named', async () => {
+  library = [table({ source: source('one') })]
+  let running = 0
+  let most = 0
+  const asked: string[] = []
+  haveCatalog(['one', 'two', 'broken', 'twice', 'five'])
+  server.use(
+    http.post('/api/tables', async ({ request }) => {
+      const added = (await request.json()) as Extract<TableSource, { kind: 'catalog' }>
+      asked.push(added.table)
+      most = Math.max(most, ++running)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      running -= 1
+      if (added.table === 'broken') {
+        return HttpResponse.json({ detail: 'No permission' }, { status: 502 })
+      }
+      const created = table({ id: asked.length + 1, source: added })
+      library = [...library, created]
+      return added.table === 'twice'
+        ? HttpResponse.json({ detail: 'In the library already' }, { status: 409 })
+        : HttpResponse.json(created, { status: 201 })
+    }),
+  )
+  show('/tables/add?catalog=lake&namespace=sales')
+  fireEvent.click(await screen.findByRole('button', { name: 'Add all 4' }))
+  expect(await screen.findByText('Checking table 1 of 4…')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add five' })).toBeDisabled()
+
+  await waitFor(() => expect(screen.queryByText(/Checking table/)).not.toBeInTheDocument())
+  expect(asked).toEqual(['two', 'broken', 'twice', 'five'])
+  expect(most).toBe(1)
+  expect(screen.getAllByRole('link', { name: 'In the library' })).toHaveLength(4)
+  expect(screen.getByRole('alert')).toHaveTextContent(/^broken could not be added: No permission.$/)
+  expect(screen.getByRole('button', { name: 'Add broken' })).toBeEnabled()
+})
+
+test('adding all tables can be stopped', async () => {
+  library = []
+  let asked = 0
+  let answer = () => {}
+  haveCatalog(['one', 'two', 'three'])
+  server.use(
+    http.post('/api/tables', async () => {
+      asked += 1
+      await new Promise<void>((resolve) => (answer = resolve))
+      library = [table({ source: source('one') })]
+      return HttpResponse.json(library[0], { status: 201 })
+    }),
+  )
+  show('/tables/add?catalog=lake&namespace=sales')
+  fireEvent.click(await screen.findByRole('button', { name: 'Add all 3' }))
+  await waitFor(() => expect(asked).toBe(1))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  answer()
+  expect(await screen.findByRole('button', { name: 'Add all 2' })).toBeInTheDocument()
+  expect(asked).toBe(1)
 })
 
 test('a path that has no table says so, and a good one opens the table', async () => {

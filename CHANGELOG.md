@@ -11,7 +11,7 @@ Work towards 1.0, a web application that runs in Docker.
 - Docker Compose setup with the API, background worker, PostgreSQL, Redis and React app, and a page
   showing whether they are connected
 - Read-only access to local folders and S3, including tables that were written on another machine
-- A library of tables, added by browsing a catalog or entering a path
+- A library of tables, added one by one or a whole namespace at a time from a catalog, or by path
 - A compatibility report that says whether a table can be read, and why not
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)

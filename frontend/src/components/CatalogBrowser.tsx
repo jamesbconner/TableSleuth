@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { TableSource } from '@/api/types'
+import type { LibraryTable, TableSource } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { useCatalogs, useCatalogTables, useNamespaces } from '@/hooks/useConnections'
-import { useAddTable, useTables } from '@/hooks/useLibrary'
+import { useAddTable, useAddTables, useTables } from '@/hooks/useLibrary'
+import { catalogLink } from '@/utils/catalogLink'
 import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { sourceAddress } from '@/utils/source'
 
@@ -13,15 +14,11 @@ const NOTE = 'px-4 py-3 text-sm text-gray-600 dark:text-gray-400'
 const ROW =
   'block px-4 py-2.5 text-sm text-gray-900 hover:bg-gray-50 dark:text-gray-100 dark:hover:bg-gray-800'
 
+const ERROR = 'mt-1 text-xs text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
+
 interface Place {
   catalog: string
   namespace: string[]
-}
-
-/** The address of a place in a catalog, so that it can be bookmarked and the back button works. */
-function linkTo({ catalog, namespace }: Place): string {
-  const pairs = [['catalog', catalog], ...namespace.map((part) => ['namespace', part])]
-  return `?${new URLSearchParams(pairs)}`
 }
 
 function CatalogList() {
@@ -37,7 +34,7 @@ function CatalogList() {
     <ul className="divide-y">
       {catalogs.map(({ name, kind }) => (
         <li key={name}>
-          <Link to={linkTo({ catalog: name, namespace: [] })} className={ROW}>
+          <Link to={catalogLink(name)} className={ROW}>
             {name}{' '}
             <span className="ml-1 text-gray-500 dark:text-gray-400">{CATALOG_KINDS[kind]}</span>
           </Link>
@@ -61,7 +58,7 @@ function NamespaceList({ catalog, namespace }: Place) {
     <ul className="divide-y" aria-label="Namespaces">
       {data.map((each) => (
         <li key={each.join('\0')}>
-          <Link to={linkTo({ catalog, namespace: each })} className={ROW}>
+          <Link to={catalogLink(catalog, each)} className={ROW}>
             {each[each.length - 1]}
           </Link>
         </li>
@@ -70,10 +67,51 @@ function NamespaceList({ catalog, namespace }: Place) {
   )
 }
 
-function TableRow({ source, name }: { source: TableSource; name: string }) {
+function findIn(library: LibraryTable[] | undefined, source: TableSource) {
+  return library?.find((table) => sourceAddress(table.source) === sourceAddress(source))
+}
+
+interface AddAllProps {
+  sources: TableSource[]
+  adding: ReturnType<typeof useAddTables>
+}
+
+/** Adds every table in the list that is not in the library yet. */
+function AddAll({ sources, adding }: AddAllProps) {
+  const { data: library } = useTables()
+  const { progress, failures, start, stop } = adding
+  const missing = library ? sources.filter((source) => !findIn(library, source)) : []
+  if (!progress && missing.length < 2 && failures.length === 0) return null
+
+  return (
+    <div className="px-4 py-2 text-sm">
+      <div className="flex items-center justify-between gap-4">
+        <p role="status" className="text-gray-600 dark:text-gray-400">
+          {progress && `Checking table ${progress.current} of ${progress.total}…`}
+        </p>
+        {(progress || missing.length > 1) && (
+          <Button variant="quiet" onClick={progress ? stop : () => void start(missing)}>
+            {progress ? 'Stop' : `Add all ${missing.length}`}
+          </Button>
+        )}
+      </div>
+      {failures.length > 0 && (
+        <ul role="alert" className={`max-h-40 space-y-1 overflow-y-auto ${ERROR}`}>
+          {failures.map(({ source, message }) => (
+            <li key={sourceAddress(source)}>
+              {source.kind === 'catalog' && source.table} could not be added: {message}.
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function TableRow({ source, name, busy }: { source: TableSource; name: string; busy: boolean }) {
   const { data: library } = useTables()
   const add = useAddTable()
-  const added = library?.find((table) => sourceAddress(table.source) === sourceAddress(source))
+  const added = findIn(library, source)
 
   return (
     <li className="px-4 py-2 text-sm">
@@ -90,7 +128,7 @@ function TableRow({ source, name }: { source: TableSource; name: string }) {
           <Button
             variant="quiet"
             aria-label={`Add ${name}`}
-            disabled={add.isPending}
+            disabled={add.isPending || busy}
             onClick={() => add.mutate(source)}
           >
             {add.isPending ? 'Checking…' : 'Add'}
@@ -98,10 +136,7 @@ function TableRow({ source, name }: { source: TableSource; name: string }) {
         )}
       </div>
       {add.error && (
-        <p
-          role="alert"
-          className="mt-1 text-xs text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]"
-        >
+        <p role="alert" className={ERROR}>
           {add.error.message}.
         </p>
       )}
@@ -112,12 +147,14 @@ function TableRow({ source, name }: { source: TableSource; name: string }) {
 function TableList({ catalog, namespace }: Place) {
   const { data: tables, error } = useCatalogTables(catalog, namespace)
   const [filter, setFilter] = useState('')
+  const adding = useAddTables()
   if (error) return <p className={NOTE}>{error.message}.</p>
   if (!tables) return <p className={NOTE}>Loading tables…</p>
   if (tables.length === 0) {
     return <p className={NOTE}>There are no Iceberg tables in this namespace.</p>
   }
   const shown = tables.filter((name) => name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const sources = shown.map((table) => ({ kind: 'catalog' as const, catalog, namespace, table }))
   return (
     <>
       {tables.length > 10 && (
@@ -133,12 +170,14 @@ function TableList({ catalog, namespace }: Place) {
         </div>
       )}
       {shown.length === 0 && <p className={NOTE}>No table matches this filter.</p>}
+      <AddAll sources={sources} adding={adding} />
       <ul className="max-h-96 divide-y overflow-y-auto" aria-label="Tables">
-        {shown.map((table) => (
+        {sources.map((source) => (
           <TableRow
-            key={table}
-            name={table}
-            source={{ kind: 'catalog', catalog, namespace, table }}
+            key={source.table}
+            name={source.table}
+            source={source}
+            busy={adding.progress !== null}
           />
         ))}
       </ul>
@@ -154,7 +193,7 @@ export function CatalogBrowser() {
   const trail = catalog
     ? [catalog, ...namespace].map((label, depth) => ({
         label,
-        to: linkTo({ catalog, namespace: namespace.slice(0, depth) }),
+        to: catalogLink(catalog, namespace.slice(0, depth)),
       }))
     : []
 
@@ -165,7 +204,7 @@ export function CatalogBrowser() {
           aria-label="Place in the catalog"
           className="flex flex-wrap gap-x-2 px-4 py-2.5 text-sm"
         >
-          {[{ label: 'Catalogs', to: '?' }, ...trail].map(({ label, to }, index, all) => (
+          {[{ label: 'Catalogs', to: '/tables/add' }, ...trail].map(({ label, to }, index, all) => (
             <span key={to} className="flex gap-x-2">
               {index > 0 && <span aria-hidden>/</span>}
               {index === all.length - 1 ? (
@@ -182,8 +221,12 @@ export function CatalogBrowser() {
       {!catalog && <CatalogList />}
       {catalog && <NamespaceList catalog={catalog} namespace={namespace} />}
       {catalog && namespace.length > 0 && (
-        // A new list for each namespace, so that a filter doesn't carry over.
-        <TableList key={namespace.join('\0')} catalog={catalog} namespace={namespace} />
+        // A new list for each namespace, so that nothing carries over from the last one.
+        <TableList
+          key={[catalog, ...namespace].join('\0')}
+          catalog={catalog}
+          namespace={namespace}
+        />
       )}
     </div>
   )

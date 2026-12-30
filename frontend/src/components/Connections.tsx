@@ -2,6 +2,8 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { AwsStatus } from '@/api/types'
 import { StatusRow, type State } from '@/components/StatusRow'
 import { Button } from '@/components/ui/Button'
+import { TextLink } from '@/components/ui/TextLink'
+import { catalogLink } from '@/utils/catalogLink'
 import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { useConnections } from '@/hooks/useConnections'
 
@@ -27,6 +29,26 @@ function showCatalog(query: UseQueryResult<string[][]> | undefined): Shown {
   return { state: 'ok', text: `Connected, ${count} ${count === 1 ? 'namespace' : 'namespaces'}` }
 }
 
+const NAMESPACE_LIMIT = 10
+
+/** Leads to the tables of each namespace. */
+function NamespaceLinks({ catalog, namespaces }: { catalog: string; namespaces: string[][] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label={`Namespaces in ${catalog}`}>
+      {namespaces.slice(0, NAMESPACE_LIMIT).map((namespace) => (
+        <li key={namespace.join('\0')} className="min-w-0 break-words">
+          <TextLink to={catalogLink(catalog, namespace)}>{namespace.join('.')}</TextLink>
+        </li>
+      ))}
+      {namespaces.length > NAMESPACE_LIMIT && (
+        <li>
+          <TextLink to={catalogLink(catalog)}>Show all {namespaces.length}</TextLink>
+        </li>
+      )}
+    </ul>
+  )
+}
+
 export function Connections() {
   const { aws, catalogs, namespaces, isChecking, checkAgain } = useConnections()
 
@@ -48,7 +70,11 @@ export function Connections() {
             name={name}
             detail={CATALOG_KINDS[kind]}
             {...showCatalog(namespaces[index])}
-          />
+          >
+            {namespaces[index]?.isSuccess && namespaces[index].data.length > 0 && (
+              <NamespaceLinks catalog={name} namespaces={namespaces[index].data} />
+            )}
+          </StatusRow>
         ))}
         {catalogs.error && (
           <StatusRow name="Catalogs" state="failed" text={catalogs.error.message} />
