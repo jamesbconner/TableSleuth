@@ -1,6 +1,6 @@
 # M3: Inspection pipeline
 
-- **Status:** waiting for approval
+- **Status:** approved 2026-12-30, with all three decisions
 - **Goal:** inspect a table in the background, and remember its history, files and schemas.
 - **Done when:** inspecting a table twice reads only what is new the second time, and the file counts
   match Spark's for every test table that can be read, shown in the running application.
@@ -38,7 +38,7 @@ deletes, the page says "stored rows" and doesn't guess how many are left. Delta'
 Adding them up counts it more than once, so sizes come from the snapshot's own totals, and lists count
 each file once.
 
-## Decisions to confirm
+## Decisions
 
 1. **File lists go into PostgreSQL, not into a folder.** The first plan stored them as Parquet files on
    a volume, or in a bucket when hosted. The same Parquet data fits in a database column. That removes
