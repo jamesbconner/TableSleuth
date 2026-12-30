@@ -28,32 +28,6 @@ class TableLoadError(IcebergError):
     pass
 
 
-class CatalogError(IcebergError):
-    """Error with test catalog operations.
-
-    Raised when:
-    - Cannot create test catalog
-    - Cannot write to catalog location
-    - Catalog database is corrupted
-    - Catalog file is in use
-    """
-
-    pass
-
-
-class SnapshotRegistrationError(IcebergError):
-    """Error registering snapshot as table.
-
-    Raised when:
-    - Invalid snapshot ID
-    - Metadata file not accessible
-    - Catalog write failure
-    - Table already exists with same name
-    """
-
-    pass
-
-
 class QueryExecutionError(IcebergError):
     """Error executing query.
 

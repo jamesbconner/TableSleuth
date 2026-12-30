@@ -11,9 +11,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import TrackedTable
+from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import CatalogSource, PathSource, TableReport, read_source
 from tablesleuth.services import tables
-from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+from tablesleuth.services.connections import (
+    ConnectionFailedError,
+    NotFoundError,
+    get_maintenance,
+)
 from tablesleuth.services.storage import LocationError, rules
 
 NAME_LENGTH = 200
@@ -133,6 +138,20 @@ async def check_again(session: AsyncSession, table_id: int) -> TrackedTable:
         table.reported_at = now
     await session.commit()
     return table
+
+
+async def maintenance(session: AsyncSession, table_id: int) -> MaintenanceStatus:
+    """Return how AWS's maintenance of a table in S3 Tables is going.
+
+    Raises:
+        ConnectionFailedError: AWS can't be reached or refuses.
+        NotFoundError: The table is not in the library or not in S3 Tables.
+    """
+    source = read_source((await get_table(session, table_id)).source)
+    await session.rollback()
+    if not isinstance(source, CatalogSource):
+        raise NotFoundError("This table is not in S3 Tables")
+    return await get_maintenance(source.catalog, source.namespace, source.table)
 
 
 async def rename_table(session: AsyncSession, table_id: int, name: str) -> TrackedTable:

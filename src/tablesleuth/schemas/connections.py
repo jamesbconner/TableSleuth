@@ -1,8 +1,9 @@
 """Response models for catalogs and AWS."""
 
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 CatalogKind = Literal["glue", "s3tables", "rest", "sqlite", "unsupported"]
 
@@ -19,3 +20,37 @@ class AwsStatus(BaseModel):
 
     state: Literal["ok", "failed", "not_set_up"]
     error: str | None = None
+
+
+JobState = Literal["successful", "failed", "disabled", "not_yet_run", "unknown"]
+
+
+class MaintenanceJob(BaseModel):
+    """One kind of maintenance that AWS runs on a table."""
+
+    kind: Literal["compaction", "snapshots", "files"]
+    state: JobState
+    last_run: datetime | None = None
+    failure: str | None = Field(default=None, description="AWS's own words")
+    settings: dict[str, int | str] = Field(default={}, description="By AWS's own names")
+
+
+class Replica(BaseModel):
+    """A copy that AWS keeps in another table bucket."""
+
+    bucket: str
+    region: str
+    state: Literal["pending", "completed", "failed", "unknown"]
+    last_update: datetime | None = None
+    failure: str | None = Field(default=None, description="AWS's own words")
+
+
+class MaintenanceStatus(BaseModel):
+    """What AWS does for a table in S3 Tables, and whether it works."""
+
+    jobs: list[MaintenanceJob]
+    storage_class: str | None = None
+    replicas: list[Replica] | None = Field(
+        default=None, description="Empty without replication, and missing when that is not known"
+    )
+    problems: list[str] = Field(default=[], description="What could not be read, and why")

@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
-import type { LibraryTable, TableSource } from '@/api/types'
+import type { LibraryTable, MaintenanceStatus, TableSource } from '@/api/types'
 import AddTable from '@/pages/AddTable'
 import TableDetail from '@/pages/TableDetail'
 import Tables from '@/pages/Tables'
@@ -44,6 +44,7 @@ function source(name: string): TableSource {
 
 let library: LibraryTable[]
 const server = setupServer(
+  http.get('/api/catalogs', () => HttpResponse.json([])),
   http.get('/api/tables', () => HttpResponse.json(library)),
   http.get('/api/tables/1', () =>
     library.length > 0
@@ -235,6 +236,68 @@ test('a path that has no table says so, and a good one opens the table', async (
   fireEvent.click(add)
   await waitFor(() => expect(router.state.location.pathname).toBe('/tables/1'))
   expect(library[0].source).toEqual({ kind: 'path', path: 's3://lake/orders' })
+})
+
+test('a table in S3 Tables shows how its maintenance is going', async () => {
+  const status: MaintenanceStatus = {
+    jobs: [
+      {
+        kind: 'compaction',
+        state: 'successful',
+        last_run: '2026-12-29T23:55:40Z',
+        failure: null,
+        settings: { targetFileSizeMB: 512, newSetting: 'x' },
+      },
+      {
+        kind: 'snapshots',
+        state: 'failed',
+        last_run: '2026-12-29T23:55:40Z',
+        failure: 'Tags are not supported',
+        settings: {},
+      },
+      { kind: 'files', state: 'not_yet_run', last_run: null, failure: null, settings: {} },
+    ],
+    storage_class: null,
+    replicas: [],
+    problems: ['The storage class could not be read: No permission'],
+  }
+  let asked = 0
+  server.use(
+    http.get('/api/catalogs', () => HttpResponse.json([{ name: 'lake', kind: 's3tables' }])),
+    http.get('/api/tables/1/maintenance', () => {
+      asked += 1
+      return HttpResponse.json(status)
+    }),
+    http.post('/api/tables/1/check', () => HttpResponse.json(library[0])),
+  )
+  show('/tables/1')
+  const section = within(await screen.findByRole('region', { name: 'Maintenance by AWS' }))
+  expect(await section.findByText('Successful')).toBeInTheDocument()
+  expect(section.getByText('Target file size: 512 MB · newSetting: x')).toBeInTheDocument()
+  expect(section.getByText('Failed')).toBeInTheDocument()
+  expect(section.getByText('AWS says: Tags are not supported')).toBeInTheDocument()
+  expect(section.getByText('Not run yet')).toBeInTheDocument()
+  expect(section.getByText('Unknown')).toBeInTheDocument()
+  expect(section.getByText('None')).toBeInTheDocument()
+  expect(section.getByText(/could not be read: No permission/)).toBeInTheDocument()
+  expect(section.getByText(/^Not available/)).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  await waitFor(() => expect(asked).toBe(2))
+})
+
+test('tables in other catalogs have no maintenance section', async () => {
+  let asked = false
+  server.use(
+    http.get('/api/catalogs', () => {
+      asked = true
+      return HttpResponse.json([{ name: 'lake', kind: 'glue' }])
+    }),
+  )
+  show('/tables/1')
+  await waitFor(() => expect(asked).toBe(true))
+  expect(await screen.findByText('2,520')).toBeInTheDocument()
+  expect(screen.queryByText('Maintenance by AWS')).not.toBeInTheDocument()
 })
 
 test('an unreadable table says why, without empty numbers', async () => {

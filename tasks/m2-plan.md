@@ -81,7 +81,7 @@ table's own id changes, it was dropped and created again, and the page says so.
       tables from Spark: clustering, row tracking, type widening, variant, v2 checkpoints and column
       mapping for Delta; variant and default values for Iceberg v3.
 - [x] **4. Library.** The database table, the API, and the Tables, Add and table pages.
-- [ ] **5. S3 Tables.** Last run and failure reason of compaction, snapshot expiry and file cleanup,
+- [x] **5. S3 Tables.** Last run and failure reason of compaction, snapshot expiry and file cleanup,
       their settings, storage class and replication. Orphan file detection is marked as unavailable.
 
 Each one deletes the 0.6 code it replaces. Code that M3 to M6 still need as a reference stays until

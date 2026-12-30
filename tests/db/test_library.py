@@ -6,6 +6,7 @@ import pytest_asyncio
 
 from tablesleuth.api.dependencies import get_session
 from tablesleuth.main import app
+from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import TableReport
 from tablesleuth.services import library
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
@@ -147,3 +148,22 @@ async def test_a_table_removed_during_its_check(client, sessions, monkeypatch):
 
     monkeypatch.setattr(library.tables, "check_table", remove_meanwhile)
     assert (await client.post(f"/api/tables/{added['id']}/check")).status_code == 404
+
+
+async def test_maintenance_is_asked_for_the_table_in_the_library(client, monkeypatch):
+    asked = []
+
+    async def get_maintenance(*names):
+        asked.append(names)
+        return MaintenanceStatus(jobs=[], storage_class="STANDARD")
+
+    monkeypatch.setattr(library, "get_maintenance", get_maintenance)
+    added = await _add(client)
+    answer = await client.get(f"/api/tables/{added['id']}/maintenance")
+    assert answer.json()["storage_class"] == "STANDARD"
+    assert asked == [("lake", ["sales"], "orders")]
+
+    path = await _add(client, {"kind": "path", "path": "s3://lake/orders"})
+    assert (await client.get(f"/api/tables/{path['id']}/maintenance")).status_code == 404
+    assert (await client.get("/api/tables/99/maintenance")).status_code == 404
+    assert len(asked) == 1

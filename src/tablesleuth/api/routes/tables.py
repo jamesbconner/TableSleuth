@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import http_error
 from tablesleuth.db import TrackedTable
+from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import LibraryTable, TableChanges, TableSource
 from tablesleuth.services import library
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
@@ -47,6 +48,15 @@ async def check_table(session: Session, table_id: int) -> TrackedTable:
     try:
         return await library.check_again(session, table_id)
     except NotFoundError as exc:
+        raise http_error(exc) from None
+
+
+@router.get("/{table_id}/maintenance")
+async def get_maintenance(session: Session, table_id: int) -> MaintenanceStatus:
+    """Return how AWS's maintenance is going, for a table in S3 Tables."""
+    try:
+        return await library.maintenance(session, table_id)
+    except (ConnectionFailedError, NotFoundError) as exc:
         raise http_error(exc) from None
 
 

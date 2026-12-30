@@ -7,11 +7,13 @@ from tablesleuth.services.connections.catalogs import (
     list_tables,
 )
 from tablesleuth.services.connections.errors import ConnectionFailedError, NotFoundError
+from tablesleuth.services.connections.s3tables import get_maintenance
 
 __all__ = [
     "ConnectionFailedError",
     "NotFoundError",
     "check_aws",
+    "get_maintenance",
     "list_catalogs",
     "list_namespaces",
     "list_tables",
