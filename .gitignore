@@ -79,7 +79,6 @@ resources/debug/
 resources/docs/
 debug/
 .pyiceberg.yaml
-resources/aws-cdk/cdk.out/
 
 # Gradio
 gradio_cached_examples/
@@ -91,16 +90,10 @@ docker-compose.override.yml
 backups/
 ssl/
 
-# Web UI built artifacts (built by make build-release; not committed to git)
-# Ignore everything in web/ EXCEPT .gitkeep which preserves the empty directory
-src/tablesleuth/web/*
-!src/tablesleuth/web/.gitkeep
-
-# Next.js dev artifacts (web-ui/ source is committed, build output is not)
-web-ui/.next/
-web-ui/out/
-web-ui/node_modules/
-web-ui/next-env.d.ts
+# Local leftovers from 0.6 (these folders are only tracked on release/0.6)
+resources/aws-cdk/
+src/tablesleuth/web/
+web-ui/
 
 # Test tables include folders named data/
 !tests/fixtures/tables/**

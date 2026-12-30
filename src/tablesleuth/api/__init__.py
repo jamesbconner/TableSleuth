@@ -1,1 +1,0 @@
-"""TableSleuth FastAPI web backend."""

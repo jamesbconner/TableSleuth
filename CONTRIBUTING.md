@@ -36,10 +36,9 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 ### Prerequisites
 
-- Python 3.13 or higher
+- Python 3.14
 - `uv` for dependency management
 - Git for version control
-- Local GizmoSQL server (optional, for integration tests)
 
 ### Setting Up Development Environment
 
@@ -128,11 +127,6 @@ pytest --cov=src/tablesleuth --cov-report=html
 
 # Run specific test file
 pytest tests/test_parquet_inspector.py
-
-# Run integration tests (requires local GizmoSQL server)
-# Set TEST_GIZMOSQL_URI environment variable first
-export TEST_GIZMOSQL_URI="grpc+tls://localhost:31337"
-pytest -m integration
 ```
 
 ### 4. Check Code Quality
@@ -192,7 +186,7 @@ Closes #123
 ```
 
 ```
-fix(tui): handle missing column statistics gracefully
+fix(parquet): handle missing column statistics gracefully
 
 Display "N/A" instead of crashing when column statistics are not
 available in Parquet metadata.
@@ -236,7 +230,7 @@ def inspect_file(self, file_path):
     ...
 ```
 
-Use modern Python 3.13+ type syntax:
+Use modern Python 3.14 type syntax:
 - `list[str]` instead of `List[str]`
 - `dict[str, int]` instead of `Dict[str, int]`
 - `str | None` instead of `Optional[str]`
@@ -268,7 +262,7 @@ def profile_single_column(
         ValueError: If column doesn't exist in view
 
     Example:
-        >>> profiler = GizmoDuckDbProfiler(uri, user, password)
+        >>> profiler = FakeProfiler()
         >>> view = profiler.register_file_view(["data.parquet"])
         >>> profile = profiler.profile_single_column(view, "customer_id")
         >>> print(f"Distinct: {profile.distinct_count}")
@@ -314,7 +308,7 @@ logger.info("Inspecting file", extra={"file_path": file_path, "size_bytes": size
 logger.warning("Missing column statistics", extra={"column": column_name})
 
 # Error: Operation failures
-logger.error("Failed to connect to GizmoSQL", extra={"uri": uri}, exc_info=True)
+logger.error("Failed to load table", extra={"uri": uri}, exc_info=True)
 
 # Debug: Detailed information
 logger.debug("Executing query", extra={"query": query, "view": view_name})
@@ -406,10 +400,6 @@ pytest tests/test_parquet_inspector.py
 # Run specific test
 pytest tests/test_parquet_inspector.py::test_inspect_file_basic_metadata
 
-# Run integration tests only (requires local GizmoSQL)
-export TEST_GIZMOSQL_URI="grpc+tls://localhost:31337"
-pytest -m integration
-
 # Run with verbose output
 pytest -v
 
@@ -429,13 +419,11 @@ pytest -s
 
 When adding features, update:
 - `README.md` - If it affects quick start or overview
-- `QUICKSTART.md` - If it affects basic usage
-- `docs/USER_GUIDE.md` - For detailed user-facing changes
 
 ### Developer Documentation
 
 When adding features, update:
-- `docs/DEVELOPER_GUIDE.md` - For architecture or design changes
+- `docs/decisions/` - For architecture or design changes
 - `CONTRIBUTING.md` - For contribution process changes
 - Inline code comments - For complex implementation details
 
@@ -522,9 +510,7 @@ We follow [Semantic Versioning](https://semver.org/):
 
 ### Resources
 
-- [Developer Guide](docs/DEVELOPER_GUIDE.md) - Architecture and design
-- [User Guide](docs/USER_GUIDE.md) - Usage documentation
-- [Architecture](docs/ARCHITECTURE.md) - System architecture and technical details
+- [Decisions](docs/decisions/) - Design decisions and the evidence behind them
 - [GitHub Issues](https://github.com/jamesbconner/TableSleuth/issues) - Bug reports and features
 
 ### Communication

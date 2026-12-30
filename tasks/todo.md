@@ -26,12 +26,16 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] Test tables in `tests/fixtures/tables`
   - [ ] Real S3 and Glue table (needs a table name and an AWS profile)
 - [ ] M1 Walking skeleton
-  - [ ] Python 3.14 only: drop 3.13 from the CI matrix, `requires-python`, classifiers, and the ruff and mypy targets
+  - [x] Remove the 0.6 interfaces, GizmoSQL, CDK and PyPI publishing
+  - [ ] Tools and dependencies in line with Jidou, matching pre-commit versions, Dependabot
+  - [ ] With the new frontend: put `javascript-typescript` back in `codeql.yml`
+  - [x] Python 3.14 only: drop 3.13 from the CI matrix, `requires-python`, classifiers, and the ruff and mypy targets
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline
 - [ ] M4 Explorer
 - [ ] M5 Findings and dashboard
 - [ ] M6 Profiling and performance (terminal parity)
+  - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
 - [ ] M7 New abilities
 - [ ] M8 Harden and release 1.0
 - [ ] M9 Host on AWS (after 1.0)
@@ -40,6 +44,12 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
 ## Bugs found while planning (both reproduced on 0.6.1)
 - [ ] `DeltaAdapter.list_snapshots` replays JSON commits from version 0 and ignores checkpoints, so file counts are too low once old commits are cleaned up
 - [ ] `IcebergMetadataService.load_table` rejects every `s3://` metadata path because it uses a local `exists()` check
+- [ ] `resources/examples/delta_forensics.py` fails: it reads `SnapshotInfo.version`, which does not exist
+- [ ] `resources/examples/inspect_s3_tables.py` fails on a Windows console when it prints a tick
+
+## CodeQL baseline (2026-12-30, before the removal)
+151 alerts, 81 of them in files that stay. The path and log injection ones should start from the 0.6 API,
+so check them again once it is gone. M2 adds allowed folders before any path comes from a request again.
 
 ## Port change (2026-12-30)
 Jidou already uses 5433 and 6380 on this PC, so TableSleuth uses 5434 (Postgres) and 6381 (Redis).

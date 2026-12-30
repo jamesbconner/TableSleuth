@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tablesleuth.exceptions import CatalogError
+from tablesleuth.exceptions import CatalogError, SnapshotRegistrationError
 from tablesleuth.services.snapshot_test_manager import SnapshotTestManager
 
 
@@ -259,3 +259,17 @@ def iceberg_table_metadata_path():
     if not path:
         pytest.skip("TEST_ICEBERG_METADATA_PATH not set")
     return path
+
+
+@patch("tablesleuth.services.snapshot_test_manager.load_catalog")
+def test_register_snapshot_stops_when_existing_table_check_fails(mock_load_catalog):
+    """An error other than "not found" must not be taken to mean the name is free."""
+    catalog = mock_load_catalog.return_value
+    catalog.load_table.side_effect = Exception("permission denied")
+    manager = SnapshotTestManager(catalog_name="local")
+
+    with pytest.raises(SnapshotRegistrationError, match="permission denied"):
+        manager.register_snapshot("wh/t/metadata/v1.metadata.json", 1)
+
+    catalog.register_table.assert_not_called()
+    assert manager.get_registered_tables() == []

@@ -1,1 +1,0 @@
-"""TableSleuth CDK constructs."""

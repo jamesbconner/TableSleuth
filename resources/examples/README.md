@@ -98,7 +98,7 @@ python resources/examples/discover_parquet_files.py --catalog local --table db.t
 
 ### 5. **extract_parquet_metadata.py** - Parquet Metadata Extraction
 
-Extract comprehensive Parquet metadata programmatically without TUI.
+Extract comprehensive Parquet metadata programmatically.
 
 ```bash
 # Extract and display summary
@@ -174,7 +174,6 @@ catalog:
     type: glue
 ```
 
-See [TABLESLEUTH_SETUP.md](../TABLESLEUTH_SETUP.md) for detailed configuration.
 
 ---
 
@@ -267,9 +266,6 @@ If you get import errors, ensure TableSleuth is installed:
 ```bash
 # Install from source
 pip install -e .
-
-# Or install from PyPI
-pip install tablesleuth
 ```
 
 ### AWS Credential Errors
@@ -298,7 +294,5 @@ python -c "import yaml; yaml.safe_load(open('.pyiceberg.yaml'))"
 ## Additional Resources
 
 - [TableSleuth Documentation](../docs/)
-- [User Guide](../docs/USER_GUIDE.md)
-- [Setup Guide](../TABLESLEUTH_SETUP.md)
 - [PyIceberg Documentation](https://py.iceberg.apache.org/)
 - [Delta Lake Documentation](https://docs.delta.io/)

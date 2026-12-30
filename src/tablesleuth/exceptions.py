@@ -60,7 +60,7 @@ class QueryExecutionError(IcebergError):
     Raised when:
     - Invalid SQL syntax
     - Table not found in catalog
-    - GizmoSQL connection failure
+    - Query engine failure
     - Query timeout
     - Insufficient permissions
     """
