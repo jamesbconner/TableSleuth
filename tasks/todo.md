@@ -50,6 +50,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
 - [ ] M6 Profiling and performance (terminal parity), with Parquet indexes and bloom filters
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
+  - 0.6 registered each snapshot as a table in a local SQLite catalog, so that two versions could be queried side by side under their own names without changing the real table. 1.0 keeps that ability: two named, fixed snapshots per test, held only for the test and never written to a catalog
 - [ ] M7 New abilities, with Iceberg v3 readiness and scheduled inspections (Celery beat)
 - [ ] M8 Harden and release 1.0
 - [ ] M9 Host on AWS (after 1.0)

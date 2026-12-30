@@ -15,3 +15,9 @@
 
 - **What happened:** I promised to merge #73 only once macOS passed, but chained the merge to the exit code of `gh pr checks`. The macOS jobs had been cancelled without running, and the merge went ahead.
 - **Rule:** Before merging, read every check's result and require `pass`. Cancelled, skipped or never-started checks are not passes; report them and ask.
+
+## Find out why before proposing to remove (2026-12-30)
+
+- **What happened:** The user asked what 0.6's SQLite catalog was for. I answered from one service file and proposed dropping it, without reading the 0.6 documentation or history.
+- **Rule:** Before removing or replacing something from 0.6, read its documentation, the code that uses it and the commits that added it. State the need it served, then show how 1.0 meets that need.
+- **Check:** Can I say what the user could do because of it?
