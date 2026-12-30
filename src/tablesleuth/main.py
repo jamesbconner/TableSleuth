@@ -1,7 +1,8 @@
 """The TableSleuth API."""
 
+import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -12,13 +13,18 @@ from tablesleuth.api.api_key import ApiKeyMiddleware
 from tablesleuth.api.origin import SameOriginMiddleware
 from tablesleuth.api.routes import connections, health, tables, tasks
 from tablesleuth.config import settings
-from tablesleuth.db.session import engine
+from tablesleuth.db.session import engine, session_factory
+from tablesleuth.services.lost_tasks import LostTaskWatch
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    """Close the database connections on shutdown."""
+    """Watch for lost tasks while the API runs, and close the database connections after it."""
+    watching = asyncio.create_task(LostTaskWatch(session_factory).run())
     yield
+    watching.cancel()
+    with suppress(asyncio.CancelledError):
+        await watching
     await engine.dispose()
 
 

@@ -573,6 +573,10 @@ export interface components {
             id: number;
             /** Task Type */
             task_type: string;
+            /** Table Id */
+            table_id: number | null;
+            /** Table Name */
+            table_name: string | null;
             status: components["schemas"]["TaskStatus"];
             /** Progress Current */
             progress_current: number;
@@ -627,6 +631,10 @@ export interface components {
             id: number;
             /** Task Type */
             task_type: string;
+            /** Table Id */
+            table_id: number | null;
+            /** Table Name */
+            table_name: string | null;
             status: components["schemas"]["TaskStatus"];
             /** Progress Current */
             progress_current: number;

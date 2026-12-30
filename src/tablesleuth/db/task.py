@@ -4,11 +4,12 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any, Final
 
-from sqlalchemy import DateTime, Enum, String, Text, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, func, select
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from tablesleuth.db.base import Base
+from tablesleuth.db.tracked_table import TrackedTable
 
 
 class TaskStatus(StrEnum):
@@ -32,6 +33,10 @@ class BackgroundTask(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     celery_task_id: Mapped[str] = mapped_column(String(36), unique=True)
     task_type: Mapped[str] = mapped_column(String(50))
+    # The table it works on, if any. Removing the table deletes the task, which also stops it.
+    table_id: Mapped[int | None] = mapped_column(
+        ForeignKey(TrackedTable.id, ondelete="CASCADE"), index=True
+    )
     status: Mapped[TaskStatus] = mapped_column(
         # Stored as text, so adding a status needs no migration.
         Enum(
@@ -50,3 +55,20 @@ class BackgroundTask(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The last sign of life from the worker that runs it.
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    table_name: Mapped[str | None] = column_property(
+        select(TrackedTable.name).where(TrackedTable.id == table_id).scalar_subquery()
+    )
+
+    __table_args__ = (
+        # A table has one active task of each type. Tasks without a table are not limited.
+        Index(
+            "one_active_task_per_table",
+            "table_id",
+            "task_type",
+            unique=True,
+            postgresql_where=status.in_(ACTIVE_STATUSES),
+        ),
+    )

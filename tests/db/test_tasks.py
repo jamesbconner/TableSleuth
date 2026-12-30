@@ -9,7 +9,8 @@ import pytest_asyncio
 from tablesleuth.api.dependencies import get_session
 from tablesleuth.db import BackgroundTask, TaskStatus
 from tablesleuth.main import app
-from tablesleuth.services import tasks
+from tablesleuth.services import library, tasks
+from tablesleuth.services.lost_tasks import SAME_ALLOWED, LostTaskWatch
 from tablesleuth.workers import harness
 
 
@@ -147,6 +148,128 @@ async def test_a_task_whose_worker_died_starts_again(sessions):
     task = await _get(sessions, task_id)
     assert (task.status, task.progress_current) == (TaskStatus.COMPLETED, 0)
     assert task.event_log[0]["message"] == "Restarted, because the worker stopped"
+
+
+async def _enqueue_for(sessions, table_id, task_type="test") -> int:
+    async with sessions() as session:
+        return (await tasks.enqueue(session, task_type, table_id)).id
+
+
+async def test_a_table_has_one_active_task_of_each_type(sessions, queue, table_ids):
+    orders, items = table_ids
+    # At the same time, so that the database has to decide.
+    first = await asyncio.gather(*(_enqueue_for(sessions, orders) for _ in range(5)))
+    assert len(set(first)) == 1
+    others = {await _enqueue_for(sessions, items), await _enqueue_for(sessions, orders, "other")}
+    assert len(others | set(first)) == 3
+    assert len(queue) == 3
+
+    async with sessions() as session:
+        await tasks.cancel(session, first[0])
+    again = await _enqueue_for(sessions, orders)
+    assert again not in others | set(first)
+
+
+async def test_tasks_say_which_table_they_are_about(sessions, client, table_ids):
+    task_id = await _enqueue_for(sessions, table_ids[0])
+    await _new_task(sessions)
+    without, about_orders = (await client.get("/api/tasks")).json()
+    assert (without["table_id"], without["table_name"]) == (None, None)
+    assert (about_orders["table_id"], about_orders["table_name"]) == (table_ids[0], "orders")
+    assert (await client.get(f"/api/tasks/{task_id}")).json()["table_name"] == "orders"
+
+
+async def test_removing_a_table_stops_its_task(sessions, monkeypatch, published, table_ids):
+    monkeypatch.setattr(harness, "CANCEL_CHECK_SECONDS", 0.02)
+    started = asyncio.Event()
+
+    async def work(run):
+        started.set()
+        await asyncio.sleep(30)
+
+    task_id = await _enqueue_for(sessions, table_ids[0])
+    running = asyncio.create_task(harness._run(task_id, work))
+    await started.wait()
+    published.clear()
+    async with sessions() as session:
+        await library.remove_table(session, table_ids[0])
+    await asyncio.wait_for(running, 5)
+    assert published == [task_id]
+    with pytest.raises(tasks.TaskNotFoundError):
+        await _get(sessions, task_id)
+
+
+async def test_a_task_whose_worker_disappeared_is_marked_failed(sessions, published):
+    task_id, waiting = await _new_task(sessions), await _new_task(sessions)
+    async with sessions() as session:
+        await tasks.start(session, task_id)
+    published.clear()
+    watch = LostTaskWatch(sessions)
+    for _ in range(SAME_ALLOWED):
+        await watch.look()
+    assert (await _get(sessions, task_id)).status is TaskStatus.RUNNING
+
+    await watch.look()
+    task = await _get(sessions, task_id)
+    assert (task.status, task.completed_at is None) == (TaskStatus.FAILED, False)
+    assert task.event_log[-1]["message"] == "The worker stopped before the task was done"
+    assert published == [task_id]
+    # No worker has it yet, so it can't be lost.
+    assert (await _get(sessions, waiting)).status is TaskStatus.PENDING
+
+
+async def test_a_task_that_gives_signs_of_life_is_not_lost(sessions):
+    task_id = await _new_task(sessions)
+    async with sessions() as session:
+        await tasks.start(session, task_id)
+    watch = LostTaskWatch(sessions)
+    for look in range(3 * SAME_ALLOWED):
+        await watch.look()
+        if look % SAME_ALLOWED == SAME_ALLOWED - 1:
+            async with sessions() as session:
+                await tasks.send_heartbeat(session, task_id)
+    assert (await _get(sessions, task_id)).status is TaskStatus.RUNNING
+
+
+async def test_a_sign_that_arrives_just_in_time_counts(sessions):
+    task_id = await _new_task(sessions)
+    async with sessions() as session:
+        await tasks.start(session, task_id)
+        old_sign = (await tasks.get_task(session, task_id)).heartbeat_at
+        await tasks.send_heartbeat(session, task_id)
+        assert not await tasks.fail_lost(session, task_id, old_sign)
+    assert (await _get(sessions, task_id)).status is TaskStatus.RUNNING
+
+
+async def test_a_running_task_gives_signs_of_life(sessions, monkeypatch):
+    monkeypatch.setattr(harness, "HEARTBEAT_SECONDS", 0.02)
+    signs = set()
+
+    async def work(run):
+        async with asyncio.timeout(5):
+            while len(signs) < 3:
+                signs.add((await _get(sessions, task_id)).heartbeat_at)
+        return {}
+
+    task_id = await _new_task(sessions)
+    await harness._run(task_id, work)
+    assert (await _get(sessions, task_id)).status is TaskStatus.COMPLETED
+
+
+async def test_the_watch_goes_on_after_an_error(monkeypatch):
+    looks = 0
+
+    async def look():
+        nonlocal looks
+        looks += 1
+        raise ConnectionError
+
+    monkeypatch.setattr("tablesleuth.services.lost_tasks.LOOK_SECONDS", 0)
+    watch = LostTaskWatch(None)
+    monkeypatch.setattr(watch, "look", look)
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(watch.run(), 0.05)
+    assert looks > 1
 
 
 async def test_the_endpoints(sessions, client):

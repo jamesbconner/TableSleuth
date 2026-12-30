@@ -17,6 +17,8 @@ from tablesleuth.services import tasks
 logger = logging.getLogger(__name__)
 
 CANCEL_CHECK_SECONDS: Final = 1.0
+# The API counts a task as lost after a minute without one, see services/lost_tasks.py.
+HEARTBEAT_SECONDS: Final = 15.0
 PROGRESS_INTERVAL_SECONDS: Final = 0.25
 TIME_LIMIT_SECONDS: Final = 3600.0
 
@@ -63,6 +65,16 @@ async def _until_cancelled(sessions: async_sessionmaker[AsyncSession], task_id: 
             logger.warning("Task %d: cancel check failed: %s", task_id, type(exc).__name__)
 
 
+async def _give_signs_of_life(sessions: async_sessionmaker[AsyncSession], task_id: int) -> None:
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
+        try:
+            async with sessions() as session:
+                await tasks.send_heartbeat(session, task_id)
+        except Exception as exc:
+            logger.warning("Task %d: heartbeat failed: %s", task_id, type(exc).__name__)
+
+
 async def _stop(*running: asyncio.Future[Any]) -> None:
     for future in running:
         future.cancel()
@@ -80,6 +92,7 @@ async def _run(task_id: int, work: Work) -> None:
 
         working = asyncio.ensure_future(work(TaskRun(sessions, task_id)))
         cancelled = asyncio.ensure_future(_until_cancelled(sessions, task_id))
+        alive = asyncio.ensure_future(_give_signs_of_life(sessions, task_id))
         try:
             await asyncio.wait(
                 {working, cancelled},
@@ -88,7 +101,7 @@ async def _run(task_id: int, work: Work) -> None:
             )
             finished = working.done()
         finally:
-            await _stop(working, cancelled)
+            await _stop(working, cancelled, alive)
 
         async with sessions() as session:
             if not finished:

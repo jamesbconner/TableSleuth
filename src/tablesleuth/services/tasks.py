@@ -12,8 +12,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import cast, delete, func, literal, select, update
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import ColumnElement, cast, delete, func, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
@@ -37,11 +37,18 @@ class QueueUnavailableError(Exception):
     """The task could not be queued, because Redis can't be reached."""
 
 
-async def _change(session: AsyncSession, task_id: int, **values: Any) -> bool:
-    """Update an active task and announce it. Returns False when the task is no longer active."""
+async def _change(
+    session: AsyncSession, task_id: int, *conditions: ColumnElement[bool], **values: Any
+) -> bool:
+    """Update an active task and announce it.
+
+    Returns False when the task is no longer active, or doesn't meet the other conditions.
+    """
     changed = await session.scalar(
         update(BackgroundTask)
-        .where(BackgroundTask.id == task_id, BackgroundTask.status.in_(ACTIVE_STATUSES))
+        .where(
+            BackgroundTask.id == task_id, BackgroundTask.status.in_(ACTIVE_STATUSES), *conditions
+        )
         .values(**values)
         .returning(BackgroundTask.id)
     )
@@ -75,25 +82,57 @@ async def get_task(session: AsyncSession, task_id: int) -> BackgroundTask:
     return task
 
 
-async def enqueue(session: AsyncSession, task_type: str) -> BackgroundTask:
+async def _record(session: AsyncSession, task_type: str, table_id: int | None) -> int | None:
+    """Save a new task. Returns None when the table has an active one of this type."""
+    created = await session.scalar(
+        insert(BackgroundTask)
+        .values(
+            celery_task_id=str(uuid.uuid4()),
+            task_type=task_type,
+            table_id=table_id,
+            status=TaskStatus.PENDING,
+        )
+        .on_conflict_do_nothing()
+        .returning(BackgroundTask.id)
+    )
+    await session.commit()
+    return created
+
+
+async def _active_id(session: AsyncSession, task_type: str, table_id: int | None) -> int | None:
+    """Return the active task of this type for a table."""
+    return await session.scalar(
+        select(BackgroundTask.id).where(
+            BackgroundTask.table_id == table_id,
+            BackgroundTask.task_type == task_type,
+            BackgroundTask.status.in_(ACTIVE_STATUSES),
+        )
+    )
+
+
+async def enqueue(
+    session: AsyncSession, task_type: str, table_id: int | None = None
+) -> BackgroundTask:
     """Record a new task and queue it for a worker.
 
     Args:
         session: Database session.
         task_type: Which task to run. The Celery task is named ``tablesleuth.<task_type>``.
+        table_id: The table in the library that the task works on.
 
     Returns:
-        The new task.
+        The new task, or the one that is already active for this table.
 
     Raises:
         QueueUnavailableError: Redis can't be reached. The task is recorded as failed.
     """
-    task = BackgroundTask(
-        celery_task_id=str(uuid.uuid4()), task_type=task_type, status=TaskStatus.PENDING
-    )
-    session.add(task)
     # Saved first, because a worker can start before this function continues.
-    await session.commit()
+    while (created := await _record(session, task_type, table_id)) is None:
+        active = await _active_id(session, task_type, table_id)
+        # It can finish between the two questions. Then there is room for a new one.
+        if active is not None:
+            return await get_task(session, active)
+    task = await get_task(session, created)
     try:
         await asyncio.to_thread(
             celery_app.send_task,
@@ -126,6 +165,32 @@ async def start(session: AsyncSession, task_id: int) -> bool:
         progress_current=0,
         progress_total=0,
         progress_message="Starting",
+        heartbeat_at=func.now(),
+    )
+
+
+async def send_heartbeat(session: AsyncSession, task_id: int) -> None:
+    """Record that the worker is still there. Not announced, as nobody sees it."""
+    await session.execute(
+        update(BackgroundTask)
+        .where(BackgroundTask.id == task_id, BackgroundTask.status.in_(ACTIVE_STATUSES))
+        .values(heartbeat_at=func.now())
+    )
+    await session.commit()
+
+
+async def fail_lost(session: AsyncSession, task_id: int, last_sign: datetime | None) -> bool:
+    """Mark a running task as failed, unless its worker has given a new sign of life."""
+    message = "The worker stopped before the task was done"
+    return await _change(
+        session,
+        task_id,
+        BackgroundTask.status == TaskStatus.RUNNING,
+        BackgroundTask.heartbeat_at.is_not_distinct_from(last_sign),
+        status=TaskStatus.FAILED,
+        progress_message=message,
+        event_log=_with_log("error", message),
+        completed_at=func.now(),
     )
 
 
@@ -142,11 +207,16 @@ async def set_progress(
     )
 
 
-async def add_log(session: AsyncSession, task_id: int, level: LogLevel, message: str) -> None:
-    """Add a line to a task's log."""
+def _with_log(level: LogLevel, message: str) -> ColumnElement[Any]:
+    """Return a task's log with one more line."""
     event = TaskEvent(time=datetime.now(UTC), level=level, message=message)
     line = cast(literal(json.dumps([event.model_dump(mode="json")])), JSONB)
-    await _change(session, task_id, event_log=BackgroundTask.event_log.op("||")(line))
+    return BackgroundTask.event_log.op("||")(line)
+
+
+async def add_log(session: AsyncSession, task_id: int, level: LogLevel, message: str) -> None:
+    """Add a line to a task's log."""
+    await _change(session, task_id, event_log=_with_log(level, message))
 
 
 async def finish(

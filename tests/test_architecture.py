@@ -11,7 +11,7 @@ PACKAGE = Path(__file__).resolve().parent.parent / "src" / "tablesleuth"
 
 # What each part may import from the others. Every part must be listed.
 ALLOWED: dict[str, set[str]] = {
-    "main": {"api", "config", "db"},
+    "main": {"api", "config", "db", "services"},
     "api": {"config", "db", "schemas", "services"},
     "workers": {"config", "db", "schemas", "services"},
     "services": {"config", "db", "exceptions", "models", "schemas", "utils"},
