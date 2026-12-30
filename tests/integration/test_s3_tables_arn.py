@@ -1,7 +1,5 @@
 """Tests for AWS S3 Tables ARN parsing."""
 
-import pytest
-
 from tablesleuth.services.formats.iceberg import IcebergAdapter
 
 

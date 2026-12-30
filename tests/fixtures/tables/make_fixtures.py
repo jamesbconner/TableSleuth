@@ -1,6 +1,8 @@
 """Write the M0 test tables with Spark and record what Spark reads back.
 
-Usage: make_fixtures.py iceberg|delta (the two can run at the same time). Runs inside the Spark container. Output goes to /fixtures: one folder per table
+Usage: make_fixtures.py iceberg|delta. The two can run at the same time.
+
+Runs inside the Spark container. Output goes to /fixtures: one folder per table
 plus expected-<format>.json, which the DuckDB checks compare against.
 """
 
@@ -174,7 +176,8 @@ def make_delta() -> None:
     p = ROOT / "delta/cleaned_log"
     sql(
         f"CREATE TABLE delta.`{p}` (id BIGINT, category STRING, amount DOUBLE) USING delta "
-        "TBLPROPERTIES ('delta.checkpointInterval'='3','delta.logRetentionDuration'='interval 1 days',"
+        "TBLPROPERTIES ('delta.checkpointInterval'='3',"
+        "'delta.logRetentionDuration'='interval 1 days',"
         "'delta.deletedFileRetentionDuration'='interval 1 days',"
         "'delta.enableDeletionVectors'='false')"
     )

@@ -203,7 +203,7 @@ class DeltaLogParser:
         except Exception as e:
             if isinstance(e, FileNotFoundError | json.JSONDecodeError):
                 raise
-            raise ValueError(f"Error parsing version file {file_path}: {str(e)}") from e
+            raise ValueError(f"Error parsing version file {file_path}: {e!s}") from e
 
         return {
             "commit_info": commit_info,

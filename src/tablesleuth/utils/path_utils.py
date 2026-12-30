@@ -244,9 +244,7 @@ def normalize_s3_scheme(path: str) -> str:
         's3://bucket/file.parquet'
     """
     path_lower = path.lower()
-    if path_lower.startswith("s3a://"):
-        return "s3://" + path[6:]
-    elif path_lower.startswith("s3n://"):
+    if path_lower.startswith("s3a://") or path_lower.startswith("s3n://"):
         return "s3://" + path[6:]
     elif path_lower.startswith("s3://"):
         # Normalize to lowercase scheme

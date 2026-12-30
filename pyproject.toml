@@ -52,23 +52,26 @@ classifiers = [
 
 # Table format support
 dependencies = [
-    "pyiceberg[s3fs,sql-sqlite,glue]>=0.11.0",
-    "deltalake>=1.4.2",
-    "pyarrow>=23.0.0",
-    "boto3>=1.35.0",
+    "pyiceberg[s3fs,sql-sqlite,glue]>=0.12.0",
+    "deltalake>=1.7.0",
+    "pyarrow>=27.0.0",
+    # s3fs pins botocore closely, so the newest boto3 may not resolve.
+    "boto3>=1.44.21",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pandas>=3.0.1",
-    "pytest>=8.4.2,<9.0.0",
-    "pytest-asyncio>=0.26.0,<1.0.0",
-    "pytest-cov>=6.0.0,<7.0.0",
-    "hypothesis>=6.100.0,<7.0.0",
-    "ruff>=0.14.4,<0.15.0",
-    "mypy>=1.18.2,<2.0.0",
-    "pre-commit>=4.4.0,<5.0.0",
-    "bandit[toml]>=1.8.6,<2.0.0",
+    "pandas>=3.1.2",
+    # Testing
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "hypothesis>=6.178.0",
+    # Linting, types and security. Keep in step with .pre-commit-config.yaml.
+    "ruff>=0.17.8",
+    "mypy>=2.5.0",
+    "bandit[toml]>=1.9.4",
+    "pre-commit>=4.7.0",
 ]
 
 [project.urls]
@@ -93,22 +96,22 @@ indent-width = 4
 
 [tool.ruff.lint]
 select = [
-  "E",   # pycodestyle errors
-  "F",   # pyflakes
-  "I",   # import sorting
-  "B",   # bugbear
-  "UP",  # pyupgrade
+    "F",    # pyflakes
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "UP",   # pyupgrade
+    "I",    # isort
+    "N",    # pep8-naming
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific rules
 ]
-ignore = [
-  "E203",  # whitespace before :
-  "E501",  # line length (handled by formatter / your judgment)
-  "F401",  # unused imports (common in stubs/WIP)
-  "F841",  # unused variables (common in stubs/WIP)
-  "F811",  # redefinition of unused name
-  "B008",  # function calls in argument defaults
-  "UP007", # use X | Y for type annotations (prefer Optional for clarity)
-  "UP035", # typing.Dict/List -> dict/list (allow both styles)
-]
+
+[tool.ruff.lint.per-file-ignores]
+# Long literals: schema JSON, ARNs and example commands read better on one line.
+"tests/**" = ["E501"]
+"resources/examples/**" = ["E501"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -124,20 +127,7 @@ mypy_path = "src"
 namespace_packages = true
 explicit_package_bases = true
 
-# Strict type checking
-check_untyped_defs = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-disallow_untyped_calls = true
-disallow_untyped_decorators = false
-no_implicit_optional = true
-strict_optional = true
-
-# Warnings
-warn_unused_ignores = true
-warn_redundant_casts = true
-warn_unused_configs = true
-warn_return_any = true
+strict = true
 warn_unreachable = true
 
 # Error reporting

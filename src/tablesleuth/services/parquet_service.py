@@ -4,7 +4,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-import pyarrow.fs as pafs
 from pyarrow.parquet import ParquetFile
 
 from tablesleuth.models.parquet import ColumnStats, ParquetFileInfo, RowGroupInfo
@@ -351,7 +350,7 @@ class ParquetInspector:
                     if c.encodings:
                         for enc in c.encodings:
                             encoding_set.add(enc.name if hasattr(enc, "name") else str(enc))
-                encodings = sorted(list(encoding_set))
+                encodings = sorted(encoding_set)
         except Exception as e:
             logger.debug(f"Could not extract compression/encodings for {col_name}: {e}")
 

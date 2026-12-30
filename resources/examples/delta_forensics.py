@@ -16,7 +16,6 @@ Usage:
 """
 
 import sys
-from pathlib import Path
 
 from tablesleuth.services.delta_forensics import DeltaForensics
 from tablesleuth.services.formats.delta import DeltaAdapter
@@ -47,10 +46,11 @@ def analyze_delta_table(table_path: str):
 
     # Get current snapshot for analysis (last one is most recent)
     current_snapshot = snapshots[-1]
-    current_version = current_snapshot.version
+    current_version = current_snapshot.snapshot_id
 
     print(f"Current version: {current_version}")
-    print(f"Total records: {current_snapshot.total_records:,}")
+    total_records = sum(file.record_count or 0 for file in current_snapshot.data_files)
+    print(f"Total records: {total_records:,}")
     print(f"Total files: {len(current_snapshot.data_files)}")
 
     # Analyze file sizes (static method)
@@ -83,7 +83,7 @@ def analyze_delta_table(table_path: str):
         pass
 
     waste_analysis = DeltaForensics.analyze_storage_waste(
-        table_handle, current_version, storage_options=storage_options
+        table_handle.native, current_version, storage_options=storage_options
     )
 
     active_files = waste_analysis["active_files"]
@@ -106,7 +106,7 @@ def analyze_delta_table(table_path: str):
     print("=" * 80)
 
     recommendations = DeltaForensics.generate_recommendations(
-        table_handle, current_snapshot, storage_options=storage_options
+        table_handle.native, current_snapshot, storage_options=storage_options
     )
 
     if not recommendations:
@@ -116,10 +116,10 @@ def analyze_delta_table(table_path: str):
             priority_icon = (
                 "🔴" if rec["priority"] == "high" else "🟡" if rec["priority"] == "medium" else "🟢"
             )
-            print(f"\n{i}. {priority_icon} {rec['title']} (Priority: {rec['priority'].upper()})")
-            print(f"   {rec['description']}")
-            if rec.get("action"):
-                print(f"   Action: {rec['action']}")
+            print(f"\n{i}. {priority_icon} {rec['type']} (Priority: {rec['priority'].upper()})")
+            print(f"   {rec['reason']}")
+            if rec.get("command"):
+                print(f"   Command: {rec['command']}")
 
     # Summary
     print("\n" + "=" * 80)

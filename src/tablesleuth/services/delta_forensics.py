@@ -94,21 +94,20 @@ class DeltaForensics:
             }
 
         # Define size thresholds in bytes
-        MB = 1024 * 1024
-        SIZE_1MB = 1 * MB
-        SIZE_10MB = 10 * MB
-        SIZE_100MB = 100 * MB
+        size_1mb = 1024 * 1024
+        size_10mb = 10 * size_1mb
+        size_100mb = 100 * size_1mb
 
         # Calculate histogram buckets
         histogram = {
-            "< 1MB": sum(1 for size in file_sizes if size < SIZE_1MB),
-            "1-10MB": sum(1 for size in file_sizes if SIZE_1MB <= size < SIZE_10MB),
-            "10-100MB": sum(1 for size in file_sizes if SIZE_10MB <= size < SIZE_100MB),
-            "> 100MB": sum(1 for size in file_sizes if size >= SIZE_100MB),
+            "< 1MB": sum(1 for size in file_sizes if size < size_1mb),
+            "1-10MB": sum(1 for size in file_sizes if size_1mb <= size < size_10mb),
+            "10-100MB": sum(1 for size in file_sizes if size_10mb <= size < size_100mb),
+            "> 100MB": sum(1 for size in file_sizes if size >= size_100mb),
         }
 
         # Calculate small file statistics
-        small_file_count = sum(1 for size in file_sizes if size < SIZE_10MB)
+        small_file_count = sum(1 for size in file_sizes if size < size_10mb)
         total_file_count = len(file_sizes)
         small_file_percentage = (small_file_count / total_file_count) * 100.0
 
@@ -301,7 +300,6 @@ class DeltaForensics:
         # Extract relevant metrics
         bytes_added = int(operation_metrics.get("num_bytes_added", 0))
         bytes_removed = int(operation_metrics.get("num_bytes_removed", 0))
-        output_bytes = int(operation_metrics.get("num_output_bytes", 0))
 
         files_added = int(operation_metrics.get("num_added_files", 0))
         files_removed = int(operation_metrics.get("num_removed_files", 0))
@@ -656,7 +654,7 @@ class DeltaForensics:
                     if version not in checkpoint_versions:
                         checkpoint_versions[version] = []
                     checkpoint_versions[version].append(cp_file)
-                except (ValueError, IndexError):
+                except ValueError, IndexError:
                     continue
 
             if checkpoint_versions:
@@ -710,10 +708,9 @@ class DeltaForensics:
             health_status = "healthy"
 
         # Check if checkpoint file is accessible
-        if last_checkpoint_version is not None and checkpoint_file_size_bytes is not None:
-            if checkpoint_file_size_bytes == 0:
-                health_status = "critical"
-                issues.append("Checkpoint file is empty or corrupted")
+        if last_checkpoint_version is not None and checkpoint_file_size_bytes == 0:
+            health_status = "critical"
+            issues.append("Checkpoint file is empty or corrupted")
 
         # Generate recommendation
         recommendation: str | None = None
@@ -782,8 +779,13 @@ class DeltaForensics:
                 {
                     "type": "OPTIMIZE",
                     "priority": priority,
-                    "reason": f"{file_analysis['small_file_percentage']}% of files are smaller than 10MB",
-                    "estimated_impact": f"Reduce file count by ~{estimated_reduction} files ({estimated_reduction / file_analysis['total_file_count'] * 100:.0f}%)",
+                    "reason": (
+                        f"{file_analysis['small_file_percentage']}% of files are smaller than 10MB"
+                    ),
+                    "estimated_impact": (
+                        f"Reduce file count by ~{estimated_reduction} files "
+                        f"({estimated_reduction / file_analysis['total_file_count'] * 100:.0f}%)"
+                    ),
                     "command": "OPTIMIZE table_name",
                     "details": {
                         "small_file_count": file_analysis["small_file_count"],
@@ -799,7 +801,9 @@ class DeltaForensics:
                 {
                     "type": "OPTIMIZE",
                     "priority": priority,
-                    "reason": f"{file_analysis['small_file_percentage']}% of files are smaller than 10MB",
+                    "reason": (
+                        f"{file_analysis['small_file_percentage']}% of files are smaller than 10MB"
+                    ),
                     "estimated_impact": f"Reduce file count by ~{estimated_reduction} files",
                     "command": "OPTIMIZE table_name",
                     "details": {
@@ -823,9 +827,15 @@ class DeltaForensics:
                     {
                         "type": "VACUUM",
                         "priority": priority,
-                        "reason": f"Storage waste is {storage_analysis['waste_percentage']}% of total table size",
+                        "reason": (
+                            f"Storage waste is {storage_analysis['waste_percentage']}% "
+                            f"of total table size"
+                        ),
                         "estimated_impact": f"Reclaim ~{reclaimable_gb:.2f} GB of storage",
-                        "command": f"VACUUM table_name RETAIN {storage_analysis['retention_period_hours']} HOURS",
+                        "command": (
+                            f"VACUUM table_name RETAIN "
+                            f"{storage_analysis['retention_period_hours']} HOURS"
+                        ),
                         "details": {
                             "waste_percentage": storage_analysis["waste_percentage"],
                             "tombstone_count": storage_analysis["tombstone_files"]["count"],
@@ -842,7 +852,10 @@ class DeltaForensics:
                         "priority": priority,
                         "reason": f"Storage waste is {storage_analysis['waste_percentage']}%",
                         "estimated_impact": f"Reclaim ~{reclaimable_gb:.2f} GB",
-                        "command": f"VACUUM table_name RETAIN {storage_analysis['retention_period_hours']} HOURS",
+                        "command": (
+                            f"VACUUM table_name RETAIN "
+                            f"{storage_analysis['retention_period_hours']} HOURS"
+                        ),
                     }
                 )
         except Exception as e:  # nosec B110
@@ -867,8 +880,13 @@ class DeltaForensics:
                     {
                         "type": "ZORDER",
                         "priority": priority,
-                        "reason": f"Data skipping effectiveness is {zorder_analysis['overall_effectiveness']}% (below 60% threshold)",
-                        "estimated_impact": f"Improve query performance by re-clustering on {columns_str}",
+                        "reason": (
+                            f"Data skipping effectiveness is "
+                            f"{zorder_analysis['overall_effectiveness']}% (below 60% threshold)"
+                        ),
+                        "estimated_impact": (
+                            f"Improve query performance by re-clustering on {columns_str}"
+                        ),
                         "command": f"OPTIMIZE table_name ZORDER BY ({columns_str})",
                         "details": {
                             "zorder_columns": zorder_analysis["zorder_columns"],
@@ -887,7 +905,10 @@ class DeltaForensics:
                     {
                         "type": "ZORDER",
                         "priority": priority,
-                        "reason": f"Data skipping effectiveness is {zorder_analysis['overall_effectiveness']}% (degraded)",
+                        "reason": (
+                            f"Data skipping effectiveness is "
+                            f"{zorder_analysis['overall_effectiveness']}% (degraded)"
+                        ),
                         "estimated_impact": "Maintain query performance",
                         "command": f"OPTIMIZE table_name ZORDER BY ({columns_str})",
                     }
@@ -1065,7 +1086,10 @@ class DeltaForensics:
         # Generate recommendation
         recommendation: str | None = None
         if hot_partitions:
-            recommendation = f"Consider sub-partitioning or repartitioning {len(hot_partitions)} hot partition(s)"
+            recommendation = (
+                "Consider sub-partitioning or repartitioning "
+                f"{len(hot_partitions)} hot partition(s)"
+            )
         elif skewed_partitions:
             recommendation = (
                 f"Monitor {len(skewed_partitions)} skewed partition(s) for potential issues"
@@ -1218,7 +1242,10 @@ class DeltaForensics:
                 "Rewrite amplification is increasing - review partitioning and clustering strategy"
             )
         elif extreme_operations:
-            recommendation = f"Found {len(extreme_operations)} operation(s) with extreme amplification (>20x) - investigate and optimize"
+            recommendation = (
+                f"Found {len(extreme_operations)} operation(s) with extreme amplification "
+                "(>20x) - investigate and optimize"
+            )
         elif operations_above_threshold > len(dml_operations) * 0.5:
             recommendation = (
                 "More than 50% of DML operations have high amplification - consider table redesign"

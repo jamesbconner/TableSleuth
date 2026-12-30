@@ -1,6 +1,6 @@
 import pytest
 
-from tablesleuth.models import FileRef, SnapshotInfo
+from tablesleuth.models import SnapshotInfo
 from tablesleuth.services.profiling.fake_backend import FakeProfiler
 
 

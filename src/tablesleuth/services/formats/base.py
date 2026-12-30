@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Optional, Protocol
+from typing import Protocol
 
 from tablesleuth.models import FileRef, SnapshotInfo, TableHandle
 

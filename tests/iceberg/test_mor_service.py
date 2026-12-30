@@ -1,7 +1,5 @@
 """Tests for MOR (Merge-on-Read) service."""
 
-import pytest
-
 from tablesleuth.models import FileRef, SnapshotInfo
 from tablesleuth.services.mor_service import (
     FileMorImpact,

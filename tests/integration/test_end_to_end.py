@@ -10,7 +10,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from tablesleuth.models import TableHandle
 from tablesleuth.models.file_ref import FileRef
 from tablesleuth.services.file_discovery import FileDiscoveryService
 from tablesleuth.services.formats.iceberg import IcebergAdapter

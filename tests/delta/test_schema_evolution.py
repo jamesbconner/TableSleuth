@@ -237,7 +237,7 @@ class TestSchemaEvolution:
         adapter = DeltaAdapter()
         table_handle = adapter.open_table(str(temp_delta_table_with_schema_changes))
 
-        with pytest.raises(ValueError, match="Version .* is out of range"):
+        with pytest.raises(ValueError, match=r"Version .* is out of range"):
             adapter.get_schema_at_version(table_handle, 999)
 
     def test_compare_schemas_column_added(self) -> None:

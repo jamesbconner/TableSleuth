@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from typing import Optional
 from urllib.parse import unquote, urlparse
 
 from pyiceberg.catalog import load_catalog
-from pyiceberg.table import Snapshot, StaticTable, Table
+from pyiceberg.table import StaticTable, Table
+from pyiceberg.table.snapshots import Snapshot
 
 from tablesleuth.models import FileRef, SnapshotInfo, TableHandle
 
@@ -22,7 +22,8 @@ class IcebergAdapter(TableFormatAdapter):
     - Direct metadata file paths
     """
 
-    # S3 Tables ARN pattern: arn:aws:s3tables:region:account:bucket/bucket-name/table/namespace.table
+    # S3 Tables ARN pattern:
+    # arn:aws:s3tables:region:account:bucket/bucket-name/table/namespace.table
     # Also supports UUID format: arn:aws:s3tables:region:account:bucket/bucket-name/table/uuid
     S3_TABLES_ARN_PATTERN = re.compile(
         r"arn:aws:s3tables:(?P<region>[^:]+):(?P<account>\d+):"
@@ -38,7 +39,8 @@ class IcebergAdapter(TableFormatAdapter):
         """Parse S3 Tables ARN into catalog name and table identifier.
 
         Args:
-            arn: S3 Tables ARN (e.g., arn:aws:s3tables:us-east-2:123456:bucket/my-bucket/table/db.table)
+            arn: S3 Tables ARN, e.g.
+                arn:aws:s3tables:us-east-2:123456:bucket/my-bucket/table/db.table
             catalog_name: Optional catalog name to use. If not provided, uses "s3tables" as default.
 
         Returns:
@@ -186,7 +188,7 @@ class IcebergAdapter(TableFormatAdapter):
                 try:
                     # Try to convert Record to dict using vars or dict()
                     partition_dict = {str(k): str(v) for k, v in vars(f.partition).items()}
-                except (TypeError, AttributeError):
+                except TypeError, AttributeError:
                     # Fallback if vars() doesn't work
                     partition_dict = {}
 
@@ -229,7 +231,7 @@ class IcebergAdapter(TableFormatAdapter):
                 try:
                     # Try to convert Record to dict using vars or dict()
                     partition_dict = {str(k): str(v) for k, v in vars(f.partition).items()}
-                except (TypeError, AttributeError):
+                except TypeError, AttributeError:
                     # Fallback if vars() doesn't work
                     partition_dict = {}
 

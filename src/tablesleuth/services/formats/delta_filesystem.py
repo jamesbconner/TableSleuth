@@ -14,7 +14,7 @@ from tablesleuth.services.formats.delta_log_parser import DeltaLogParser
 from tablesleuth.services.formats.delta_utils import get_filesystem_and_path
 
 if TYPE_CHECKING:
-    from pyarrow import fs as pafs
+    pass
 
 # Runtime import for cloud storage operations
 try:

@@ -103,11 +103,7 @@ class DeltaAdapter:
                     return False
 
                 # Check for at least one version file (00000000000000000000.json)
-                version_files = list(delta_log_path_obj.glob("*.json"))
-                if not version_files:
-                    return False
-
-                return True
+                return any(delta_log_path_obj.glob("*.json"))
 
         except Exception as e:
             logger.debug(f"Error checking if path is Delta table: {e}")
@@ -156,7 +152,7 @@ class DeltaAdapter:
             raise FileNotFoundError(
                 f"Table path not found: {identifier}\n"
                 f"Verify the path exists and is accessible.\n"
-                f"Error: {str(e)}"
+                f"Error: {e!s}"
             ) from e
         except Exception as e:
             # Check if it's a "not a Delta table" error
@@ -166,9 +162,9 @@ class DeltaAdapter:
                     f"Not a valid Delta table: {identifier}\n"
                     f"Expected _delta_log directory not found.\n"
                     f"Verify the path points to a Delta table root directory.\n"
-                    f"Error: {str(e)}"
+                    f"Error: {e!s}"
                 ) from e
-            raise ValueError(f"Failed to open Delta table: {identifier}\nError: {str(e)}") from e
+            raise ValueError(f"Failed to open Delta table: {identifier}\nError: {e!s}") from e
 
     def list_snapshots(self, table: TableHandle) -> list[SnapshotInfo]:
         """List all versions (snapshots) of the Delta table.
@@ -373,7 +369,8 @@ class DeltaAdapter:
         """Build SnapshotInfo from Delta table version.
 
         This method is used for loading a single snapshot (e.g., via load_snapshot).
-        For loading multiple snapshots, list_snapshots uses incremental building for better performance.
+        For loading multiple snapshots, list_snapshots uses incremental building for
+        better performance.
 
         Extracts:
         - Version number (maps to snapshot_id)
