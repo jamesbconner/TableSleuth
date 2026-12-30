@@ -1,16 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { AwsStatus, Catalog } from '@/api/types'
+import type { AwsStatus } from '@/api/types'
 import { StatusRow, type State } from '@/components/StatusRow'
 import { Button } from '@/components/ui/Button'
+import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { useConnections } from '@/hooks/useConnections'
-
-const KINDS: Record<Catalog['kind'], string> = {
-  glue: 'AWS Glue',
-  s3tables: 'S3 Tables',
-  rest: 'REST',
-  sqlite: 'SQLite file',
-  unsupported: 'Not supported',
-}
 
 interface Shown {
   state: State
@@ -53,7 +46,7 @@ export function Connections() {
           <StatusRow
             key={name}
             name={name}
-            detail={KINDS[kind]}
+            detail={CATALOG_KINDS[kind]}
             {...showCatalog(namespaces[index])}
           />
         ))}

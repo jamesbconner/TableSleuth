@@ -2,37 +2,35 @@ import clsx from 'clsx'
 import { useId, useState } from 'react'
 import type { Task, TaskEvent } from '@/api/types'
 import { useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
+import { Badge, type Tone } from './ui/Badge'
 import { Button } from './ui/Button'
 
 const TYPE_LABELS: Record<string, string> = { test: 'Test task' }
 
-const STATUS = {
+const STATUS: Record<Task['status'], { label: string; tone: Tone; bar: string }> = {
   pending: {
     label: 'Waiting',
-    badge: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    tone: 'neutral',
     bar: 'bg-gray-400',
   },
   running: {
     label: 'Running',
-    badge:
-      'bg-[var(--color-ocean-100)] text-[var(--color-ocean-800)] dark:bg-[var(--color-ocean-900)] dark:text-[var(--color-ocean-200)]',
+    tone: 'ocean',
     bar: 'bg-[var(--color-ocean-500)]',
   },
   completed: {
     label: 'Completed',
-    badge:
-      'bg-[var(--color-seafoam-100)] text-[var(--color-seafoam-800)] dark:bg-[var(--color-seafoam-900)] dark:text-[var(--color-seafoam-200)]',
+    tone: 'seafoam',
     bar: 'bg-[var(--color-seafoam-500)]',
   },
   failed: {
     label: 'Failed',
-    badge:
-      'bg-[var(--color-ember-100)] text-[var(--color-ember-800)] dark:bg-[var(--color-ember-900)] dark:text-[var(--color-ember-200)]',
+    tone: 'ember',
     bar: 'bg-[var(--color-ember-500)]',
   },
   cancelled: {
     label: 'Cancelled',
-    badge: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    tone: 'neutral',
     bar: 'bg-gray-400',
   },
 }
@@ -81,9 +79,7 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
         <h2 className="font-medium text-gray-900 dark:text-gray-100">
           {label} <span className="font-normal text-gray-500 dark:text-gray-400">#{task.id}</span>
         </h2>
-        <span className={clsx('rounded px-2 py-0.5 text-xs font-medium', status.badge)}>
-          {status.label}
-        </span>
+        <Badge tone={status.tone}>{status.label}</Badge>
         <div className="ml-auto flex gap-1">
           <Button
             variant="quiet"

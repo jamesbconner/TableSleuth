@@ -1,0 +1,217 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
+import type { LibraryTable, TableSource } from '@/api/types'
+import AddTable from '@/pages/AddTable'
+import TableDetail from '@/pages/TableDetail'
+import Tables from '@/pages/Tables'
+
+type Changes = Omit<Partial<LibraryTable>, 'report'> & { report?: Partial<LibraryTable['report']> }
+
+function table({ report, ...changes }: Changes = {}): LibraryTable {
+  return {
+    id: 1,
+    name: 'sales.orders',
+    source: { kind: 'catalog', catalog: 'lake', namespace: ['sales'], table: 'orders' },
+    report: {
+      result: 'readable',
+      format: 'iceberg',
+      problems: [],
+      format_version: '2',
+      features: ['Row-level deletes'],
+      last_writer: 'spark 4.1.4',
+      table_id: 'one',
+      location: 's3://lake/orders',
+      files: 2520,
+      bytes: 15_910_233_924,
+      rows: null,
+      ...report,
+    },
+    reported_at: '2026-12-30T12:00:00Z',
+    check_error: null,
+    recreated_at: null,
+    created_at: '2026-12-30T12:00:00Z',
+    ...changes,
+  }
+}
+
+let library: LibraryTable[]
+const server = setupServer(
+  http.get('/api/tables', () => HttpResponse.json(library)),
+  http.get('/api/tables/1', () =>
+    library.length > 0
+      ? HttpResponse.json(library[0])
+      : HttpResponse.json({ detail: 'There is no such table' }, { status: 404 }),
+  ),
+  http.post('/api/tables', async ({ request }) => {
+    const source = (await request.json()) as TableSource
+    if (source.kind === 'path' && source.path === 's3://none') {
+      return HttpResponse.json({ detail: 'There is no table at this path' }, { status: 404 })
+    }
+    library = [table({ source })]
+    return HttpResponse.json(library[0], { status: 201 })
+  }),
+  http.patch('/api/tables/1', async ({ request }) => {
+    library = [{ ...library[0], ...((await request.json()) as { name: string }) }]
+    return HttpResponse.json(library[0])
+  }),
+  http.delete('/api/tables/1', () => {
+    library = []
+    return new HttpResponse(null, { status: 204 })
+  }),
+)
+
+beforeAll(() => server.listen())
+beforeEach(() => {
+  library = [table()]
+})
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+function show(address: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/tables', element: <Tables /> },
+      { path: '/tables/add', element: <AddTable /> },
+      { path: '/tables/:id', element: <TableDetail /> },
+    ],
+    { initialEntries: [address] },
+  )
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+test('the list shows what is known, and the filter goes in the address', async () => {
+  library = [
+    table(),
+    table({
+      id: 2,
+      name: 'reviews',
+      source: { kind: 'path', path: 's3://lake/reviews' },
+      report: { format: 'delta', result: 'limited', rows: 2_979_075 },
+    }),
+    table({ id: 3, name: 'broken', check_error: 'Not reachable' }),
+  ]
+  const router = show('/tables')
+  const orders = within((await screen.findByRole('link', { name: 'sales.orders' })).closest('tr')!)
+  expect(orders.getByText('15.9 GB')).toBeInTheDocument()
+  expect(orders.getByText('Unknown')).toBeInTheDocument()
+  expect(orders.getByText('Readable')).toBeInTheDocument()
+  expect(screen.getByText('With limits')).toBeInTheDocument()
+  expect(screen.getByText('Check failed')).toBeInTheDocument()
+
+  const filter = screen.getByRole('searchbox', { name: 'Filter tables' })
+  fireEvent.change(filter, { target: { value: 'DELTA' } })
+  expect(router.state.location.search).toBe('?q=DELTA')
+  expect(screen.getByRole('link', { name: 'reviews' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'sales.orders' })).not.toBeInTheDocument()
+  fireEvent.change(filter, { target: { value: 'nothing' } })
+  expect(screen.getByText('No table matches this filter.')).toBeInTheDocument()
+})
+
+test('a table is found by going through a catalog, and added once', async () => {
+  library = []
+  const asked: string[] = []
+  server.use(
+    http.get('/api/catalogs', () => HttpResponse.json([{ name: 'my lake', kind: 'rest' }])),
+    http.get('/api/catalogs/my%20lake/namespaces', ({ request }) => {
+      const parent = new URL(request.url).searchParams.getAll('parent')
+      return HttpResponse.json(parent.length === 0 ? [['a.b']] : [])
+    }),
+    http.get('/api/catalogs/my%20lake/tables', ({ request }) => {
+      asked.push(...new URL(request.url).searchParams.getAll('namespace'))
+      return HttpResponse.json(['orders', 'items'])
+    }),
+  )
+  const router = show('/tables/add')
+  fireEvent.click(await screen.findByRole('link', { name: 'my lake REST' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'a.b' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add orders' }))
+  expect(await screen.findByRole('link', { name: 'In the library' })).toHaveAttribute(
+    'href',
+    '/tables/1',
+  )
+  expect(screen.getByRole('button', { name: 'Add items' })).toBeEnabled()
+  expect(asked).toEqual(['a.b'])
+  expect(library[0].source).toEqual({
+    kind: 'catalog',
+    catalog: 'my lake',
+    namespace: ['a.b'],
+    table: 'orders',
+  })
+  expect(router.state.location.search).toBe('?catalog=my+lake&namespace=a.b')
+})
+
+test('a path that has no table says so, and a good one opens the table', async () => {
+  server.use(http.get('/api/catalogs', () => HttpResponse.json([])))
+  const router = show('/tables/add')
+  const path = screen.getByRole('textbox', { name: 'Path of the table' })
+  const add = screen.getByRole('button', { name: 'Add' })
+  expect(add).toBeDisabled()
+  fireEvent.change(path, { target: { value: 's3://none' } })
+  fireEvent.click(add)
+  expect(await screen.findByRole('alert')).toHaveTextContent('There is no table at this path.')
+
+  fireEvent.change(path, { target: { value: ' s3://lake/orders ' } })
+  fireEvent.click(add)
+  await waitFor(() => expect(router.state.location.pathname).toBe('/tables/1'))
+  expect(library[0].source).toEqual({ kind: 'path', path: 's3://lake/orders' })
+})
+
+test('an unreadable table says why, without empty numbers', async () => {
+  library = [
+    table({
+      report: {
+        result: 'unreadable',
+        problems: ['It has a column of type variant'],
+        format_version: null,
+        files: null,
+        bytes: null,
+      },
+    }),
+  ]
+  show('/tables/1')
+  expect(await screen.findByText('Not readable')).toBeInTheDocument()
+  expect(screen.getByText('It has a column of type variant.')).toBeInTheDocument()
+  expect(screen.queryByText('Rows')).not.toBeInTheDocument()
+  expect(screen.queryByText('Features in use')).not.toBeInTheDocument()
+})
+
+test('a check that fails keeps the earlier report and says so', async () => {
+  server.use(
+    http.post('/api/tables/1/check', () =>
+      HttpResponse.json({ ...library[0], check_error: 'Not reachable' }),
+    ),
+  )
+  show('/tables/1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Check again' }))
+  expect(await screen.findByText('Check failed')).toBeInTheDocument()
+  expect(screen.getByText(/The latest check failed: Not reachable/)).toBeInTheDocument()
+  expect(screen.getByText('2,520')).toBeInTheDocument()
+})
+
+test('a table can be renamed, and removed after a question', async () => {
+  const router = show('/tables/1')
+  fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name in the library' }), {
+    target: { value: 'Orders' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+  expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  expect(library).toHaveLength(1)
+  const question = within(screen.getByText(/The table itself stays/).parentElement!)
+  fireEvent.click(question.getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/tables'))
+  expect(await screen.findByText(/No tables yet/)).toBeInTheDocument()
+})

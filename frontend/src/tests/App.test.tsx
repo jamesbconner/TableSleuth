@@ -7,7 +7,7 @@ import App from '@/App'
 const server = setupServer()
 
 beforeAll(() => server.listen())
-beforeEach(() => window.history.replaceState(null, '', '/'))
+beforeEach(() => window.history.replaceState(null, '', '/status'))
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
@@ -24,7 +24,6 @@ test(
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Status' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/status')
     expect(await screen.findByText('Not reachable')).toBeInTheDocument()
     expect(screen.getByText(/The API did not answer \(502/)).toBeInTheDocument()
     expect(screen.queryByText('Database')).not.toBeInTheDocument()

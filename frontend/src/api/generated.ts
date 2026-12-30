@@ -124,7 +124,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tables/check": {
+    "/api/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tables
+         * @description List every table in the library, by name.
+         */
+        get: operations["list_tables_api_tables_get"];
+        put?: never;
+        /**
+         * Add Table
+         * @description Check a table and add it to the library. The table itself is only read.
+         */
+        post: operations["add_table_api_tables_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tables/{table_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Table
+         * @description Return one table with the report of its last check.
+         */
+        get: operations["get_table_api_tables__table_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Table
+         * @description Take a table out of the library. The table itself is not touched.
+         */
+        delete: operations["remove_table_api_tables__table_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Table
+         * @description Change the name a table has in the library.
+         */
+        patch: operations["rename_table_api_tables__table_id__patch"];
+        trace?: never;
+    };
+    "/api/tables/{table_id}/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -135,9 +187,9 @@ export interface paths {
         put?: never;
         /**
          * Check Table
-         * @description Open a table and report whether TableSleuth can read it. Changes nothing.
+         * @description Check a table again. When it can't be opened, the answer says why in ``check_error``.
          */
-        post: operations["check_table_api_tables_check_post"];
+        post: operations["check_table_api_tables__table_id__check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -281,6 +333,39 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * LibraryTable
+         * @description A table in the library.
+         */
+        LibraryTable: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Source */
+            source: components["schemas"]["CatalogSource"] | components["schemas"]["PathSource"];
+            report: components["schemas"]["TableReport"];
+            /**
+             * Reported At
+             * Format: date-time
+             */
+            reported_at: string;
+            /**
+             * Check Error
+             * @description Why the latest check could not open the table
+             */
+            check_error: string | null;
+            /**
+             * Recreated At
+             * @description When a check last found another table under the same name
+             */
+            recreated_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * PathSource
          * @description A table's folder, or an Iceberg metadata file, on S3 or in the local tables folder.
          */
@@ -319,6 +404,14 @@ export interface components {
             version: string;
             /** Services */
             services: components["schemas"]["ServiceStatus"][];
+        };
+        /**
+         * TableChanges
+         * @description What can be changed about a table in the library.
+         */
+        TableChanges: {
+            /** Name */
+            name: string;
         };
         /**
          * TableReport
@@ -636,7 +729,27 @@ export interface operations {
             };
         };
     };
-    check_table_api_tables_check_post: {
+    list_tables_api_tables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTable"][];
+                };
+            };
+        };
+    };
+    add_table_api_tables_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -650,12 +763,138 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTable"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_table_api_tables__table_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TableReport"];
+                    "application/json": components["schemas"]["LibraryTable"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_table_api_tables__table_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_table_api_tables__table_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTable"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_table_api_tables__table_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTable"];
                 };
             };
             /** @description Validation Error */
