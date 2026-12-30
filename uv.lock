@@ -1860,7 +1860,7 @@ requires-dist = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "bandit", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=1.9.4" },
     { name = "boto3", specifier = ">=1.44.21" },
-    { name = "celery", extras = ["redis"], specifier = ">=5.6.3" },
+    { name = "celery", extras = ["redis"], specifier = ">=5.7.0" },
     { name = "deltalake", specifier = ">=1.7.0" },
     { name = "fastapi", specifier = ">=0.141.1" },
     { name = "httpx2", marker = "extra == 'dev'", specifier = ">=2.10.0" },
