@@ -37,6 +37,8 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [ ] Generated frontend types
   - [ ] Celery beat, once something needs a schedule
   - [ ] `make.py`, `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
+From M2 on, 0.6 code is rebuilt on the current libraries rather than carried over: `docs/decisions/0002-rebuild-and-new-features.md`
+
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline
   - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
