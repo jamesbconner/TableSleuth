@@ -26,6 +26,7 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] Test tables in `tests/fixtures/tables`
   - [ ] Real S3 and Glue table (needs a table name and an AWS profile)
 - [ ] M1 Walking skeleton
+  - [ ] Python 3.14 only: drop 3.13 from the CI matrix, `requires-python`, classifiers, and the ruff and mypy targets
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline
 - [ ] M4 Explorer
