@@ -12,6 +12,7 @@ x-backend: &backend
   environment: &backend-environment
     DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tablesleuth}:${POSTGRES_PASSWORD:-tablesleuth_dev_password}@postgres:5432/${POSTGRES_DB:-tablesleuth}
     REDIS_URL: redis://redis:6379/0
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
 
 services:
   postgres:

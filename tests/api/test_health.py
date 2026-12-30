@@ -37,7 +37,7 @@ def services(monkeypatch):
 
 @pytest.fixture
 def client():
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         yield client
 
 

@@ -16,6 +16,9 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://tablesleuth:tablesleuth_dev_password@127.0.0.1:5434/tablesleuth"
     )
     redis_url: str = "redis://127.0.0.1:6381/0"
+    # Host names the app may be opened under, separated by commas. Any other name is refused,
+    # because a malicious website can point a name of its own at this computer.
+    allowed_hosts: str = "localhost,127.0.0.1"
 
 
 settings = Settings()

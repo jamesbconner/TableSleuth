@@ -11,19 +11,23 @@ from urllib.request import Request, urlopen
 
 from websockets.asyncio.client import connect
 
-HOST = "frontend"
+# The app is reached at "frontend" inside Docker, but only accepts the names a browser would use.
+ADDRESS = "frontend"
 
 
 def call(method: str, path: str) -> dict:
     """Call the API and return its answer."""
-    with urlopen(Request(f"http://{HOST}/api/tasks{path}", method=method), timeout=10) as response:
+    url = f"http://{ADDRESS}/api/tasks{path}"
+    request = Request(url, method=method, headers={"Host": "localhost"})
+    with urlopen(request, timeout=10) as response:
         return json.load(response)
 
 
 async def main() -> None:
     """Start a task, and check that updates arrive while it runs and that it completes."""
     seen = []
-    async with asyncio.timeout(60), connect(f"ws://{HOST}/api/ws/tasks") as websocket:
+    updates = connect("ws://localhost/api/ws/tasks", host=ADDRESS, port=80)
+    async with asyncio.timeout(60), updates as websocket:
         task_id = (await asyncio.to_thread(call, "POST", "/test"))["id"]
         async for message in websocket:
             if json.loads(message)["task_id"] != task_id:

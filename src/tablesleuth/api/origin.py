@@ -16,6 +16,9 @@ class SameOriginMiddleware:
 
     Browsers always say which site such a request comes from. Requests without an ``Origin``
     don't come from a web page, and are let through.
+
+    Only safe behind ``TrustedHostMiddleware``. Without it, a website that points its own name at
+    this computer would match its own origin.
     """
 
     def __init__(self, app: ASGIApp) -> None:

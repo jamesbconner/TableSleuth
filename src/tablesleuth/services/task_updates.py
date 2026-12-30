@@ -24,7 +24,7 @@ async def publish(task_id: int) -> None:
         async with aioredis.from_url(settings.redis_url) as client:
             await client.publish(CHANNEL, str(task_id))
     except Exception as exc:
-        logger.warning("Could not announce a change to task %d: %s", task_id, type(exc).__name__)
+        logger.warning("Could not announce a task change: %s", type(exc).__name__)
 
 
 @asynccontextmanager

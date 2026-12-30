@@ -33,7 +33,7 @@ async def client(sessions):
 
     app.dependency_overrides[get_session] = session
     transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client:
         yield client
     app.dependency_overrides.clear()
 
@@ -162,16 +162,18 @@ async def test_the_endpoints(sessions, client):
     assert len((await client.get("/api/tasks?limit=1")).json()) == 1
     assert (await client.get(f"/api/tasks/{first}")).json()["event_log"] == []
 
-    assert (await client.delete(f"/api/tasks/{first}")).status_code == 409
-    assert (await client.post(f"/api/tasks/{first}/cancel")).json()["status"] == "cancelled"
-    assert (await client.post(f"/api/tasks/{first}/cancel")).status_code == 409
-    assert (await client.delete(f"/api/tasks/{first}")).status_code == 204
-    for request in (
-        client.get(f"/api/tasks/{first}"),
-        client.delete(f"/api/tasks/{first}"),
-        client.post(f"/api/tasks/{first}/cancel"),
-    ):
-        assert (await request).status_code == 404
+    too_early = await client.delete(f"/api/tasks/{first}")
+    cancelled = await client.post(f"/api/tasks/{first}/cancel")
+    cancelled_again = await client.post(f"/api/tasks/{first}/cancel")
+    deleted = await client.delete(f"/api/tasks/{first}")
+    assert too_early.status_code == 409
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled_again.status_code == 409
+    assert deleted.status_code == 204
+
+    for method, path in (("GET", ""), ("DELETE", ""), ("POST", "/cancel")):
+        response = await client.request(method, f"/api/tasks/{first}{path}")
+        assert response.status_code == 404
 
 
 async def test_a_task_that_cannot_be_queued_is_marked_failed(client, monkeypatch):
