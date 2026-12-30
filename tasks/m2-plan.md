@@ -1,6 +1,6 @@
 # M2: Connect to tables
 
-- **Status:** waiting for approval
+- **Status:** approved 2026-12-30
 - **Goal:** find an Iceberg or Delta table in a catalog, on S3 or in a local folder, see whether
   TableSleuth can read it, and add it to a library.
 - **Done when:** a Glue table, a Delta table on S3 and a local Iceberg table written on Windows can all
@@ -26,8 +26,8 @@ Reading a table's history and files is M3. Opening single Parquet files is M4.
 |---|---|
 | `config/.pyiceberg.yaml` | The catalogs, in PyIceberg's own format. The folder is mounted read-only and ignored by Git |
 | `AWS_CONFIG_DIR`, `AWS_PROFILE` | The folder with the AWS profile, mounted read-only. Empty by default |
-| `LOCAL_TABLES_DIR` | One folder on the PC that holds tables, mounted read-only. Empty by default |
-| `PATH_MAPPING` | Which recorded path means which mounted folder, such as `D:/tables=/tables`. More folders go in a Compose override file |
+| `LOCAL_TABLES_DIR` | One folder on the PC that holds tables, mounted read-only as `/tables`. Empty by default |
+| `PATH_MAPPING` | Other names for that folder in the metadata, such as `warehouse=/tables`. More folders go in a Compose override file |
 
 Catalogs can't be edited in the browser, so no secret passes through it.
 
@@ -39,9 +39,12 @@ Catalogs can't be edited in the browser, so no secret passes through it.
 2. **SQLite catalogs are opened read-only.** PyIceberg normally creates its tables in the file, which
    is a write. Tested: with `mode=ro` and `init_catalog_tables=false`, listing works and the file does
    not change. Their paths go through the path mapping too.
-3. **Every remote call has a timeout,** and runs outside the API's event loop. A catalog that hangs
+3. **A table never chooses its reader.** PyIceberg lets a table's own properties name the class that
+   reads its files, which would skip the checks above. Tables opened through a catalog need our
+   reader set explicitly too, and so do any storage addresses in their properties.
+4. **Every remote call has a timeout,** and runs outside the API's event loop. A catalog that hangs
    doesn't block the others.
-4. **Errors are translated:** no credentials, expired credentials, no permission, not found, not
+5. **Errors are translated:** no credentials, expired credentials, no permission, not found, not
    reachable. The original text can contain paths and account ids, so it only goes to the log.
 
 ### Compatibility report
@@ -69,7 +72,7 @@ table's own id changes, it was dropped and created again, and the page says so.
 
 ## Pull requests
 
-- [ ] **1. Storage.** Allowed folders, path mapping and S3 access in one service, with the PyIceberg
+- [x] **1. Storage.** Allowed folders, path mapping and S3 access in one service, with the PyIceberg
       `FileIO` from M0. Tests for links, `..`, Windows paths and paths inside metadata.
 - [ ] **2. Connections.** Read the catalog file, list namespaces and tables, check each catalog and
       AWS. New rows on the Status page.

@@ -13,6 +13,19 @@ x-backend: &backend
     DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tablesleuth}:${POSTGRES_PASSWORD:-tablesleuth_dev_password}@postgres:5432/${POSTGRES_DB:-tablesleuth}
     REDIS_URL: redis://redis:6379/0
     ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+    LOCAL_FOLDERS: ${LOCAL_TABLES_DIR:-./config/tables}=/tables;${PATH_MAPPING:-}
+    PYICEBERG_HOME: /config
+    # Without a value, these are only set when .env or the shell sets them.
+    AWS_PROFILE:
+    AWS_REGION:
+    AWS_CONFIG_FILE: /aws/config
+    AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+
+# Only the API and the worker see these, and can't change them.
+x-sources: &sources
+  - ./config:/config:ro
+  - ${AWS_CONFIG_DIR:-./config/aws}:/aws:ro
+  - ${LOCAL_TABLES_DIR:-./config/tables}:/tables:ro
 
 services:
   postgres:
@@ -60,6 +73,7 @@ services:
     environment:
       <<: *backend-environment
       TABLESLEUTH_API_KEY: ${TABLESLEUTH_API_KEY:-}
+    volumes: *sources
     ports:
       - "127.0.0.1:${API_PORT:-8193}:8193"
     depends_on: &backend-depends-on
@@ -89,6 +103,7 @@ services:
       REMAP_SIGTERM: SIGQUIT
     # Must be longer than worker_soft_shutdown_timeout in celery_app.py.
     stop_grace_period: 30s
+    volumes: *sources
     depends_on: *backend-depends-on
     healthcheck:
       test: ["CMD-SHELL", "celery -A tablesleuth.workers.celery_app inspect ping -d celery@$$HOSTNAME"]

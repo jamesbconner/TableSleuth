@@ -1,0 +1,6 @@
+# Your settings and credentials stay out of Git.
+*
+!.gitignore
+!README.md
+!aws/
+!tables/

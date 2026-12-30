@@ -1,7 +1,7 @@
 # 0001: What the M0 experiments settled
 
 - **Date:** 2026-12-30
-- **Status:** local experiments finished; real AWS S3 and Glue not tested yet
+- **Status:** finished. Real AWS was tested on the same day, after the local experiments
 - **Versions:** Python 3.14.11, DuckDB 2.0.1, PyIceberg 0.12.0, delta-rs 1.7.0, PyArrow 27.0.0,
   Celery 5.7.0, in a Linux container on Docker Desktop for Windows
 
@@ -38,10 +38,17 @@
 - delta-rs needs `engine="datafusion"` to read tables with deletion vectors.
 - A worker process killed for using too much memory is replaced and its job fails cleanly.
 
+## Real AWS
+
+- PyIceberg opened Iceberg v2 tables from Glue and S3 Tables in about a second each, and listed the
+  files of the largest, with 600 million rows and 4,110 files, in about a second more.
+- DuckDB counted the same rows as the tables' metadata on five of them.
+- S3 Tables returned when its compaction, snapshot expiry and file cleanup last ran.
+- delta-rs wrote and read a small table on S3.
+- Not tested: missing permissions and expired credentials.
+
 ## Not proven
 
-- **Real AWS.** S3 and Glue passed only against moto, a local stand-in that does not test
-  permissions, network speed or S3 Tables.
 - **Iceberg tables with files outside their own folder.** DuckDB's moved-path option may not
   find them; check in M2.
 - **Several large queries at once,** and tables with very many files: load-tested in M8.

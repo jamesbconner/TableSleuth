@@ -17,14 +17,14 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
 - [x] 0.6 kept on `release/0.6`; M0 started on `m0-experiments` from `origin/main`
 
 ## Milestones
-- [ ] M0 Prove the risky parts (findings: `docs/decisions/0001-m0-findings.md`)
+- [x] M0 Prove the risky parts (findings: `docs/decisions/0001-m0-findings.md`)
   - [x] Libraries install on Python 3.14 from wheels only
   - [x] Arrow, delta-rs and DuckDB in Celery workers; prefork pool chosen
   - [x] Windows-written and moved tables read through path mapping
   - [x] Equality deletes and v3 deletion vectors correct within memory limits
   - [x] 0.6 metadata workarounds: none still needed
   - [x] Test tables in `tests/fixtures/tables`
-  - [ ] Real S3 and Glue table (needs a table name and an AWS profile)
+  - [x] Real tables on S3, in Glue and in S3 Tables
 - [x] M1 Walking skeleton
   - [x] Remove the 0.6 interfaces, GizmoSQL, CDK and PyPI publishing
   - [x] Tools and dependencies in line with Jidou, matching pre-commit versions, Dependabot
