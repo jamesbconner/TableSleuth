@@ -46,4 +46,6 @@ repos:
     hooks:
       - id: bandit
         args: [-c, pyproject.toml, -r, src/]
+        # Only src, as in CI. Otherwise it also gets the changed files outside it.
+        pass_filenames: false
         additional_dependencies: ["bandit[toml]"]

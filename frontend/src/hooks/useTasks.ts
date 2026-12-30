@@ -2,27 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { listenForTaskUpdates } from '@/api/taskUpdates'
-
-export interface Task {
-  id: number
-  task_type: string
-  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
-  progress_current: number
-  progress_total: number
-  progress_message: string | null
-  created_at: string
-  completed_at: string | null
-}
-
-export interface TaskEvent {
-  time: string
-  level: 'info' | 'warning' | 'error'
-  message: string
-}
-
-interface TaskDetail extends Task {
-  event_log: TaskEvent[]
-}
+import type { Task, TaskDetail } from '@/api/types'
 
 export const TASK_LIMIT = 50
 const TASKS_KEY = ['tasks']

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { Task } from '@/hooks/useTasks'
+import type { Task } from '@/api/types'
 import Tasks from '@/pages/Tasks'
 
 class FakeSocket {
@@ -33,6 +33,7 @@ function task(changes: Partial<Task> = {}): Task {
     progress_current: 5,
     progress_total: 20,
     progress_message: 'Step 5 of 20',
+    result_summary: null,
     created_at: '2026-12-30T12:00:00Z',
     completed_at: null,
     ...changes,

@@ -1,7 +1,7 @@
 # 0002: Rebuild the analysis code, and what to add
 
 - **Date:** 2026-12-30
-- **Status:** the approach is agreed; the new features are proposals
+- **Status:** agreed
 - **Checked with:** delta-rs 1.7.0, PyIceberg 0.12.0, DuckDB 2.0.1, PyArrow 27.0.0, boto3 1.44.23
 
 The first plan carried the 0.6 services over and split their long functions. The libraries have
@@ -27,7 +27,7 @@ caught up with much of that code, so carrying it over would keep work that is no
 | Delta forensics | 1,262 | Rewritten as one small module per finding in M5 | No library does this |
 | File discovery, filesystem, path helpers | 840 | One storage service in M2 | To be designed |
 
-## Proposed features
+## New features
 
 "Format" means the format already has it. All of these only read.
 
@@ -44,11 +44,11 @@ caught up with much of that code, so carrying it over would keep work that is no
 | **Newer types:** variant, including which fields are shredded, and geometry with its bounding boxes | Format, and 0.6 doesn't know them | M4, M6 |
 | **Delta clustering:** liquid clustering columns instead of only Z-order | Z-order advice doesn't apply to these tables | M5 |
 
-## A change to an agreed feature
+## Orphan file detection and S3 Tables
 
-Orphan file detection lists every file in a table's folder. AWS doesn't document listing for S3
-Tables, and removes unreferenced files there itself. For S3 Tables, TableSleuth would show the
-status of that cleanup instead. Detection stays as planned for other tables.
+Orphan file detection lists every file in a table's folder. S3 Tables give no independent view of
+individual files, by design, so detection is turned off for them and the screen says why. It stays
+as planned for other tables.
 
 ## Wait and see
 

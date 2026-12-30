@@ -1,12 +1,7 @@
 import clsx from 'clsx'
 import { useId, useState } from 'react'
-import {
-  useCancelTask,
-  useDeleteTask,
-  useTaskLog,
-  type Task,
-  type TaskEvent,
-} from '@/hooks/useTasks'
+import type { Task, TaskEvent } from '@/api/types'
+import { useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
 import { Button } from './ui/Button'
 
 const TYPE_LABELS: Record<string, string> = { test: 'Test task' }
