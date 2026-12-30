@@ -68,7 +68,6 @@ Thumbs.db
 
 # Project specific
 .claude/
-CLAUDE.md
 resources/config.json
 *.pem
 input/

@@ -59,8 +59,8 @@ We are committed to providing a welcoming and inclusive environment for all cont
 3. **Install Dependencies**
 
    ```bash
-   # Using uv
-   uv sync
+   uv sync --extra dev
+   npm ci --prefix frontend
    ```
 
 4. **Activate Virtual Environment**
@@ -79,12 +79,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 6. **Verify Setup**
 
    ```bash
-   # Run tests
-   pytest
-
-   # Check code quality
-   ruff check .
-   mypy src/tablesleuth
+   uv run python make.py check
    ```
 
 ## Development Workflow
@@ -132,17 +127,11 @@ pytest tests/test_parquet_inspector.py
 ### 4. Check Code Quality
 
 ```bash
-# Format code
-ruff format .
+# Format, and fix what can be fixed automatically
+uv run python make.py fix
 
-# Lint code
-ruff check .
-
-# Type checking
-mypy src/tablesleuth
-
-# Run all checks
-pre-commit run --all-files
+# Run every check that CI runs, except the ones that need Docker
+uv run python make.py check
 ```
 
 ### 5. Commit Your Changes

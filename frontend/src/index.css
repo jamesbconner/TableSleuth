@@ -103,6 +103,12 @@
     border-color: var(--color-gray-700, currentColor);
   }
 
+  /* One focus ring for every control. This shade stands out on light and dark surfaces. */
+  :focus-visible {
+    outline: 2px solid var(--color-ocean-500);
+    outline-offset: 2px;
+  }
+
   /* Graphite-toned scrollbars in place of the OS default grey. Transparent
      track lets it blend into whatever surface it sits on.
 
