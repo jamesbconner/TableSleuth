@@ -63,7 +63,8 @@ async def test_add_rename_and_remove(client):
     assert (await client.patch(path, json={"name": "  "})).status_code == 422
     assert [each["name"] for each in (await client.get("/api/tables")).json()] == ["Orders"]
 
-    assert (await client.delete(path)).status_code == 204
+    removed = await client.delete(path)
+    assert removed.status_code == 204
     assert (await client.get("/api/tables")).json() == []
 
 
