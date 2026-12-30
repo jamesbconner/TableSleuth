@@ -22,7 +22,7 @@ class InspectionInfo(BaseModel):
 
 
 class SnapshotInfo(BaseModel):
-    """One snapshot. A total is empty when the table's metadata doesn't say."""
+    """One snapshot, or Delta version. A total is empty when the table's metadata doesn't say."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -31,6 +31,10 @@ class SnapshotInfo(BaseModel):
     committed_at: datetime
     operation: str | None
     schema_id: int | None
+    totals: Literal["known", "not_read", "unavailable"] = Field(
+        description="Whether the totals were read. Reading old Delta versions takes a request, "
+        "and is no longer possible for some"
+    )
     data_files: int | None
     delete_files: int | None
     bytes: int | None
@@ -44,4 +48,5 @@ class SnapshotPage(BaseModel):
     """Some of a table's snapshots, newest first."""
 
     total: int
+    unread: int = Field(description="Snapshots whose totals can be read on request")
     snapshots: list[SnapshotInfo]

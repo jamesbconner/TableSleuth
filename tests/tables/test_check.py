@@ -147,6 +147,13 @@ async def test_unchecked_delta_features_are_refused(copy, feature, problem):
     assert (report.result, report.problems, report.rows) == ("unreadable", [problem], None)
 
 
+async def test_a_log_without_its_start_is_refused(copy):
+    # delta-rs opens this one, and would only count the files that later commits added.
+    (copy("delta/clustering") / "_delta_log" / f"{0:020}.json").unlink()
+    report = await _check("/fixtures/delta/clustering")
+    assert (report.result, report.files) == ("unreadable", None)
+
+
 async def test_missing_statistics_are_not_counted_as_zero(copy):
     def drop(line):
         line.get("add", {}).pop("stats", None)

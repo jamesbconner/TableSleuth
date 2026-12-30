@@ -3,7 +3,7 @@
 import io
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -23,21 +23,43 @@ FILES: Final = pa.schema(
 )
 
 
+# Known: what the metadata says is stored, even if it doesn't say everything.
+# Not read: reading it takes time, so it only happens for new versions or on request.
+# Unavailable: the table no longer has what it takes.
+TotalsState = Literal["known", "not_read", "unavailable"]
+
+
+@dataclass(frozen=True)
+class Totals:
+    """What one snapshot adds up to. A number is None when the metadata doesn't say."""
+
+    data_files: int | None = None
+    delete_files: int | None = None
+    bytes: int | None = None
+    stored_rows: int | None = None
+    rows: int | None = None
+
+
 @dataclass(frozen=True)
 class SnapshotFacts:
-    """One snapshot. A total is None when the metadata doesn't say."""
+    """One snapshot, or version."""
 
     snapshot_id: str
     parent_id: str | None
     committed_at: datetime
     operation: str | None
     schema_id: int | None
-    data_files: int | None
-    delete_files: int | None
-    bytes: int | None
-    stored_rows: int | None
-    rows: int | None
+    totals: TotalsState
     summary: dict[str, Any]
+    numbers: Totals = Totals()
+
+
+@dataclass(frozen=True)
+class VersionFacts:
+    """What had to be read separately for a Delta version."""
+
+    numbers: Totals
+    fields: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -50,11 +72,16 @@ class SchemaFacts:
 
 @dataclass(frozen=True)
 class History:
-    """The snapshots and schemas that a table has now, oldest first."""
+    """The snapshots of a table, oldest first."""
 
+    # Those that may be new. Stored ones are left alone.
     snapshots: list[SnapshotFacts]
     schemas: list[SchemaFacts]
     current: str | None
+    # Every snapshot that the table has now.
+    present: list[str]
+    # Those whose totals can't be read any more.
+    unavailable: list[str]
 
 
 def pack(rows: list[dict[str, Any]]) -> tuple[int, bytes]:

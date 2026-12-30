@@ -1,6 +1,7 @@
 """Finds out what kind of table is at a path, and opens it."""
 
 import re
+from dataclasses import dataclass
 from typing import Final
 
 from deltalake import DeltaTable
@@ -11,6 +12,7 @@ from tablesleuth.schemas.tables import TableFormat
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.storage import ReadOnlyFileIO, open_iceberg_metadata, rules
 from tablesleuth.services.storage.aws import delta_options
+from tablesleuth.services.tables.delta_log import DeltaLog, read_log
 
 # Written by tables without a catalog as v3, and by tables with one as 00003-<uuid>.
 _METADATA_FILE: Final = re.compile(r"(?:v(\d+)|(\d+)-[^/]+?)(?:\.gz)?\.metadata\.json")
@@ -67,10 +69,21 @@ def newest_metadata(location: str) -> str:
     return f"{location}/metadata/{newest[0]}"
 
 
-def open_delta(path: str) -> DeltaTable:
+@dataclass(frozen=True)
+class OpenDelta:
+    """The current version of a Delta table, with its log."""
+
+    location: str
+    table: DeltaTable
+    log: DeltaLog
+
+
+def open_delta(path: str) -> OpenDelta:
     """Open the current version of a Delta table."""
-    location = rules().resolve(path)
-    return DeltaTable(location, storage_options=delta_options(location))
+    location = rules().resolve(path).rstrip("/")
+    table = DeltaTable(location, storage_options=delta_options(location))
+    # After opening, so that the log has at least the version that was opened.
+    return OpenDelta(location, table, read_log(*_filesystem(location), table.version()))
 
 
 def open_iceberg(path: str) -> Table:

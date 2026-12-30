@@ -27,3 +27,8 @@
 - **What happened:** I ended most reports by asking to merge, often in the same question as the next step or a plan's approval. The user answered: "I choose when to merge to main."
 - **Rule:** Report that a pull request is ready, with its check results, and leave it there. Approving a plan or asking for the next piece is not approval to merge.
 - **Check:** Did the user say to merge this pull request? If not, build the next piece on top of its branch.
+
+## Damage a test table before trusting a library (2026-12-30)
+
+- **What happened:** delta-rs matched Spark on every Delta test table, so its counts were taken as right. With the start of the log removed, it gave too few files and no error. A test table where only some files have deletion vectors made its flat list fail, which M2's check had used all along.
+- **Rule:** Before using a library's numbers, try it on tables that are damaged, cleaned up or only partly use a feature. Every new test table should mix files with and without the feature.

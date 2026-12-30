@@ -48,7 +48,7 @@ class Inspection(Base):
 
 
 class Snapshot(Base):
-    """One snapshot of a table. It is kept after the table itself has dropped it."""
+    """One snapshot, or Delta version. It is kept after the table itself has dropped it."""
 
     __tablename__ = "snapshots"
 
@@ -61,6 +61,8 @@ class Snapshot(Base):
     committed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     operation: Mapped[str | None] = mapped_column(Text)
     schema_id: Mapped[int | None]
+    # Known, not_read or unavailable, see TotalsState in services/inspection/facts.py.
+    totals: Mapped[str] = mapped_column(String(20), server_default="known")
     # Empty when the table's metadata doesn't say.
     data_files: Mapped[int | None] = mapped_column(BigInteger)
     delete_files: Mapped[int | None] = mapped_column(BigInteger)
@@ -102,7 +104,7 @@ class FileList(Base):
     snapshot_row: Mapped[int] = mapped_column(
         ForeignKey(Snapshot.id, ondelete="CASCADE"), primary_key=True
     )
-    # Deletion vectors can share a file, so this can be lower than the number of rows in the list.
+    # Deletion vectors can share a file or be in Delta's log, so the list can have more rows.
     files: Mapped[int]
     # Parquet, which is far smaller than one database row for each file.
     data: Mapped[bytes] = mapped_column(LargeBinary)

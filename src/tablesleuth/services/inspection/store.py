@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import asdict
-from typing import Final
+from typing import Any, Final
 
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import FileList, Inspection, SchemaVersion, Snapshot, TrackedTable
 from tablesleuth.services import library
-from tablesleuth.services.inspection.facts import History
+from tablesleuth.services.inspection.facts import History, SnapshotFacts, VersionFacts
 
 LISTS_KEPT: Final = 10
 
@@ -20,8 +20,19 @@ def uuid_of(table: TrackedTable) -> str:
     return table.report.get("table_id") or ""
 
 
+def _columns(facts: SnapshotFacts) -> dict[str, Any]:
+    columns = {**asdict(facts), **asdict(facts.numbers)}
+    del columns["numbers"]
+    return columns
+
+
 def _of(table: TrackedTable) -> tuple[ColumnElement[bool], ...]:
     return (Snapshot.table_id == table.id, Snapshot.table_uuid == uuid_of(table))
+
+
+async def known_snapshots(session: AsyncSession, table: TrackedTable) -> set[str]:
+    """Return the ids of the snapshots that are stored."""
+    return set(await session.scalars(select(Snapshot.snapshot_id).where(*_of(table))))
 
 
 async def save_history(session: AsyncSession, table: TrackedTable, history: History) -> int:
@@ -31,17 +42,17 @@ async def save_history(session: AsyncSession, table: TrackedTable, history: Hist
         The number of new snapshots.
     """
     owner = {"table_id": table.id, "table_uuid": uuid_of(table)}
-    known = set(await session.scalars(select(Snapshot.snapshot_id).where(*_of(table))))
+    known = await known_snapshots(session, table)
     new = [each for each in history.snapshots if each.snapshot_id not in known]
     if new:
-        rows = [{**owner, **asdict(each), "in_table": True, "is_current": False} for each in new]
+        seen = {"in_table": True, "is_current": False}
+        rows = [{**owner, **seen, **_columns(each)} for each in new]
         await session.execute(insert(Snapshot).on_conflict_do_nothing(), rows)
     if history.schemas:
         schemas = [{**owner, **asdict(each)} for each in history.schemas]
         await session.execute(insert(SchemaVersion).on_conflict_do_nothing(), schemas)
 
-    present = [each.snapshot_id for each in history.snapshots]
-    in_table = Snapshot.snapshot_id == func.any(present)
+    in_table = Snapshot.snapshot_id == func.any(history.present)
     is_current = Snapshot.snapshot_id.is_not_distinct_from(history.current)
     await session.execute(
         update(Snapshot)
@@ -52,8 +63,63 @@ async def save_history(session: AsyncSession, table: TrackedTable, history: Hist
         .values(in_table=in_table, is_current=is_current)
         .execution_options(synchronize_session=False)
     )
+    if history.unavailable:
+        await session.execute(
+            update(Snapshot)
+            .where(
+                *_of(table),
+                Snapshot.totals == "not_read",
+                Snapshot.snapshot_id == func.any(history.unavailable),
+            )
+            .values(totals="unavailable")
+            .execution_options(synchronize_session=False)
+        )
     await session.commit()
     return len(new)
+
+
+async def without_totals(session: AsyncSession, table: TrackedTable) -> list[int]:
+    """Return the Delta versions whose totals can still be read, oldest first."""
+    found = await session.scalars(
+        select(Snapshot.snapshot_id).where(*_of(table), Snapshot.totals == "not_read")
+    )
+    return sorted(int(each) for each in found)
+
+
+async def _schema_id(
+    session: AsyncSession, table: TrackedTable, fields: list[dict[str, Any]]
+) -> int:
+    """Return the number of a schema. Delta has none, so each new one gets the next."""
+    mine = (SchemaVersion.table_id == table.id, SchemaVersion.table_uuid == uuid_of(table))
+    query = select(SchemaVersion.schema_id).where(*mine)
+    # Two tasks can read versions of the same table, and must not give out the same number.
+    await session.execute(
+        select(TrackedTable.id).where(TrackedTable.id == table.id).with_for_update()
+    )
+    found = await session.scalar(query.where(SchemaVersion.fields == fields))
+    if found is not None:
+        return found
+    last = await session.scalar(select(func.max(SchemaVersion.schema_id)).where(*mine))
+    number = 0 if last is None else last + 1
+    session.add(
+        SchemaVersion(table_id=table.id, table_uuid=uuid_of(table), schema_id=number, fields=fields)
+    )
+    await session.flush()
+    return number
+
+
+async def save_version(
+    session: AsyncSession, table: TrackedTable, version: int, facts: VersionFacts
+) -> None:
+    """Keep the totals and schema of a Delta version."""
+    schema_id = await _schema_id(session, table, facts.fields)
+    await session.execute(
+        update(Snapshot)
+        .where(*_of(table), Snapshot.snapshot_id == str(version))
+        .values(totals="known", schema_id=schema_id, **asdict(facts.numbers))
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
 
 
 async def snapshot_without_files(
@@ -117,14 +183,15 @@ async def list_inspections(
 
 async def list_snapshots(
     session: AsyncSession, table_id: int, limit: int, offset: int
-) -> tuple[int, Sequence[Snapshot]]:
-    """Return how many snapshots are known, and some of them, newest first.
+) -> tuple[int, int, Sequence[Snapshot]]:
+    """Return how many snapshots are known, how many can still be read, and some of them.
 
     Raises:
         NotFoundError: The table is not in the library.
     """
     table = await library.get_table(session, table_id)
-    total = await session.scalar(select(func.count()).select_from(Snapshot).where(*_of(table)))
+    counts = select(func.count(), func.count().filter(Snapshot.totals == "not_read"))
+    total, unread = (await session.execute(counts.where(*_of(table)))).one()
     found = await session.scalars(
         select(Snapshot)
         .where(*_of(table))
@@ -132,4 +199,4 @@ async def list_snapshots(
         .limit(limit)
         .offset(offset)
     )
-    return total or 0, found.all()
+    return total, unread, found.all()
