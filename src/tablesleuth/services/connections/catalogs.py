@@ -162,6 +162,18 @@ _OPENERS: Final[dict[CatalogKind, Callable[[str, Properties], Catalog]]] = {
 }
 
 
+def properties_of(name: str) -> tuple[CatalogKind, Properties]:
+    """Return a catalog's kind and properties from the user's file.
+
+    Raises:
+        NotFoundError: The file has no catalog with this name.
+    """
+    catalogs = _read_file()
+    if name not in catalogs:
+        raise NotFoundError("There is no such catalog")
+    return _kind(catalogs[name]), catalogs[name]
+
+
 @contextmanager
 def open_catalog(name: str) -> Iterator[Catalog]:
     """Open a catalog from the user's file, for reading.
@@ -170,13 +182,11 @@ def open_catalog(name: str) -> Iterator[Catalog]:
         NotFoundError: The file has no catalog with this name.
         ConnectionFailedError: This type of catalog is not supported.
     """
-    catalogs = _read_file()
-    if name not in catalogs:
-        raise NotFoundError("There is no such catalog")
-    opener = _OPENERS.get(_kind(catalogs[name]))
+    kind, properties = properties_of(name)
+    opener = _OPENERS.get(kind)
     if opener is None:
         raise ConnectionFailedError("Only Glue, REST, S3 Tables and SQLite catalogs are supported")
-    catalog = opener(name, catalogs[name])
+    catalog = opener(name, properties)
     catalog.properties["py-io-impl"] = READER
     try:
         yield catalog

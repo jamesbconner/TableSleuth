@@ -196,6 +196,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Maintenance
+         * @description Return how AWS's maintenance is going, for a table in S3 Tables.
+         */
+        get: operations["get_maintenance_api_tables__table_id__maintenance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -366,6 +386,58 @@ export interface components {
             created_at: string;
         };
         /**
+         * MaintenanceJob
+         * @description One kind of maintenance that AWS runs on a table.
+         */
+        MaintenanceJob: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "compaction" | "snapshots" | "files";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "successful" | "failed" | "disabled" | "not_yet_run" | "unknown";
+            /** Last Run */
+            last_run?: string | null;
+            /**
+             * Failure
+             * @description AWS's own words
+             */
+            failure?: string | null;
+            /**
+             * Settings
+             * @description By AWS's own names
+             * @default {}
+             */
+            settings: {
+                [key: string]: number | string;
+            };
+        };
+        /**
+         * MaintenanceStatus
+         * @description What AWS does for a table in S3 Tables, and whether it works.
+         */
+        MaintenanceStatus: {
+            /** Jobs */
+            jobs: components["schemas"]["MaintenanceJob"][];
+            /** Storage Class */
+            storage_class?: string | null;
+            /**
+             * Replicas
+             * @description Empty without replication, and missing when that is not known
+             */
+            replicas?: components["schemas"]["Replica"][] | null;
+            /**
+             * Problems
+             * @description What could not be read, and why
+             * @default []
+             */
+            problems: string[];
+        };
+        /**
          * PathSource
          * @description A table's folder, or an Iceberg metadata file, on S3 or in the local tables folder.
          */
@@ -377,6 +449,28 @@ export interface components {
             kind: "path";
             /** Path */
             path: string;
+        };
+        /**
+         * Replica
+         * @description A copy that AWS keeps in another table bucket.
+         */
+        Replica: {
+            /** Bucket */
+            bucket: string;
+            /** Region */
+            region: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "completed" | "failed" | "unknown";
+            /** Last Update */
+            last_update?: string | null;
+            /**
+             * Failure
+             * @description AWS's own words
+             */
+            failure?: string | null;
         };
         /**
          * ServiceStatus
@@ -895,6 +989,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryTable"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_maintenance_api_tables__table_id__maintenance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceStatus"];
                 };
             };
             /** @description Validation Error */

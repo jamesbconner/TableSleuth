@@ -41,13 +41,14 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
 
 From M2 on, 0.6 code is rebuilt on the current libraries rather than carried over, and ten features are added: `docs/decisions/0002-rebuild-and-new-features.md`
 
-- [ ] M2 Connect to tables, compatibility report, S3 Tables status (to M5)
+- [x] M2 Connect to tables, compatibility report, S3 Tables status (to M5)
   - Plan and progress: `tasks/m2-plan.md`
 - [ ] M3 Inspection pipeline
   - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
 - [ ] M4 Explorer, with branches and tags, deletion vectors and newer types
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
+  - S3 Tables: a compaction that AWS calls successful can still leave many small files. Seen on a real table with files far below the target size. Compare the file sizes with the target instead of trusting the state
 - [ ] M6 Profiling and performance (terminal parity), with Parquet indexes and bloom filters
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
   - 0.6 registered each snapshot as a table in a local SQLite catalog, so that two versions could be queried side by side under their own names without changing the real table. 1.0 keeps that ability: two named, fixed snapshots per test, held only for the test and never written to a catalog
@@ -60,7 +61,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [ ] `DeltaAdapter.list_snapshots` replays JSON commits from version 0 and ignores checkpoints, so file counts are too low once old commits are cleaned up
 - [ ] `IcebergMetadataService.load_table` rejects every `s3://` metadata path because it uses a local `exists()` check
 - [x] `resources/examples/delta_forensics.py` read `SnapshotInfo.version`, which does not exist
-- [ ] `DeltaForensics.analyze_storage_waste` calls live files waste when the table has deletion vectors, so it recommends `VACUUM` with 100% waste. A delete removes and re-adds the same file. Seen with `tests/fixtures/tables/delta/deletion_vectors`; fix in M2
+- [ ] `DeltaForensics.analyze_storage_waste` calls live files waste when the table has deletion vectors, so it recommends `VACUUM` with 100% waste. A delete removes and re-adds the same file. Seen with `tests/fixtures/tables/delta/deletion_vectors`. Goes away when M5 replaces this code
 - [ ] `resources/examples/inspect_s3_tables.py` fails on a Windows console when it prints a tick
 
 ## CodeQL baseline (2026-12-30, before the removal)

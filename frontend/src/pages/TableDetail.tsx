@@ -1,9 +1,11 @@
 import clsx from 'clsx'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import type { LibraryTable } from '@/api/types'
+import { Maintenance } from '@/components/Maintenance'
 import { ResultBadge } from '@/components/ResultBadge'
 import { Button } from '@/components/ui/Button'
+import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { useCheckTable, useRemoveTable, useRenameTable, useTable } from '@/hooks/useLibrary'
@@ -77,17 +79,6 @@ function RemoveQuestion({ id, onDone }: { id: number; onDone: () => void }) {
   )
 }
 
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="px-4 py-3 text-sm sm:flex sm:gap-4">
-      <dt className="shrink-0 text-gray-600 sm:w-40 dark:text-gray-400">{name}</dt>
-      <dd className="min-w-0 break-words text-gray-900 tabular-nums dark:text-gray-100">
-        {children}
-      </dd>
-    </div>
-  )
-}
-
 function Report({ table }: { table: LibraryTable }) {
   const { report, source } = table
   const unreadable = report.result === 'unreadable'
@@ -152,6 +143,7 @@ function Notices({ table }: { table: LibraryTable }) {
 function Detail({ table }: { table: LibraryTable }) {
   const [open, setOpen] = useState<'rename' | 'remove' | null>(null)
   const check = useCheckTable(table.id)
+  const { source } = table
   const close = () => setOpen(null)
 
   return (
@@ -186,6 +178,7 @@ function Detail({ table }: { table: LibraryTable }) {
       {open === 'remove' && <RemoveQuestion id={table.id} onDone={close} />}
       <Notices table={table} />
       <Report table={table} />
+      {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
     </>
   )
 }
