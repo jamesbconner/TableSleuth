@@ -31,6 +31,9 @@ Then open http://localhost:3101. There is no login, so it only accepts connectio
 computer. The API's own documentation is at http://localhost:3101/api/docs. To change ports or the
 database password, copy `.env.example` to `.env` first.
 
+TableSleuth can only read what you give it. `config/` holds your Iceberg catalogs, and `.env` names a
+folder with local tables and your AWS profile. The containers can't change any of them.
+
 Programs can also use the API directly, on port 8193. `TABLESLEUTH_API_KEY` in `.env` makes them send
 a key. It doesn't protect the web app, which adds the key by itself.
 
@@ -48,6 +51,7 @@ a key. It doesn't protect the web app, which adds the key by itself.
 | `src/tablesleuth/models/` | The data those services return |
 | `tests/fixtures/tables/` | Iceberg and Delta test tables, with the answers Spark gave for them |
 | `PRODUCT.md`, `DESIGN.md` | What TableSleuth is for, and how it looks |
+| `config/` | Your catalogs. Ignored by Git |
 | `docs/decisions/` | Design decisions and the evidence behind them |
 | `resources/examples/` | Scripts that call the analysis code directly |
 | `make.py` | Development commands |
