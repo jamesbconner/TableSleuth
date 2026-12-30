@@ -8,6 +8,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tablesleuth import __version__
 from tablesleuth.api import websocket
+from tablesleuth.api.api_key import ApiKeyMiddleware
 from tablesleuth.api.origin import SameOriginMiddleware
 from tablesleuth.api.routes import health, tasks
 from tablesleuth.config import settings
@@ -35,6 +36,8 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
+    if key := settings.tablesleuth_api_key.get_secret_value():
+        app.add_middleware(ApiKeyMiddleware, key=key)
     app.add_middleware(SameOriginMiddleware)
     # Added last, so it runs first: the origin check relies on the host name being trusted.
     app.add_middleware(

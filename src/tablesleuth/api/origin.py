@@ -11,6 +11,14 @@ from starlette.websockets import WebSocketClose
 SAFE_METHODS: Final = {"GET", "HEAD", "OPTIONS"}
 
 
+async def refuse(scope: Scope, receive: Receive, send: Send, status: int, detail: str) -> None:
+    """Answer a request with an error, or close a WebSocket before it opens."""
+    if scope["type"] == "websocket":
+        await WebSocketClose(code=1008)(scope, receive, send)
+    else:
+        await JSONResponse({"detail": detail}, status_code=status)(scope, receive, send)
+
+
 class SameOriginMiddleware:
     """Refuses changes and WebSockets that a browser sends on behalf of another website.
 
@@ -34,16 +42,8 @@ class SameOriginMiddleware:
             headers = Headers(scope=scope)
             origin = headers.get("origin")
             if origin is not None and urlsplit(origin).netloc != headers.get("host"):
-                await self._refuse(scope, receive, send)
+                await refuse(
+                    scope, receive, send, 403, "Requests from other websites are not allowed"
+                )
                 return
         await self._app(scope, receive, send)
-
-    @staticmethod
-    async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "websocket":
-            await WebSocketClose(code=1008)(scope, receive, send)
-        else:
-            response = JSONResponse(
-                {"detail": "Requests from other websites are not allowed"}, status_code=403
-            )
-            await response(scope, receive, send)

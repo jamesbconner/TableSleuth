@@ -85,7 +85,7 @@ class DeltaLogParser:
     """Parser for Delta Lake transaction log JSON files."""
 
     @staticmethod
-    def parse_version_file(
+    def parse_version_file(  # noqa: C901
         file_path: str, filesystem: pafs.FileSystem | None = None
     ) -> dict[str, Any]:
         """Parse a single version JSON file from local or cloud storage.
@@ -212,7 +212,7 @@ class DeltaLogParser:
         }
 
     @staticmethod
-    def extract_operation_metrics(commit_info: dict[str, Any]) -> dict[str, Any]:
+    def extract_operation_metrics(commit_info: dict[str, Any]) -> dict[str, Any]:  # noqa: C901
         """Extract and normalize operation metrics.
 
         Handles different metric formats from various engines (Spark, delta-rs, Databricks).

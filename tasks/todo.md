@@ -33,7 +33,8 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] React app: page frame, themes, error handling
   - [x] API, worker, PostgreSQL, Redis and nginx in Compose, with health checks, Alembic and a smoke test in CI
   - [x] Task records, live progress over WebSocket, and the Tasks page
-  - [ ] Optional API key, layering and complexity tests, generated frontend types
+  - [x] Optional API key, layering and complexity checks
+  - [ ] Generated frontend types
   - [ ] Celery beat, once something needs a schedule
   - [ ] `make.py`, `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
 - [ ] M2 Connect to tables

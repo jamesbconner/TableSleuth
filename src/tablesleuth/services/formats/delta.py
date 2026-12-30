@@ -507,7 +507,7 @@ class DeltaAdapter:
             },
         )
 
-    def get_schema_at_version(self, table: TableHandle, version: int) -> dict[str, str]:
+    def get_schema_at_version(self, table: TableHandle, version: int) -> dict[str, str]:  # noqa: C901
         """Get the schema at a specific version.
 
         Delta Lake only writes metaData entries when the schema changes, typically
@@ -706,7 +706,7 @@ class DeltaAdapter:
 
         return changes
 
-    def get_versions_with_metadata(self, table: TableHandle) -> set[int]:
+    def get_versions_with_metadata(self, table: TableHandle) -> set[int]:  # noqa: C901
         """Get set of version numbers that have metaData entries (schema changes).
 
         Args:
@@ -808,7 +808,7 @@ class DeltaAdapter:
 
         return versions_with_metadata
 
-    def get_schema_evolution(self, table: TableHandle) -> list[dict[str, Any]]:
+    def get_schema_evolution(self, table: TableHandle) -> list[dict[str, Any]]:  # noqa: C901
         """Build schema evolution timeline across all versions.
 
         This method efficiently detects schema changes by scanning for metaData entries

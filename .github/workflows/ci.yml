@@ -103,6 +103,9 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # With a key, so that the steps below also show that nginx passes it on.
+      TABLESLEUTH_API_KEY: only-used-in-this-ci-job
     steps:
       - uses: actions/checkout@v7
 
@@ -113,6 +116,11 @@ jobs:
         run: |
           curl --fail --silent --show-error http://localhost:3101/api/status | tee status.json
           jq --exit-status .ok status.json
+
+      - name: The API can't be used directly without the key
+        run: |
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8193/api/status)" = 401
+          curl --fail --silent --show-error --header "X-API-Key: $TABLESLEUTH_API_KEY" http://localhost:8193/api/status
 
       - name: The app is served
         run: curl --fail --silent --show-error http://localhost:3101/status | grep '<div id="root">'

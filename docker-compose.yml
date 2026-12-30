@@ -57,6 +57,9 @@ services:
 
   api:
     <<: *backend
+    environment:
+      <<: *backend-environment
+      TABLESLEUTH_API_KEY: ${TABLESLEUTH_API_KEY:-}
     ports:
       - "127.0.0.1:${API_PORT:-8193}:8193"
     depends_on: &backend-depends-on
@@ -103,6 +106,7 @@ services:
       - "127.0.0.1:${FRONTEND_PORT:-3101}:80"
     environment:
       API_URL: http://api:8193
+      TABLESLEUTH_API_KEY: ${TABLESLEUTH_API_KEY:-}
 
 volumes:
   postgres_data:
