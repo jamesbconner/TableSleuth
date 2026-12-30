@@ -59,5 +59,7 @@ async def call[T](name: str, function: Callable[[], T]) -> T:
     except NotFoundError:
         raise
     except Exception as exc:
-        logger.warning("%s failed: %s: %s", name, type(exc).__name__, exc)
+        # Names come from the browser and messages from servers. Neither may fake a log line.
+        text = f"{name} failed: {type(exc).__name__}: {exc}"
+        logger.warning("%s", text.replace("\r", " ").replace("\n", " "))
         raise ConnectionFailedError(explain(exc)) from None

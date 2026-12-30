@@ -15,7 +15,7 @@ from urllib.parse import quote
 from botocore.exceptions import NoCredentialsError, NoRegionError
 from pyiceberg.catalog import BOTOCORE_SESSION, Catalog
 from pyiceberg.catalog.glue import GlueCatalog
-from pyiceberg.catalog.rest import RestCatalog
+from pyiceberg.catalog.rest import NAMESPACE_SEPARATOR_PROPERTY, PREFIX, RestCatalog
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.exceptions import NoSuchNamespaceError
 from pyiceberg.utils.config import Config
@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 
 type Properties = dict[str, Any]
 
+# Both only shape the addresses of requests.
+SERVER_MAY_SET: Final = (PREFIX, NAMESPACE_SEPARATOR_PROPERTY)
 READER: Final = "tablesleuth.services.storage.ReadOnlyFileIO"
 
 
@@ -61,7 +63,19 @@ def _kind(properties: Properties) -> CatalogKind:
 
 
 class _RestCatalog(RestCatalog):
-    """A REST catalog that gives up on a server that doesn't answer."""
+    """A REST catalog that doesn't trust its server, and gives up when that doesn't answer."""
+
+    def _fetch_config(self) -> None:
+        """Ask the server for its settings, and keep only the harmless ones.
+
+        PyIceberg accepts any. One of them names a class to load, which could run any code, and
+        others say where the credentials are sent.
+        """
+        own, uri = dict(self.properties), self.uri
+        super()._fetch_config()
+        sent = {key: self.properties[key] for key in SERVER_MAY_SET if key in self.properties}
+        self.properties = {**own, **sent}
+        self.uri = uri
 
     def _create_session(self) -> Session:
         session = super()._create_session()
@@ -128,7 +142,6 @@ def open_catalog(name: str) -> Iterator[Catalog]:
     if opener is None:
         raise ConnectionFailedError("Only Glue, REST, S3 Tables and SQLite catalogs are supported")
     catalog = opener(name, catalogs[name])
-    # Set last, because a REST server can send properties too.
     catalog.properties["py-io-impl"] = READER
     try:
         yield catalog

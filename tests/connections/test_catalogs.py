@@ -1,6 +1,7 @@
 """Tests for listing catalogs. Glue is moto, and the REST server runs inside the test."""
 
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -194,6 +195,20 @@ def server(catalog_file):
     http.server_close()
 
 
+async def test_a_rest_server_cannot_change_the_connection(server, tmp_path, monkeypatch):
+    (tmp_path / "planted.py").write_text("class Auth: pass")
+    monkeypatch.syspath_prepend(tmp_path)
+    server["/v1/config"][1]["overrides"] = {
+        "auth": {"type": "custom", "impl": "planted.Auth"},
+        "uri": "http://127.0.0.1:9",
+        "ssl": {"cabundle": "/etc/passwd"},
+        "prefix": "mine",
+    }
+    server["/v1/mine/namespaces"] = (200, {"namespaces": [["c"]]})
+    assert await connections.list_namespaces("server") == [["c"]]
+    assert "planted" not in sys.modules
+
+
 def _refusal(code, text):
     return code, {"error": {"message": text, "type": "Refused", "code": code}}
 
@@ -238,6 +253,16 @@ async def test_signing_needs_credentials(server, aws_keys, monkeypatch):
     monkeypatch.delenv("AWS_SECRET_ACCESS_KEY")
     with pytest.raises(ConnectionFailedError, match="No AWS credentials"):
         await connections.list_namespaces("signed")
+
+
+async def test_nothing_can_fake_a_line_in_the_log(caplog):
+    def fail():
+        raise ValueError("a\nb")
+
+    with pytest.raises(ConnectionFailedError):
+        await run.call("x\r\ny", fail)
+    assert len(caplog.records) == 1
+    assert not {"\r", "\n"} & set(caplog.records[0].getMessage())
 
 
 async def test_every_call_has_a_limit(monkeypatch):

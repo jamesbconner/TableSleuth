@@ -42,6 +42,7 @@ Catalogs can't be edited in the browser, so no secret passes through it.
 3. **A table never chooses its reader.** PyIceberg lets a table's own properties name the class that
    reads its files, which would skip the checks above. Tables opened through a catalog need our
    reader set explicitly too, and so do any storage addresses in their properties.
+   A REST server also sends settings, with the catalog and with each table. Only harmless ones are kept.
 4. **Every remote call has a timeout,** and runs outside the API's event loop. A catalog that hangs
    doesn't block the others.
 5. **Errors are translated:** no credentials, expired credentials, no permission, not found, not
