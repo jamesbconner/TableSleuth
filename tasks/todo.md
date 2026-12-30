@@ -34,9 +34,10 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] API, worker, PostgreSQL, Redis and nginx in Compose, with health checks, Alembic and a smoke test in CI
   - [x] Task records, live progress over WebSocket, and the Tasks page
   - [x] Optional API key, layering and complexity checks
-  - [ ] Generated frontend types
+  - [x] Generated frontend types, checked in CI
+  - [x] `make.py` in place of the Makefile
   - [ ] Celery beat, once something needs a schedule
-  - [ ] `make.py`, `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
+  - [ ] `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
 - [ ] M2 Connect to tables
 - [ ] M3 Inspection pipeline
   - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
