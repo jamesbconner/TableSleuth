@@ -25,6 +25,8 @@ class TaskSummary(BaseModel):
 
     id: int
     task_type: str
+    table_id: int | None
+    table_name: str | None
     status: TaskStatus
     progress_current: int
     progress_total: int

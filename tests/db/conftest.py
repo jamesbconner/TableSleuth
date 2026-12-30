@@ -5,18 +5,19 @@ in ``_test``.
 """
 
 import os
+from datetime import UTC, datetime
 
 import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import insert, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from tablesleuth.config import settings
-from tablesleuth.db import Base
+from tablesleuth.db import Base, TrackedTable
 from tablesleuth.services import task_updates
 
 
@@ -54,3 +55,23 @@ def published(monkeypatch):
 
     monkeypatch.setattr(task_updates, "publish", publish)
     return task_ids
+
+
+@pytest_asyncio.fixture
+async def table_ids(sessions):
+    """Put two tables in the library, "orders" and "items"."""
+    rows = [
+        {
+            "name": name,
+            "source": {"kind": "path", "path": f"s3://lake/{name}"},
+            "source_key": name,
+            "report": {"result": "readable", "format": "iceberg"},
+            "reported_at": datetime.now(UTC),
+        }
+        for name in ("orders", "items")
+    ]
+    async with sessions() as session:
+        ids = await session.scalars(insert(TrackedTable).returning(TrackedTable.id), rows)
+        found = list(ids)
+        await session.commit()
+    return found

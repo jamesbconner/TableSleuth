@@ -10,10 +10,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tablesleuth.db import TrackedTable
+from tablesleuth.db import BackgroundTask, TrackedTable
 from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import CatalogSource, PathSource, TableReport, read_source
-from tablesleuth.services import tables
+from tablesleuth.services import tables, task_updates
 from tablesleuth.services.connections import (
     ConnectionFailedError,
     NotFoundError,
@@ -172,9 +172,14 @@ async def remove_table(session: AsyncSession, table_id: int) -> None:
     Raises:
         NotFoundError: The table is not in the library.
     """
+    # The database deletes the table's tasks with it, and a worker notices that and stops.
+    query = select(BackgroundTask.id).where(BackgroundTask.table_id == table_id)
+    task_ids = (await session.scalars(query)).all()
     removed = await session.scalar(
         delete(TrackedTable).where(TrackedTable.id == table_id).returning(TrackedTable.id)
     )
     await session.commit()
     if removed is None:
         raise NotFoundError("There is no such table in the library")
+    for task_id in task_ids:
+        await task_updates.publish(task_id)

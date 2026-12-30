@@ -29,6 +29,8 @@ function task(changes: Partial<Task> = {}): Task {
   return {
     id: 1,
     task_type: 'test',
+    table_id: null,
+    table_name: null,
     status: 'running',
     progress_current: 5,
     progress_total: 20,
