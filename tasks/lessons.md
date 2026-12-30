@@ -10,3 +10,8 @@
 
 - **What happened:** I said six `v0.6.1` commits were missing from `main` and proposed a pull request. I had compared against a stale local `main`; GitHub already had them.
 - **Rule:** Run `git fetch` and compare with `origin/main`, and check `gh pr list --state all`, before saying a branch is unmerged.
+
+## Read check results before merging (2026-12-30)
+
+- **What happened:** I promised to merge #73 only once macOS passed, but chained the merge to the exit code of `gh pr checks`. The macOS jobs had been cancelled without running, and the merge went ahead.
+- **Rule:** Before merging, read every check's result and require `pass`. Cancelled, skipped or never-started checks are not passes; report them and ask.
