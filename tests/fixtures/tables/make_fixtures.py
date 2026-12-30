@@ -1,0 +1,200 @@
+"""Write the M0 test tables with Spark and record what Spark reads back.
+
+Usage: make_fixtures.py iceberg|delta (the two can run at the same time). Runs inside the Spark container. Output goes to /fixtures: one folder per table
+plus expected-<format>.json, which the DuckDB checks compare against.
+"""
+
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+from pyspark.sql import SparkSession
+from pyspark.sql.types import LongType, StructField, StructType
+
+ROOT = Path("/fixtures")
+MOR = (
+    "'write.delete.mode'='merge-on-read','write.update.mode'='merge-on-read',"
+    "'write.merge.mode'='merge-on-read'"
+)
+
+spark = (
+    SparkSession.builder.master("local[4]")
+    .config(
+        "spark.sql.extensions",
+        "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions,"
+        "io.delta.sql.DeltaSparkSessionExtension",
+    )
+    .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+    .config("spark.sql.catalog.ice", "org.apache.iceberg.spark.SparkCatalog")
+    .config("spark.sql.catalog.ice.type", "hadoop")
+    .config("spark.sql.catalog.ice.warehouse", str(ROOT))
+    .config("spark.sql.shuffle.partitions", "2")
+    .config("spark.ui.enabled", "false")
+    .getOrCreate()
+)
+spark.sparkContext.setLogLevel("ERROR")
+sql = spark.sql
+expected: dict[str, dict] = {}
+
+
+def rows(lo: int, hi: int) -> str:
+    return (
+        "SELECT id, concat('c', cast(id % 5 AS string)) AS category, "
+        f"cast(id * 1.5 AS double) AS amount FROM range({lo}, {hi}, 1, 2)"
+    )
+
+
+def answer(df) -> dict:
+    r = df.selectExpr("count(*) n", "sum(id) s").first()
+    return {"rows": r.n, "sum_id": r.s}
+
+
+def iceberg(name: str, version: int, extra: str = "", partition: str = "") -> str:
+    table = f"ice.iceberg.{name}"
+    sql(
+        f"CREATE TABLE {table} (id BIGINT, category STRING, amount DOUBLE) USING iceberg "
+        f"{partition} TBLPROPERTIES ('format-version'='{version}'{extra})"
+    )
+    return table
+
+
+def record_iceberg(name: str) -> None:
+    table = f"ice.iceberg.{name}"
+    snaps = [
+        {
+            "id": str(s.snapshot_id),
+            "operation": s.operation,
+            **answer(spark.read.option("versionAsOf", str(s.snapshot_id)).table(table)),
+        }
+        for s in sql(f"SELECT * FROM {table}.snapshots ORDER BY committed_at").collect()
+    ]
+    files = {
+        str(r.content): r.n
+        for r in sql(f"SELECT content, count(*) n FROM {table}.files GROUP BY content").collect()
+    }
+    expected[f"iceberg/{name}"] = {
+        **answer(spark.table(table)),
+        "snapshots": snaps,
+        "files_by_content": files,
+    }
+
+
+def record_delta(name: str, versions: list[int]) -> None:
+    path = str(ROOT / "delta" / name)
+    df = spark.read.format("delta").load(path)
+    expected[f"delta/{name}"] = {
+        **answer(df),
+        "live_files": len(df.inputFiles()),
+        "versions": {
+            str(v): answer(spark.read.format("delta").option("versionAsOf", v).load(path))
+            for v in versions
+        },
+    }
+
+
+def make_iceberg() -> None:
+    t = iceberg("v1_copy_on_write", 1)
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"INSERT INTO {t} {rows(1000, 2000)}")
+    sql(f"DELETE FROM {t} WHERE id < 10")
+    record_iceberg("v1_copy_on_write")
+
+    t = iceberg("v2_position_deletes", 2, "," + MOR)
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"INSERT INTO {t} {rows(1000, 2000)}")
+    sql(f"DELETE FROM {t} WHERE id % 100 = 0")
+    sql(f"INSERT INTO {t} {rows(2000, 2500)}")
+    sql(f"DELETE FROM {t} WHERE id % 100 = 1")
+    record_iceberg("v2_position_deletes")
+
+    t = iceberg("v2_evolved", 2, partition="PARTITIONED BY (category)")
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"ALTER TABLE {t} ADD COLUMN note STRING")
+    sql(f"ALTER TABLE {t} RENAME COLUMN amount TO total")
+    sql(f"ALTER TABLE {t} ADD PARTITION FIELD bucket(4, id)")
+    sql(f"INSERT INTO {t} SELECT *, 'new' FROM ({rows(1000, 2000)})")
+    record_iceberg("v2_evolved")
+
+    t = iceberg("v3_deletion_vectors", 3, "," + MOR)
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"INSERT INTO {t} {rows(1000, 2000)}")
+    sql(f"DELETE FROM {t} WHERE id % 100 = 0")
+    sql(f"DELETE FROM {t} WHERE id % 100 = 1")
+    record_iceberg("v3_deletion_vectors")
+
+    # Spark never writes equality deletes (Flink does), so commit one through the
+    # Iceberg Java library. The delete file is ordinary Parquet with a field id.
+    t = iceberg("v2_equality_deletes", 2)
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"INSERT INTO {t} {rows(1000, 2000)}")
+    jvm = spark.sparkContext._jvm
+    jt = jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, t)
+    ids = [5, 50, 500, 1500, 999999]
+    staging = ROOT / "eq-delete-staging"
+    id_field = StructField("id", LongType(), False, {"parquet.field.id": 1})
+    spark.createDataFrame([(i,) for i in ids], StructType([id_field])).coalesce(1).write.parquet(
+        str(staging)
+    )
+    delete_path = Path(jt.location()) / "data" / "eq-delete-0.parquet"
+    shutil.move(next(staging.glob("*.parquet")), delete_path)
+    shutil.rmtree(staging)
+    field_ids = spark.sparkContext._gateway.new_array(jvm.int, 1)
+    field_ids[0] = 1
+    delete_file = (
+        jvm.org.apache.iceberg.FileMetadata.deleteFileBuilder(jt.spec())
+        .ofEqualityDeletes(field_ids)
+        .withPath(str(delete_path))
+        .withFormat("PARQUET")
+        .withFileSizeInBytes(delete_path.stat().st_size)
+        .withRecordCount(len(ids))
+        .build()
+    )
+    jt.newRowDelta().addDeletes(delete_file).commit()
+    sql(f"REFRESH TABLE {t}")
+    sql(f"INSERT INTO {t} {rows(5, 6)}")  # re-added after the delete, so it must survive
+    record_iceberg("v2_equality_deletes")
+
+
+def make_delta() -> None:
+    p = ROOT / "delta/deletion_vectors"
+    sql(
+        f"CREATE TABLE delta.`{p}` (id BIGINT, category STRING, amount DOUBLE) USING delta "
+        "TBLPROPERTIES ('delta.enableDeletionVectors'='true')"
+    )
+    sql(f"INSERT INTO delta.`{p}` {rows(0, 1000)}")
+    sql(f"INSERT INTO delta.`{p}` {rows(1000, 2000)}")
+    sql(f"DELETE FROM delta.`{p}` WHERE id % 100 = 0")
+    record_delta("deletion_vectors", [1, 2, 3])
+
+    # Delta drops old commits when it writes a checkpoint. Backdate the early commits so
+    # that happens now rather than after the 30-day default.
+    p = ROOT / "delta/cleaned_log"
+    sql(
+        f"CREATE TABLE delta.`{p}` (id BIGINT, category STRING, amount DOUBLE) USING delta "
+        "TBLPROPERTIES ('delta.checkpointInterval'='3','delta.logRetentionDuration'='interval 1 days',"
+        "'delta.deletedFileRetentionDuration'='interval 1 days',"
+        "'delta.enableDeletionVectors'='false')"
+    )
+    for i in range(4):
+        sql(f"INSERT INTO delta.`{p}` {rows(i * 100, (i + 1) * 100)}")
+    old = time.time() - 40 * 86400
+    for i, f in enumerate(sorted((p / "_delta_log").iterdir())):
+        if f.is_file():
+            os.utime(f, (old + i, old + i))
+    for i in range(4, 8):
+        sql(f"INSERT INTO delta.`{p}` {rows(i * 100, (i + 1) * 100)}")
+    time.sleep(1)
+    commits = sorted(int(f.stem) for f in (p / "_delta_log").glob("*.json") if f.stem.isdigit())
+    record_delta("cleaned_log", [max(commits)])
+    expected["delta/cleaned_log"]["commits_on_disk"] = commits
+
+
+FORMAT = sys.argv[1]
+{"iceberg": make_iceberg, "delta": make_delta}[FORMAT]()
+for crc in (ROOT / FORMAT).rglob(".*.crc"):
+    crc.unlink()
+(ROOT / f"expected-{FORMAT}.json").write_text(json.dumps(expected, indent=2) + "\n")
+spark.stop()

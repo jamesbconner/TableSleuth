@@ -2,6 +2,8 @@
 # Install: uv run pre-commit install
 # Run manually: uv run pre-commit run --all-files
 
+exclude: ^tests/fixtures/tables/(iceberg|delta)/
+
 repos:
   # Ruff - replaces black, isort, flake8
   - repo: https://github.com/astral-sh/ruff-pre-commit

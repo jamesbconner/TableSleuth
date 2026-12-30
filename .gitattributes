@@ -22,3 +22,7 @@ Makefile text eol=lf
 *.whl binary
 *.gz binary
 *.zip binary
+
+# Table files must stay byte for byte as written
+tests/fixtures/tables/iceberg/** -text
+tests/fixtures/tables/delta/** -text
