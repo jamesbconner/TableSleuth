@@ -41,6 +41,10 @@ Work towards 1.0, a web application that runs in Docker.
 - Limits that decide when something counts as a finding, which can be changed for all tables
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
+- Charts of how the size, rows and files of a table developed
+- Unused files of Iceberg tables, with their size, when it is certain that nothing uses them
+- What Iceberg version 3 would change for a table, and which engines can use it
+- A page that runs one `SELECT` on tables from the library, off by default (`SQL_CONSOLE`)
 - Findings of a table can be saved as a CSV file
 - Commands to back up and restore the database
 - The pages only load what TableSleuth serves itself, and the containers run with fewer rights
@@ -50,6 +54,7 @@ Work towards 1.0, a web application that runs in Docker.
 - Background tasks with live progress, a log and cancelling, and a Tasks page
 - Iceberg and Delta test tables written by Spark, with expected answers
 - CodeQL and Socket Security checks
+- Documentation: a quickstart with test tables, setup, features, troubleshooting and architecture
 
 ### Removed
 

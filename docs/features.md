@@ -1,0 +1,114 @@
+# Features
+
+TableSleuth only reads. Where it recommends a command, you run it yourself.
+
+A clear "can't read this" is better than a wrong number. So values that aren't known are shown as
+"Unknown", estimates say that they are estimates, and lists that aren't complete say what is missing.
+
+## Adding tables
+
+**Tables → Add a table** opens a table from a catalog or by its path. All tables of a namespace can be
+added at once. Each one gets a report first:
+
+| State | Meaning |
+|---|---|
+| Readable | Everything works |
+| Limited | It can be read, but something is missing. The overview says what |
+| Not readable | It uses something that TableSleuth or its libraries don't know. The overview says what |
+
+Then it is inspected in the background. **Inspect** does that again whenever you want. There are no
+inspections by a schedule.
+
+## Dashboard
+
+The open findings of all tables, tables that could not be checked, what inspections noticed lately, and
+running tasks.
+
+![The dashboard](images/dashboard.png)
+
+## Findings
+
+What is wrong with a table, with the numbers behind it and, where there is one, a command for Spark.
+
+| Finding | For |
+|---|---|
+| Small files | Iceberg, Delta |
+| Partitions too small, uneven partitions | Iceberg, Delta |
+| Deleted rows build up | Iceberg, Delta |
+| Equality deletes | Iceberg |
+| Many old snapshots | Iceberg |
+| Outdated statistics | Iceberg |
+| Maintenance by AWS that fails or is off | Iceberg in S3 Tables |
+| Unused files | Delta. Iceberg has a page for them |
+| Long log since the last checkpoint | Delta |
+| Clustering or Z-order that has worn off | Delta |
+| Changes that copy many rows | Delta |
+
+A finding resolves itself when an inspection no longer sees it. You can dismiss one with a note. It
+returns when it gets worse. **Limits** decides for all tables when something counts as a finding.
+
+**Save as CSV** writes a table's findings to a file, also the dismissed and resolved ones, and what
+could not be checked.
+
+## History
+
+Every snapshot or version, with its files, rows and size, also those that the table has dropped since
+an earlier inspection. Charts show how size, rows and files developed. **Compare** shows the difference
+between two versions: totals, columns, and the files that were added, removed or got other deletes.
+
+![The history of a table](images/history.png)
+
+## Files
+
+The files of any version, with their partition, rows and size, and which delete files or deletion
+vectors belong to them. They can be sorted and filtered.
+
+![The files of a table, with a deletion vector](images/files.png)
+
+## Schema
+
+The columns, and in which version each one was added, removed, renamed or got another type.
+
+## Sample
+
+Up to 100 rows of any version, without the deleted ones. They are read only when you ask, and kept for
+an hour.
+
+## Profile
+
+Nulls, different values, limits, average, quartiles and the most common values of the columns that you
+choose. This reads those columns in full, and asks first when that means a large download.
+
+## Speed
+
+Runs the same query on two versions of a table, and shows the times and how much had to be read. DuckDB
+runs it on your computer, so Spark or Athena can behave differently.
+
+## Unused files
+
+For Iceberg tables: files in the table's folder that no version uses. They are left behind by writes
+that failed, for example. Files younger than three days are not judged, because a write can still be
+going on. When something can't be told for certain, there is no list at all, because deleting a wrong
+file destroys a table.
+
+S3 Tables doesn't show single files, so this isn't available there. AWS removes unused ones itself.
+
+## Iceberg version 3
+
+What would change for a table of version 2, which engines can read and write version 3, and since when
+that was checked.
+
+## Parquet files
+
+**Parquet** opens a file or folder by its path. A table's files open from its Files page. It shows row
+groups and, for each column, its type, limits, nulls, size, compression and encodings. It also shows
+page indexes, bloom filters, and which parts of the file can be skipped when you look for a value.
+
+## SQL
+
+Off at first. [Setup](setup.md#the-sql-page) says how to turn it on. One `SELECT` at a time, on up to 10
+tables from the library, with up to 1,000 rows and 120 seconds.
+
+## Tasks
+
+Everything slow runs in the background. **Tasks** shows the progress and log of each, and can cancel it.

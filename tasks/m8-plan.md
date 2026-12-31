@@ -63,7 +63,7 @@ In the real application, with S3's delays imitated:
    - Findings as a CSV file (decision 4), with the same protection against formulas as the console's.
    - Every page by keyboard only, in both themes, and with an automatic check that stays in the tests.
    - Wording, empty pages and error messages read as a newcomer would.
-5. [ ] **Documentation**
+5. [x] **Documentation**
    - Quickstart, setup, features, troubleshooting, API, architecture and a guide for developers. The
      quickstart uses the test tables, so it needs no table of your own.
    - Screenshots only show test tables, never yours.
