@@ -32,3 +32,8 @@
 
 - **What happened:** delta-rs matched Spark on every Delta test table, so its counts were taken as right. With the start of the log removed, it gave too few files and no error. A test table where only some files have deletion vectors made its flat list fail, which M2's check had used all along.
 - **Rule:** Before using a library's numbers, try it on tables that are damaged, cleaned up or only partly use a feature. Every new test table should mix files with and without the feature.
+
+## Read what an alert points to before fixing it (2026-12-30)
+
+- **What happened:** CodeQL flagged an `assert` in a new test. I changed two others that looked likely and pushed, which cost another round of checks. The flagged line was a `pop()` further down.
+- **Rule:** Open the exact line and commit that a check names before changing anything. Keep calls that change something out of `assert`.

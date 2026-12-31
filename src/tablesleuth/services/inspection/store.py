@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tablesleuth.db import FileList, Inspection, SchemaVersion, Snapshot, TrackedTable
 from tablesleuth.services import library
 from tablesleuth.services.connections import NotFoundError
-from tablesleuth.services.inspection.facts import History, SnapshotFacts, VersionFacts
+from tablesleuth.services.inspection.facts import Details, History, SnapshotFacts, VersionFacts
+from tablesleuth.services.inspection.schemas import Step, Version, trace
 
 LISTS_KEPT: Final = 10
 
@@ -77,6 +78,17 @@ async def save_history(session: AsyncSession, table: TrackedTable, history: Hist
         )
     await session.commit()
     return len(new)
+
+
+async def save_details(session: AsyncSession, table: TrackedTable, details: Details | None) -> None:
+    """Keep what a table says about itself now, or forget it when that can't be read."""
+    await session.execute(
+        update(TrackedTable)
+        .where(TrackedTable.id == table.id)
+        .values(details=asdict(details) if details else None)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
 
 
 async def without_totals(session: AsyncSession, table: TrackedTable) -> list[int]:
@@ -230,3 +242,43 @@ async def get_snapshot(session: AsyncSession, table_id: int, snapshot_id: str) -
 async def get_files(session: AsyncSession, snapshot: Snapshot) -> bytes | None:
     """Return the stored file list of a snapshot, if there is one."""
     return await session.scalar(select(FileList.data).where(FileList.snapshot_row == snapshot.id))
+
+
+async def _line(session: AsyncSession, table: TrackedTable) -> list[Version]:
+    """Return the snapshots that lead to the current one, oldest first.
+
+    Other branches are left out, and so are snapshots that were rolled back.
+    """
+    columns = (
+        Snapshot.snapshot_id,
+        Snapshot.parent_id,
+        Snapshot.committed_at,
+        Snapshot.schema_id,
+        Snapshot.is_current,
+    )
+    rows = (await session.execute(select(*columns).where(*_of(table)))).all()
+    left = {row.snapshot_id: row for row in rows}
+    row = next((each for each in rows if each.is_current), None)
+    found = []
+    while row is not None:
+        found.append(
+            Version(row.snapshot_id, row.committed_at, row.schema_id, row.parent_id is None)
+        )
+        # Taken out, so that damaged metadata can't lead in a circle.
+        del left[row.snapshot_id]
+        row = left.get(row.parent_id)
+    return found[::-1]
+
+
+async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
+    """Return how a table's schema changed, oldest first. The last step is how it is now.
+
+    Raises:
+        NotFoundError: The table is not in the library.
+    """
+    table = await library.get_table(session, table_id)
+    mine = (SchemaVersion.table_id == table.id, SchemaVersion.table_uuid == uuid_of(table))
+    found = await session.scalars(select(SchemaVersion).where(*mine))
+    schemas = {each.schema_id: each.fields for each in found}
+    latest = (table.details or {}).get("schema_id")
+    return trace(await _line(session, table), schemas, latest)

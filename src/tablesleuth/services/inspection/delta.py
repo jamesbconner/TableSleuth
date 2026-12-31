@@ -10,12 +10,30 @@ import pyarrow as pa
 from deltalake import DeltaTable
 
 from tablesleuth.services.connections import NotFoundError
-from tablesleuth.services.inspection.facts import SnapshotFacts, Totals, VersionFacts
+from tablesleuth.services.inspection.facts import (
+    Details,
+    SnapshotFacts,
+    Totals,
+    VersionFacts,
+    without_secrets,
+)
 from tablesleuth.services.storage.aws import delta_options
 from tablesleuth.services.tables import OpenDelta, count_delta, read_commit
 
 # The last characters of a deletion vector's name are the id of its file.
 _ID_LENGTH: Final = 20
+# What is kept of a commit's own description. The rest can hold table properties, conditions with
+# data in them, or anything a user wrote.
+_KEPT: Final = {
+    "engineInfo",
+    "inCommitTimestamp",
+    "isBlindAppend",
+    "isolationLevel",
+    "operation",
+    "operationMetrics",
+    "readVersion",
+    "timestamp",
+}
 
 
 def _time(info: dict[str, Any], written_at: datetime) -> datetime:
@@ -34,7 +52,19 @@ def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
         operation=str(operation) if operation else None,
         schema_id=None,
         totals="not_read" if version in delta.log.readable else "unavailable",
-        summary=info,
+        summary={name: value for name, value in info.items() if name in _KEPT},
+    )
+
+
+def read_details(table: DeltaTable) -> Details:
+    """Return the properties and layout of the version that was opened."""
+    metadata = table.metadata()
+    return Details(
+        schema_id=None,
+        refs=[],
+        properties=without_secrets(metadata.configuration),
+        partitioned_by=list(metadata.partition_columns),
+        sorted_by=[],
     )
 
 

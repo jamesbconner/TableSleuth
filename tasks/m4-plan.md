@@ -108,7 +108,7 @@ folder. The page says so. Everything except its sample works.
 ## Pull requests
 
 1. [x] **Files.** The tabs, and the file list of any version with paging, sorting and filters.
-2. [ ] **Schema, branches and tags.** Both timelines, the table's properties, and a new test table with
+2. [x] **Schema, branches and tags.** Both timelines, the table's properties, and a new test table with
    branches and tags.
 3. [ ] **Compare.** Two versions, from the History tab or by address.
 4. [ ] **Parquet files.** One file by path or from a list, folders, and Hive tables in Glue.

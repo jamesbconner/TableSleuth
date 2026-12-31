@@ -2,11 +2,13 @@ import clsx from 'clsx'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import type { LibraryTable } from '@/api/types'
+import { Details } from '@/components/Details'
 import { Files } from '@/components/Files'
 import { History } from '@/components/History'
 import { InspectionStatus } from '@/components/InspectionStatus'
 import { Maintenance } from '@/components/Maintenance'
 import { ResultBadge } from '@/components/ResultBadge'
+import { Schema } from '@/components/Schema'
 import { TableTabs } from '@/components/TableTabs'
 import { Button } from '@/components/ui/Button'
 import { Fact } from '@/components/ui/Fact'
@@ -191,6 +193,7 @@ function Detail({ table }: { table: LibraryTable }) {
         <>
           <Notices table={table} />
           <Report table={table} />
+          <Details id={table.id} inspected={!!last && table.report.result !== 'unreadable'} />
           {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
         </>
       )}
@@ -200,6 +203,7 @@ function Detail({ table }: { table: LibraryTable }) {
       {section === 'files' && (
         <Files table={table} listing={tasks.listing} inspecting={inspecting} />
       )}
+      {section === 'schema' && <Schema table={table} inspecting={inspecting} />}
     </>
   )
 }
@@ -208,7 +212,7 @@ export default function TableDetail() {
   const { id: idInAddress, section } = useParams()
   const id = Number(idInAddress)
   const { data: table, error } = useTable(id)
-  if (section && !['history', 'files'].includes(section)) {
+  if (section && !['history', 'files', 'schema'].includes(section)) {
     return <Navigate to={`/tables/${id}`} replace />
   }
 

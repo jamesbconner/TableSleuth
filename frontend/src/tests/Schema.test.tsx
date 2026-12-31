@@ -1,0 +1,191 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import type { LibraryTable, SchemaStep, TableDetails, TableSchema } from '@/api/types'
+import TableDetail from '@/pages/TableDetail'
+import { formatDuration } from '@/utils/format'
+
+class FakeSocket {
+  close() {}
+}
+
+const TABLE = {
+  id: 1,
+  name: 'orders',
+  source: { kind: 'path', path: 's3://lake/orders' },
+  report: {
+    result: 'readable',
+    format: 'iceberg',
+    problems: [],
+    features: [],
+    location: 's3://lake/orders',
+  },
+  reported_at: '2026-12-30T12:00:00Z',
+  check_error: null,
+  recreated_at: null,
+  created_at: '2026-12-30T12:00:00Z',
+} as unknown as LibraryTable
+
+const REF = { max_age_ms: null, min_snapshots: null, max_snapshot_age_ms: null }
+const COLUMN = { required: false, comment: null, default: null }
+const TIME = '2026-12-30T12:00:00Z'
+
+function step(when: SchemaStep['when'], snapshot: string, ...changes: SchemaStep['changes']) {
+  return { when, snapshot_id: snapshot, committed_at: TIME, changes }
+}
+
+let schema: TableSchema
+let details: TableDetails | null
+
+const server = setupServer(
+  http.get('/api/tables/1', () => HttpResponse.json(TABLE)),
+  http.get('/api/tasks', () => HttpResponse.json([])),
+  http.get('/api/tables/1/inspections', () => HttpResponse.json([{ finished_at: TIME }])),
+  http.get('/api/tables/1/schema', () => HttpResponse.json(schema)),
+  http.get('/api/tables/1/details', () => HttpResponse.json(details)),
+  http.get('/api/tables/1/snapshots', () =>
+    HttpResponse.json({
+      total: 2,
+      unread: 0,
+      snapshots: ['8', '7'].map((id) => ({
+        snapshot_id: id,
+        committed_at: TIME,
+        operation: 'append',
+        totals: 'known',
+        in_table: true,
+        is_current: id === '8',
+      })),
+    }),
+  ),
+)
+
+beforeAll(() => server.listen())
+beforeEach(() => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  schema = {
+    columns: [
+      { ...COLUMN, path: 'id', type: 'long', required: true },
+      { ...COLUMN, path: 'address', type: 'struct', comment: 'Where to send it' },
+      { ...COLUMN, path: 'address.city', type: 'string', default: '' },
+    ],
+    steps: [
+      step(
+        'after',
+        '8',
+        { kind: 'renamed', column: 'address.city', before: 'address.town', after: 'address.city' },
+        { kind: 'type', column: 'id', before: 'int', after: 'long' },
+      ),
+      step('by', '7', { kind: 'dropped', column: 'note', before: 'string', after: null }),
+      step('in', '6'),
+      step('first', '1'),
+    ],
+  }
+  details = {
+    refs: [
+      { ...REF, name: 'main', kind: 'branch', snapshot_id: '8' },
+      { ...REF, name: 'audit', kind: 'branch', snapshot_id: '8', min_snapshots: 3 },
+      { ...REF, name: 'june', kind: 'tag', snapshot_id: '7', max_age_ms: 864e5 * 30 },
+    ],
+    properties: { owner: 'me' },
+    partitioned_by: ['day(at)'],
+    sorted_by: [],
+  }
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  server.resetHandlers()
+})
+afterAll(() => server.close())
+
+function show(section = '') {
+  const router = createMemoryRouter([{ path: '/tables/:id/:section?', element: <TableDetail /> }], {
+    initialEntries: [`/tables/1${section}`],
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+}
+
+test('columns can be filtered', async () => {
+  show('/schema')
+  const names = () => screen.getAllByRole('rowheader').map((each) => each.textContent)
+  const box = await screen.findByRole('searchbox', { name: 'Filter columns' })
+  expect(names()).toEqual(['id', 'addressWhere to send it', 'address.city'])
+  expect(screen.getAllByRole('cell').map((each) => each.textContent)).toEqual([
+    'longrequired',
+    'struct',
+    'stringdefault empty text',
+  ])
+  fireEvent.change(box, { target: { value: 'SEND' } })
+  expect(names()).toEqual(['addressWhere to send it'])
+  expect(screen.getByRole('status')).toHaveTextContent('1 of 3 match')
+})
+
+test('each change says when it happened, and no more than is known', async () => {
+  show('/schema')
+  const [list] = await screen.findAllByRole('list')
+  const [after, by, unknown, first] = [...list.children].map((each) => each as HTMLElement)
+  expect(after).toHaveTextContent(/^After8.*still has the older schema/)
+  expect(after).toHaveTextContent('address.city renamed from address.town')
+  expect(after).toHaveTextContent('id changed from int to long')
+  expect(within(after).getByRole('link')).toHaveAttribute('href', '/tables/1/files?version=8')
+  expect(by).toHaveTextContent(/^By7.*can have changed earlier.*note dropped, was string/)
+  expect(unknown).toHaveTextContent('Changed in a way that TableSleuth doesn’t describe')
+  expect(first).toHaveTextContent(/^First version1/)
+  expect(first).not.toHaveTextContent('Changed')
+})
+
+test('a table without a schema yet says what to do', async () => {
+  schema = { columns: [], steps: [] }
+  show('/schema')
+  expect(await screen.findByText(/Inspect the table to read it/)).toBeVisible()
+})
+
+test('the overview shows branches, tags, layout and properties', async () => {
+  show()
+  const refs = await screen.findByRole('region', { name: 'Branches and tags' })
+  const items = within(refs).getAllByRole('listitem')
+  expect(items.map((each) => each.textContent)).toEqual([
+    'mainBranch8',
+    'auditBranch8Keeps at least 3 snapshots.',
+    'juneTag7Kept for 30 days.',
+  ])
+  const layout = screen.getByRole('region', { name: 'Layout and properties' })
+  expect(layout).toHaveTextContent('Partitioned byday(at)ownerme')
+})
+
+test('a Delta table has no part for branches', async () => {
+  details = { refs: [], properties: {}, partitioned_by: [], sorted_by: [] }
+  show()
+  expect(await screen.findByText('Nothing')).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Branches and tags' })).toBeNull()
+})
+
+test('a table inspected before this was kept asks for another inspection', async () => {
+  details = null
+  show()
+  expect(await screen.findByText(/Inspect the table again/)).toBeVisible()
+})
+
+test('the history marks what a branch or tag points to', async () => {
+  show('/history')
+  expect(await screen.findByText('Tag june')).toBeVisible()
+  const [, current, older] = screen.getAllByRole('row')
+  expect(current).toHaveTextContent('CurrentBranch mainBranch audit')
+  expect(older).toHaveTextContent('Tag june')
+  expect(older).not.toHaveTextContent('Branch')
+})
+
+test.each([
+  [864e5, '1 day'],
+  [36e5 * 36, '36 hours'],
+  [1500, '1,500 milliseconds'],
+])('%d ms is %s', (ms, expected) => {
+  expect(formatDuration(ms)).toBe(expected)
+})

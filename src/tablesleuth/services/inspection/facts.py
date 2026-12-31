@@ -1,6 +1,8 @@
 """What an inspection reads from a table, whatever its format."""
 
 import io
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final, Literal
@@ -84,6 +86,55 @@ class History:
     present: list[str]
     # Those whose totals can't be read any more.
     unavailable: list[str]
+
+
+@dataclass(frozen=True)
+class Ref:
+    """A branch or tag of an Iceberg table. The table's own settings apply to what is None."""
+
+    name: str
+    kind: Literal["branch", "tag"]
+    snapshot_id: str
+    # How long it is kept itself.
+    max_age_ms: int | None
+    # How many of a branch's snapshots are kept, and for how long.
+    min_snapshots: int | None
+    max_snapshot_age_ms: int | None
+
+
+@dataclass(frozen=True)
+class Details:
+    """What a table says about itself now."""
+
+    # Can be newer than the schema of the current snapshot. Delta always has the two together.
+    schema_id: int | None
+    refs: list[Ref]
+    properties: dict[str, str]
+    partitioned_by: list[str]
+    sorted_by: list[str]
+
+
+_SECRET_NAME: Final = re.compile(
+    r"secret|passw|pwd|token|credential|connection.?string|signature|\bsas\b|\bauth(?!ors?\b)"
+    r"|(access|account|shared|api|private|encryption|sse|customer).?key",
+    re.IGNORECASE,
+)
+# A password in an address, a signed address, an Azure connection string, or a private key.
+_SECRET_VALUE: Final = re.compile(
+    r"://[^/\s@]+@|AccountKey=|SharedAccess|[?&](sig|X-Amz-Signature)=|-----BEGIN"
+    r"|\b(Bearer|Basic) +[\w.~+/=-]{16}",
+    re.IGNORECASE,
+)
+
+
+def without_secrets(properties: Mapping[str, str | None]) -> dict[str, str]:
+    """Return a table's properties, with a note in place of anything that looks like a secret."""
+    return {
+        name: "Hidden"
+        if _SECRET_NAME.search(name) or _SECRET_VALUE.search(str(value))
+        else str(value)
+        for name, value in sorted(properties.items())
+    }
 
 
 def pack(rows: list[dict[str, Any]]) -> tuple[int, bytes]:

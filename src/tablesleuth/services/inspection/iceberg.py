@@ -4,13 +4,25 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pyiceberg.manifest import DataFile, DataFileContent, FileFormat, ManifestFile
-from pyiceberg.partitioning import PartitionSpec
+from pyiceberg.partitioning import PartitionField, PartitionSpec
+from pyiceberg.schema import Schema
 from pyiceberg.table import Table
+from pyiceberg.table.refs import SnapshotRefType
 from pyiceberg.table.snapshots import Snapshot
+from pyiceberg.table.sorting import SortField
+from pyiceberg.transforms import IdentityTransform, VoidTransform
 from pyiceberg.types import IcebergType
 
 from tablesleuth.services.connections import NotFoundError
-from tablesleuth.services.inspection.facts import History, SchemaFacts, SnapshotFacts, Totals
+from tablesleuth.services.inspection.facts import (
+    Details,
+    History,
+    Ref,
+    SchemaFacts,
+    SnapshotFacts,
+    Totals,
+    without_secrets,
+)
 from tablesleuth.services.tables import summary_total
 
 
@@ -26,7 +38,8 @@ def _snapshot(snapshot: Snapshot) -> SnapshotFacts:
         operation=snapshot.summary.operation.value if snapshot.summary else None,
         schema_id=snapshot.schema_id,
         totals="known",
-        summary=summary,
+        # Writers can add entries of their own.
+        summary=without_secrets(summary),
         numbers=Totals(
             data_files=summary_total(summary, "data-files"),
             delete_files=delete_files,
@@ -50,6 +63,46 @@ def read_history(table: Table) -> History:
         current=str(current.snapshot_id) if current else None,
         present=[str(each.snapshot_id) for each in table.snapshots()],
         unavailable=[],
+    )
+
+
+def _transformed(field: PartitionField | SortField, schema: Schema) -> str:
+    """Write a transform of a column as in SQL, such as ``bucket(4, id)``."""
+    column = schema.find_column_name(field.source_id) or "unknown column"
+    transform = field.transform
+    if isinstance(transform, IdentityTransform):
+        return column
+    name, _, size = str(transform).rstrip("]").partition("[")
+    return f"{name}({size}, {column})" if size else f"{name}({column})"
+
+
+def read_details(table: Table) -> Details:
+    """Return the branches, properties and layout in a table's metadata."""
+    schema = table.schema()
+    return Details(
+        schema_id=schema.schema_id,
+        refs=[
+            Ref(
+                name=name,
+                kind="tag" if ref.snapshot_ref_type is SnapshotRefType.TAG else "branch",
+                snapshot_id=str(ref.snapshot_id),
+                max_age_ms=ref.max_ref_age_ms,
+                min_snapshots=ref.min_snapshots_to_keep,
+                max_snapshot_age_ms=ref.max_snapshot_age_ms,
+            )
+            for name, ref in sorted(table.refs().items())
+        ],
+        properties=without_secrets(table.properties),
+        # Format v1 keeps a dropped partition field as void.
+        partitioned_by=[
+            _transformed(field, schema)
+            for field in table.spec().fields
+            if not isinstance(field.transform, VoidTransform)
+        ],
+        sorted_by=[
+            f"{_transformed(field, schema)} {field.direction.value}"
+            for field in table.sort_order().fields
+        ],
     )
 
 

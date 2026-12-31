@@ -240,6 +240,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Details
+         * @description Return a table's branches, properties and layout, or nothing before its first inspection.
+         */
+        get: operations["get_details_api_tables__table_id__details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tables/{table_id}/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Schema
+         * @description Return a table's columns, and how they changed in the versions that lead to this one.
+         */
+        get: operations["get_schema_api_tables__table_id__schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots/{snapshot_id}/files": {
         parameters: {
             query?: never;
@@ -414,6 +454,22 @@ export interface components {
             namespace: string[];
             /** Table */
             table: string;
+        };
+        /**
+         * ColumnInfo
+         * @description One column, or one field inside a nested column.
+         */
+        ColumnInfo: {
+            /** Path */
+            path: string;
+            /** Type */
+            type: string;
+            /** Required */
+            required: boolean;
+            /** Comment */
+            comment: string | null;
+            /** Default */
+            default: string | null;
         };
         /**
          * FileInfo
@@ -636,6 +692,36 @@ export interface components {
             path: string;
         };
         /**
+         * RefInfo
+         * @description A branch or tag. The table's own settings apply to what is empty.
+         */
+        RefInfo: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "branch" | "tag";
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Max Age Ms
+             * @description How long it is kept itself
+             */
+            max_age_ms: number | null;
+            /**
+             * Min Snapshots
+             * @description How many snapshots of a branch are kept
+             */
+            min_snapshots: number | null;
+            /**
+             * Max Snapshot Age Ms
+             * @description How long they are kept
+             */
+            max_snapshot_age_ms: number | null;
+        };
+        /**
          * Replica
          * @description A copy that AWS keeps in another table bucket.
          */
@@ -656,6 +742,41 @@ export interface components {
              * @description AWS's own words
              */
             failure?: string | null;
+        };
+        /**
+         * SchemaChange
+         * @description One difference between two schemas.
+         */
+        SchemaChange: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "added" | "dropped" | "renamed" | "type" | "required" | "optional" | "comment" | "default" | "reordered";
+            /** Column */
+            column: string | null;
+            /** Before */
+            before: string | null;
+            /** After */
+            after: string | null;
+        };
+        /**
+         * SchemaStep
+         * @description A point in a table's history where its schema changed.
+         */
+        SchemaStep: {
+            /**
+             * When
+             * @description first: the table's first version. oldest: the oldest whose schema is known. in: this version has the change. by: some versions just before it were not read. after: some time after this version, the last with a known schema
+             * @enum {string}
+             */
+            when: "first" | "oldest" | "in" | "by" | "after";
+            /** Snapshot Id */
+            snapshot_id: string | null;
+            /** Committed At */
+            committed_at: string | null;
+            /** Changes */
+            changes: components["schemas"]["SchemaChange"][];
         };
         /**
          * ServiceStatus
@@ -756,6 +877,25 @@ export interface components {
             name: string;
         };
         /**
+         * TableDetails
+         * @description What the table said about itself at the last inspection.
+         */
+        TableDetails: {
+            /** Refs */
+            refs: components["schemas"]["RefInfo"][];
+            /**
+             * Properties
+             * @description Without anything that looks like a secret
+             */
+            properties: {
+                [key: string]: string;
+            };
+            /** Partitioned By */
+            partitioned_by: string[];
+            /** Sorted By */
+            sorted_by: string[];
+        };
+        /**
          * TableReport
          * @description Whether TableSleuth can read a table, and what it found out while opening it.
          */
@@ -811,6 +951,19 @@ export interface components {
              * @description Empty when the metadata can't tell
              */
             rows?: number | null;
+        };
+        /**
+         * TableSchema
+         * @description A table's columns now, and how they changed.
+         */
+        TableSchema: {
+            /** Columns */
+            columns: components["schemas"]["ColumnInfo"][];
+            /**
+             * Steps
+             * @description Newest first
+             */
+            steps: components["schemas"]["SchemaStep"][];
         };
         /**
          * TaskDetail
@@ -1351,6 +1504,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_details_api_tables__table_id__details_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableDetails"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_schema_api_tables__table_id__schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSchema"];
                 };
             };
             /** @description Validation Error */

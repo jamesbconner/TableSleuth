@@ -1,9 +1,10 @@
-import type { LibraryTable, Snapshot, Task } from '@/api/types'
+import type { LibraryTable, Snapshot, TableRef, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
 import { useReadOlder, useSnapshots } from '@/hooks/useInspection'
+import { useDetails } from '@/hooks/useSchema'
 import { isActive } from '@/hooks/useTasks'
 import { formatBytes, formatCount } from '@/utils/format'
 
@@ -28,7 +29,7 @@ function Rows({ snapshot }: { snapshot: Snapshot }) {
   return formatCount(rows)
 }
 
-function Row({ id, snapshot }: { id: number; snapshot: Snapshot }) {
+function Row({ id, snapshot, refs }: { id: number; snapshot: Snapshot; refs: TableRef[] }) {
   const { totals, in_table: inTable, is_current: isCurrent } = snapshot
   const time = snapshot.committed_at
   return (
@@ -40,6 +41,11 @@ function Row({ id, snapshot }: { id: number; snapshot: Snapshot }) {
           </time>
           {isCurrent && <Badge tone="ocean">Current</Badge>}
           {!inTable && <Badge tone="neutral">Gone from the table</Badge>}
+          {refs.map(({ name, kind }) => (
+            <Badge key={name} tone="seafoam">
+              {kind === 'tag' ? 'Tag' : 'Branch'} {name}
+            </Badge>
+          ))}
         </span>
         <span className="block font-mono text-xs break-all text-gray-600 dark:text-gray-400">
           {snapshot.snapshot_id}
@@ -72,6 +78,7 @@ function Row({ id, snapshot }: { id: number; snapshot: Snapshot }) {
 }
 
 function SnapshotTable({ id, snapshots }: { id: number; snapshots: Snapshot[] }) {
+  const { data: details } = useDetails(id)
   return (
     <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
       <thead className="border-b text-xs text-gray-600 dark:text-gray-400">
@@ -86,7 +93,12 @@ function SnapshotTable({ id, snapshots }: { id: number; snapshots: Snapshot[] })
       </thead>
       <tbody className="divide-y">
         {snapshots.map((snapshot) => (
-          <Row key={snapshot.snapshot_id} id={id} snapshot={snapshot} />
+          <Row
+            key={snapshot.snapshot_id}
+            id={id}
+            snapshot={snapshot}
+            refs={(details?.refs ?? []).filter((ref) => ref.snapshot_id === snapshot.snapshot_id)}
+          />
         ))}
       </tbody>
     </table>
