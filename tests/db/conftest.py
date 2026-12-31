@@ -4,24 +4,36 @@ They run when ``TEST_DATABASE_URL`` is set, and empty that database's tables, so
 in ``_test``.
 """
 
+import io
 import os
+import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx2
+import pyarrow.parquet as pq
 import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import insert, text
+from sqlalchemy import insert, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from tablesleuth.api.dependencies import get_session
 from tablesleuth.config import settings
-from tablesleuth.db import Base, TrackedTable
+from tablesleuth.db import Base, FileList, TrackedTable
 from tablesleuth.main import app
-from tablesleuth.services import task_updates, tasks
+from tablesleuth.services import inspection, task_updates, tasks
+from tablesleuth.services.connections import catalogs
+from tablesleuth.services.storage import LocationRules, iceberg_io
+from tablesleuth.services.tables import check as check_module
+from tablesleuth.services.tables import open as open_module
+from tablesleuth.workers import harness
+from tablesleuth.workers.inspection import _inspect
+
+TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
 
 
 @pytest.fixture(scope="session")
@@ -103,3 +115,46 @@ async def client(sessions):
     async with httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client:
         yield client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def tables(tmp_path, monkeypatch):
+    """The test tables, copied to where a test may change them."""
+    for name in ("delta", "iceberg"):
+        shutil.copytree(TABLES / name, tmp_path / name)
+    rules = LocationRules.parse(f"/fixtures={tmp_path}")
+    for module in (iceberg_io, open_module, check_module, catalogs):
+        monkeypatch.setattr(module, "rules", lambda: rules)
+    return tmp_path
+
+
+@pytest.fixture
+def inspect(sessions, table_ids):
+    """Point the table "orders" at a path, and inspect it as a worker does."""
+
+    async def use(path):
+        async with sessions() as session:
+            await session.execute(
+                update(TrackedTable)
+                .where(TrackedTable.id == table_ids[0])
+                .values(source={"kind": "path", "path": path})
+            )
+            await session.commit()
+            task_id = (await inspection.start(session, table_ids[0])).id
+        await harness._run(task_id, _inspect)
+        async with sessions() as session:
+            return await tasks.get_task(session, task_id)
+
+    return use
+
+
+@pytest.fixture
+def files(sessions):
+    """Return the only stored file list: how many files it says it has, and its rows."""
+
+    async def use():
+        async with sessions() as session:
+            [found] = await session.scalars(select(FileList))
+        return found.files, pq.read_table(io.BytesIO(found.data)).to_pylist()
+
+    return use

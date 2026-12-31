@@ -1,0 +1,33 @@
+{
+  "delta/partitioned": {
+    "rows": 140,
+    "sum_id": 11130,
+    "live_files": 2,
+    "versions": {
+      "1": {
+        "rows": 100,
+        "sum_id": 4950
+      },
+      "2": {
+        "rows": 150,
+        "sum_id": 11175
+      },
+      "5": {
+        "rows": 140,
+        "sum_id": 11130
+      }
+    },
+    "partitions": [
+      {
+        "area": "north east",
+        "day": "2026-01-31",
+        "rows": 90
+      },
+      {
+        "area": null,
+        "day": "2026-02-01",
+        "rows": 50
+      }
+    ]
+  }
+}

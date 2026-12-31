@@ -1,6 +1,5 @@
 """Inspects the test tables, and compares what is kept with Spark's answers."""
 
-import io
 import json
 import shutil
 import subprocess
@@ -8,24 +7,17 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import pyarrow.parquet as pq
 import pytest
 from pyiceberg.manifest import DataFile
 from pyiceberg.partitioning import PartitionField, PartitionSpec
 from pyiceberg.transforms import DayTransform, IdentityTransform
 from pyiceberg.typedef import Record
 from pyiceberg.types import DateType, StringType, TimestampType
-from sqlalchemy import select, update
+from sqlalchemy import select
 
-from tablesleuth.db import FileList, SchemaVersion, Snapshot, TaskStatus, TrackedTable
-from tablesleuth.services import inspection, library, tasks
-from tablesleuth.services.connections import catalogs
+from tablesleuth.db import FileList, SchemaVersion, Snapshot, TaskStatus
+from tablesleuth.services import library
 from tablesleuth.services.inspection import iceberg, store
-from tablesleuth.services.storage import LocationRules, iceberg_io
-from tablesleuth.services.tables import check as check_module
-from tablesleuth.services.tables import open as open_module
-from tablesleuth.workers import harness
-from tablesleuth.workers.inspection import _inspect
 
 TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
 EXPECTED = {
@@ -35,38 +27,6 @@ EXPECTED = {
 }
 # PyIceberg can't open the one with a variant column.
 READABLE = sorted(set(EXPECTED) - {"iceberg/v3_variant"})
-
-
-@pytest.fixture
-def tables(tmp_path, monkeypatch):
-    """The test tables, copied to where a test may change them."""
-    for name in EXPECTED:
-        shutil.copytree(TABLES / name, tmp_path / name)
-    shutil.copytree(TABLES / "iceberg/elsewhere", tmp_path / "iceberg/elsewhere")
-    rules = LocationRules.parse(f"/fixtures={tmp_path}")
-    for module in (iceberg_io, open_module, check_module, catalogs):
-        monkeypatch.setattr(module, "rules", lambda: rules)
-    return tmp_path
-
-
-@pytest.fixture
-def inspect(sessions, table_ids):
-    """Point the table "orders" at a path, and inspect it as a worker does."""
-
-    async def use(path):
-        async with sessions() as session:
-            await session.execute(
-                update(TrackedTable)
-                .where(TrackedTable.id == table_ids[0])
-                .values(source={"kind": "path", "path": path})
-            )
-            await session.commit()
-            task_id = (await inspection.start(session, table_ids[0])).id
-        await harness._run(task_id, _inspect)
-        async with sessions() as session:
-            return await tasks.get_task(session, task_id)
-
-    return use
 
 
 def _newest(tables, name):
@@ -86,14 +46,8 @@ async def _snapshots(client, table_ids, query=""):
     return response.json()
 
 
-async def _files(sessions):
-    async with sessions() as session:
-        [found] = await session.scalars(select(FileList))
-    return found.files, pq.read_table(io.BytesIO(found.data)).to_pylist()
-
-
 @pytest.mark.parametrize("name", READABLE)
-async def test_history_and_files_match_spark(sessions, client, tables, table_ids, inspect, name):
+async def test_history_and_files_match_spark(client, tables, table_ids, inspect, name, files):
     answer = EXPECTED[name]
     task = await inspect(_newest(tables, name))
     assert task.status is TaskStatus.COMPLETED
@@ -113,7 +67,7 @@ async def test_history_and_files_match_spark(sessions, client, tables, table_ids
         len(oldest_first) - 1
     )
 
-    files, listed = await _files(sessions)
+    files, listed = await files()
     contents = Counter(file["content"] for file in listed)
     by_content = {"0": "data", "2": "equality deletes"}
     by_content["1"] = "deletion vector" if "deletion_vectors" in name else "position deletes"
@@ -128,9 +82,9 @@ async def test_history_and_files_match_spark(sessions, client, tables, table_ids
     )
 
 
-async def test_partitions_of_every_layout_are_kept(sessions, tables, inspect):
+async def test_partitions_of_every_layout_are_kept(sessions, tables, inspect, files):
     await inspect(_newest(tables, "iceberg/v2_evolved"))
-    _, listed = await _files(sessions)
+    _, listed = await files()
     layouts = {tuple(name for name, _ in file["partition"]) for file in listed}
     assert layouts == {("category",), ("category", "id_bucket_4")}
     names = [[name for _, name in schema] for schema in await _schemas(sessions)]
@@ -268,7 +222,7 @@ async def test_a_table_without_snapshots(sessions, client, tables, table_ids, in
 
     _edit(tables / path.removeprefix("/fixtures/"), empty)
     assert (await inspect(path)).result_summary == {"result": "complete", "new_snapshots": 0}
-    assert (await _snapshots(client, table_ids)) == {"total": 0, "snapshots": []}
+    assert (await _snapshots(client, table_ids)) == {"total": 0, "unread": 0, "snapshots": []}
     assert len(await _schemas(sessions)) == 1
 
 

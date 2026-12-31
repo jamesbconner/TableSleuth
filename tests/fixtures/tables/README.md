@@ -16,6 +16,7 @@ counts that Spark read back for every snapshot, so other engines can be checked 
 | `iceberg/v3_variant` | A variant column, which PyIceberg 0.12.0 can't open |
 | `delta/clustering` | Liquid clustering, after `OPTIMIZE` |
 | `delta/column_mapping` | A renamed and a dropped column |
+| `delta/partitioned` | Partition columns, one renamed, a null and a space in the values, and a deletion vector for only one of the files |
 | `delta/row_tracking` | Row tracking, with an update |
 | `delta/timestamp_ntz` | Timestamps without a time zone, and the vacuum protocol check |
 | `delta/type_widening` | `INT` to `BIGINT` and `FLOAT` to `DOUBLE` |
@@ -28,7 +29,7 @@ The Iceberg metadata records paths under `/fixtures`, so reading these from the 
 also exercises path mapping. That is deliberate.
 
 To rebuild, put the three jars named in `make_fixtures.sh` in a folder, then run it for each of
-`iceberg`, `delta`, `iceberg-features` and `delta-features`, against an empty output folder:
+`iceberg`, `delta`, `iceberg-features`, `delta-features` and `delta-partitions`, against an empty output folder:
 
     bash make_fixtures.sh <jar folder> <output folder> make_fixtures.py iceberg
 

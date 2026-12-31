@@ -286,12 +286,33 @@ def make_delta_features() -> None:
     record_delta("timestamp_ntz", [1])
 
 
+def make_delta_partitions() -> None:
+    t = delta(
+        "partitioned",
+        "id BIGINT, region STRING, day DATE",
+        ",'delta.columnMapping.mode'='name'",
+        "PARTITIONED BY (region, day)",
+    )
+    values = "SELECT id, {region} AS region, {day} AS day FROM range({lo}, {hi}, 1, 1)"
+    first = {"region": "'north east'", "day": "DATE'2026-01-31'", "lo": 0, "hi": 100}
+    second = {"region": "CAST(NULL AS STRING)", "day": "DATE'2026-02-01'", "lo": 100, "hi": 150}
+    sql(f"INSERT INTO {t} {values.format(**first)}")
+    sql(f"INSERT INTO {t} {values.format(**second)}")
+    sql(f"ALTER TABLE {t} RENAME COLUMN region TO area")
+    sql(f"ALTER TABLE {t} SET TBLPROPERTIES ('delta.enableDeletionVectors'='true')")
+    sql(f"DELETE FROM {t} WHERE id < 10")
+    record_delta("partitioned", [1, 2, 5])
+    found = sql(f"SELECT area, CAST(day AS STRING) AS day, count(*) AS rows FROM {t} GROUP BY 1, 2")
+    expected["delta/partitioned"]["partitions"] = [row.asDict() for row in found.collect()]
+
+
 GROUP = sys.argv[1]
 {
     "iceberg": make_iceberg,
     "delta": make_delta,
     "iceberg-features": make_iceberg_features,
     "delta-features": make_delta_features,
+    "delta-partitions": make_delta_partitions,
 }[GROUP]()
 for crc in (ROOT / GROUP.split("-")[0]).rglob(".*.crc"):
     crc.unlink()

@@ -220,6 +220,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/older-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Older Versions
+         * @description Read the totals of the next 100 Delta versions that have none yet, in the background.
+         */
+        post: operations["read_older_versions_api_tables__table_id__older_versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots": {
         parameters: {
             query?: never;
@@ -573,7 +593,7 @@ export interface components {
         };
         /**
          * SnapshotInfo
-         * @description One snapshot. A total is empty when the table's metadata doesn't say.
+         * @description One snapshot, or Delta version. A total is empty when the table's metadata doesn't say.
          */
         SnapshotInfo: {
             /** Snapshot Id */
@@ -589,6 +609,12 @@ export interface components {
             operation: string | null;
             /** Schema Id */
             schema_id: number | null;
+            /**
+             * Totals
+             * @description Whether the totals were read. Reading old Delta versions takes a request, and is no longer possible for some
+             * @enum {string}
+             */
+            totals: "known" | "not_read" | "unavailable";
             /** Data Files */
             data_files: number | null;
             /** Delete Files */
@@ -620,6 +646,11 @@ export interface components {
         SnapshotPage: {
             /** Total */
             total: number;
+            /**
+             * Unread
+             * @description Snapshots whose totals can be read on request
+             */
+            unread: number;
             /** Snapshots */
             snapshots: components["schemas"]["SnapshotInfo"][];
         };
@@ -1180,6 +1211,37 @@ export interface operations {
         };
     };
     start_inspection_api_tables__table_id__inspections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_older_versions_api_tables__table_id__older_versions_post: {
         parameters: {
             query?: never;
             header?: never;

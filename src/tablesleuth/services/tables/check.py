@@ -12,7 +12,6 @@ from typing import Any, Final
 
 import pyarrow as pa
 import pyarrow.compute as pc
-from deltalake import DeltaTable
 from deltalake.exceptions import DeltaError
 from pyiceberg import types
 from pyiceberg.exceptions import (
@@ -28,8 +27,10 @@ from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.connections.catalogs import open_catalog
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.storage import rules
+from tablesleuth.services.tables.delta_log import read_commit
 from tablesleuth.services.tables.open import (
     AmbiguousTableError,
+    OpenDelta,
     find_format,
     open_delta,
     open_iceberg,
@@ -126,27 +127,54 @@ def report_iceberg(table: Table) -> TableReport:
     )
 
 
-def _delta_rows(files: pa.Table) -> int | None:
-    """Count the rows, or return None when a file doesn't say how many it has."""
-    if files.num_rows == 0:
-        return 0
-    if "num_records" not in files.column_names or files["num_records"].null_count:
-        return None
-    rows = pc.sum(files["num_records"]).as_py()
-    if "deletion_vector.cardinality" in files.column_names:
-        rows -= pc.sum(files["deletion_vector.cardinality"], min_count=0).as_py()
-    return int(rows)
+@dataclass(frozen=True)
+class DeltaCount:
+    """What the files of one version add up to. Rows are None when a file doesn't say."""
+
+    files: int
+    deletion_vectors: int
+    bytes: int
+    stored_rows: int | None
+    rows: int | None
 
 
-def _delta_writer(table: DeltaTable) -> str | None:
-    for commit in table.history(1):
-        writer = commit.get("engineInfo") or commit.get("clientVersion")
-        return str(writer) if writer else None
-    return None
+def _sum(column: pa.ChunkedArray) -> int:
+    return int(pc.sum(column, min_count=0).as_py())
 
 
-def report_delta(table: DeltaTable) -> TableReport:
+def count_delta(files: pa.Table) -> DeltaCount:
+    """Add up the list of files that delta-rs gives for a version.
+
+    The list must be the nested one. The flat one fails when only some files have deletion vectors.
+    """
+    deleted, vectors, vector_bytes = 0, 0, 0
+    if "deletion_vector" in files.column_names:
+        rows = pc.struct_field(files["deletion_vector"], "cardinality")
+        deleted, vectors = _sum(rows), files.num_rows - rows.null_count
+        vector_bytes = _sum(pc.struct_field(files["deletion_vector"], "sizeInBytes"))
+    known = files.num_rows == 0 or (
+        "num_records" in files.column_names and not files["num_records"].null_count
+    )
+    stored = _sum(files["num_records"]) if known and files.num_rows else 0
+    return DeltaCount(
+        files=files.num_rows,
+        deletion_vectors=vectors,
+        bytes=_sum(files["size_bytes"]) + vector_bytes,
+        stored_rows=stored if known else None,
+        rows=stored - deleted if known else None,
+    )
+
+
+def _delta_writer(delta: OpenDelta) -> str | None:
+    version = delta.table.version()
+    commit = read_commit(delta.log, version) if version in delta.log.commits else {}
+    writer = commit.get("engineInfo") or commit.get("clientVersion")
+    return str(writer) if writer else None
+
+
+def report_delta(delta: OpenDelta) -> TableReport:
     """Describe a Delta table that could be opened."""
+    table = delta.table
     protocol = table.protocol()
     needed = set(protocol.reader_features or [])
     if protocol.min_reader_version == 2:
@@ -165,16 +193,19 @@ def report_delta(table: DeltaTable) -> TableReport:
         problem = f"It uses {', '.join(unchecked)}, which TableSleuth can't read yet"
         return TableReport(result="unreadable", problems=[problem], **described)
 
-    files = pa.table(table.get_add_actions(flatten=True))
-    rows = _delta_rows(files)
-    problems = [] if rows is not None else ["Some files don't say how many rows they have"]
+    if table.version() not in delta.log.readable:
+        problem = "The start of its log is gone, so it can't be known which files belong to it"
+        return TableReport(result="unreadable", problems=[problem], **described)
+
+    count = count_delta(pa.table(table.get_add_actions()))
+    problems = [] if count.rows is not None else ["Some files don't say how many rows they have"]
     return TableReport(
         result="limited" if problems else "readable",
         problems=problems,
-        last_writer=_delta_writer(table),
-        files=files.num_rows,
-        bytes=pc.sum(files["size_bytes"], min_count=0).as_py(),
-        rows=rows,
+        last_writer=_delta_writer(delta),
+        files=count.files,
+        bytes=count.bytes,
+        rows=count.rows,
         **described,
     )
 
@@ -203,10 +234,10 @@ class OpenTable:
     """A table with its report. The table is None when it can't be read."""
 
     report: TableReport
-    table: Table | DeltaTable | None
+    table: Table | OpenDelta | None
 
 
-def _examine[T: (Table, DeltaTable)](
+def _examine[T: (Table, OpenDelta)](
     kind: TableFormat, open_it: Callable[[], T], describe: Callable[[T], TableReport]
 ) -> OpenTable:
     try:

@@ -1,0 +1,117 @@
+"""Reads the history and files of a Delta table through delta-rs."""
+
+import base64
+import json
+import uuid
+from datetime import UTC, datetime
+from typing import Any, Final
+
+import pyarrow as pa
+from deltalake import DeltaTable
+
+from tablesleuth.services.inspection.facts import SnapshotFacts, Totals, VersionFacts
+from tablesleuth.services.storage.aws import delta_options
+from tablesleuth.services.tables import OpenDelta, count_delta, read_commit
+
+# The last characters of a deletion vector's name are the id of its file.
+_ID_LENGTH: Final = 20
+
+
+def _time(info: dict[str, Any], written_at: datetime) -> datetime:
+    found = info.get("inCommitTimestamp") or info.get("timestamp")
+    return datetime.fromtimestamp(found / 1000, UTC) if isinstance(found, int) else written_at
+
+
+def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
+    """Return what the log says about a version, without its totals."""
+    info = read_commit(delta.log, version)
+    operation = info.get("operation")
+    return SnapshotFacts(
+        snapshot_id=str(version),
+        parent_id=str(version - 1) if version else None,
+        committed_at=_time(info, delta.log.commits[version].written_at),
+        operation=str(operation) if operation else None,
+        schema_id=None,
+        totals="not_read" if version in delta.log.readable else "unavailable",
+        summary=info,
+    )
+
+
+def _fields(table: DeltaTable) -> list[dict[str, Any]]:
+    return list(json.loads(table.schema().to_json())["fields"])
+
+
+class VersionReader:
+    """Reads the totals of versions. Going up one by one is far cheaper than opening each."""
+
+    def __init__(self, delta: OpenDelta) -> None:
+        """Create a reader that has not opened anything."""
+        self._delta = delta
+        self._table: DeltaTable | None = None
+
+    def read(self, version: int) -> VersionFacts:
+        """Return the totals and schema of a version that the log says is readable."""
+        table = self._table
+        if table is None or table.version() != version - 1:
+            location = self._delta.location
+            options = delta_options(location)
+            table = DeltaTable(location, version=version, storage_options=options)
+        else:
+            table.load_as_version(version)
+        self._table = table
+        count = count_delta(pa.table(table.get_add_actions()))
+        return VersionFacts(
+            Totals(
+                data_files=count.files,
+                delete_files=count.deletion_vectors,
+                bytes=count.bytes,
+                stored_rows=count.stored_rows,
+                rows=count.rows,
+            ),
+            _fields(table),
+        )
+
+
+def _vector_path(vector: dict[str, Any]) -> str | None:
+    """Return the file with a deletion vector, or None when the log itself holds it."""
+    name = str(vector["pathOrInlineDv"])
+    if vector["storageType"] == "i":
+        return None
+    if vector["storageType"] == "p":
+        return name
+    folder, encoded = name[:-_ID_LENGTH], name[-_ID_LENGTH:]
+    file = f"deletion_vector_{uuid.UUID(bytes=base64.z85decode(encoded))}.bin"
+    return f"{folder}/{file}" if folder else file
+
+
+def read_files(delta: OpenDelta) -> list[dict[str, Any]]:
+    """Return the files of the version that was opened, as rows of ``facts.FILES``."""
+    found = []
+    for file in pa.table(delta.table.get_add_actions()).to_pylist():
+        partition = {
+            name: None if value is None else str(value)
+            for name, value in (file.get("partition") or {}).items()
+        }
+        shared = {"partition": partition, "spec_id": None}
+        found.append(
+            {
+                "content": "data",
+                "path": file["path"],
+                "format": "PARQUET",
+                "rows": file.get("num_records"),
+                "bytes": file["size_bytes"],
+                **shared,
+            }
+        )
+        if vector := file.get("deletion_vector"):
+            found.append(
+                {
+                    "content": "deletion vector",
+                    "path": _vector_path(vector),
+                    "format": None,
+                    "rows": vector["cardinality"],
+                    "bytes": vector["sizeInBytes"],
+                    **shared,
+                }
+            )
+    return found

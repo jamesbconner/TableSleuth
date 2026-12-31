@@ -1,0 +1,267 @@
+"""Inspects one table, from opening it to keeping what was found."""
+
+import asyncio
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from functools import partial
+from typing import Any, Final, Protocol
+
+from pyiceberg.table import Table
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
+from tablesleuth.schemas.tables import read_source
+from tablesleuth.schemas.task import LogLevel
+from tablesleuth.services import library, tasks
+from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+from tablesleuth.services.connections.run import call
+from tablesleuth.services.inspection import delta, iceberg, store
+from tablesleuth.services.inspection.facts import History, pack
+from tablesleuth.services.tables import OpenDelta, OpenTable, open_table
+
+INSPECT: Final = "inspect"
+READ_OLDER: Final = "read_older_versions"
+READS_AT_ONCE: Final = 6
+# Each takes about a quarter of a second on S3.
+VERSIONS_AT_ONCE: Final = 100
+
+Sessions = async_sessionmaker[AsyncSession]
+
+
+class Reporter(Protocol):
+    """Tells the user how far it is."""
+
+    async def progress(self, current: int, total: int, message: str) -> None:
+        """Report progress."""
+
+    async def log(self, message: str, level: LogLevel = "info") -> None:
+        """Add a line to the log."""
+
+
+@dataclass(frozen=True)
+class _Run:
+    """What every step needs."""
+
+    sessions: Sessions
+    entry: TrackedTable
+    reporter: Reporter
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    current: str | None
+    new: int
+    # What could not be read, in words for the user.
+    missing: list[str]
+
+
+async def start(session: AsyncSession, table_id: int, task_type: str = INSPECT) -> BackgroundTask:
+    """Queue an inspection or the reading of older versions, or return the one that is active.
+
+    Raises:
+        NotFoundError: The table is not in the library.
+        QueueUnavailableError: It could not be queued.
+    """
+    await library.get_table(session, table_id)
+    return await tasks.enqueue(session, task_type, table_id)
+
+
+async def _read_all[T, R](
+    run: _Run, items: Sequence[T], read: Callable[[T], R], message: str
+) -> list[R]:
+    """Read several things at the same time, and return the results in the same order."""
+    limit, done = asyncio.Semaphore(READS_AT_ONCE), 0
+
+    async def one(item: T) -> R:
+        nonlocal done
+        async with limit:
+            result = await call(run.entry.name, lambda: read(item))
+        done += 1
+        await run.reporter.progress(done, len(items), message)
+        return result
+
+    # Unlike gather, a group stops the others when one fails.
+    try:
+        async with asyncio.TaskGroup() as group:
+            reading = [group.create_task(one(item)) for item in items]
+    except* ConnectionFailedError as errors:
+        raise ConnectionFailedError(str(errors.exceptions[0])) from None
+    return [each.result() for each in reading]
+
+
+async def _open(
+    sessions: Sessions, task_id: int, reporter: Reporter
+) -> tuple[TrackedTable, OpenTable]:
+    """Open the table that a task is about, and keep the result of checking it."""
+    await reporter.progress(0, 0, "Opening the table")
+    async with sessions() as session:
+        table_id = (await tasks.get_task(session, task_id)).table_id
+        if table_id is None:
+            raise NotFoundError("This task has no table")
+        source = read_source((await library.get_table(session, table_id)).source)
+    try:
+        opened = await open_table(source)
+    except (ConnectionFailedError, NotFoundError) as exc:
+        async with sessions() as session:
+            await library.save_check(session, table_id, str(exc))
+        raise
+    async with sessions() as session:
+        return await library.save_check(session, table_id, opened.report), opened
+
+
+async def _keep_history(run: _Run, history: History) -> int:
+    async with run.sessions() as session:
+        new = await store.save_history(session, run.entry, history)
+    await run.reporter.log(f"New snapshots: {new:,} of {len(history.present):,}")
+    return new
+
+
+async def _list_files(run: _Run, table: Table | OpenDelta) -> tuple[int, bytes]:
+    if isinstance(table, OpenDelta):
+        await run.reporter.progress(0, 0, "Listing files")
+        files = await call(run.entry.name, lambda: delta.read_files(table))
+    else:
+        manifests = await call(run.entry.name, lambda: iceberg.list_manifests(table))
+        lists = await _read_all(
+            run, manifests, lambda each: iceberg.read_manifest(table, each), "Listing files"
+        )
+        files = [file for each in lists for file in each]
+    return await asyncio.to_thread(pack, files)
+
+
+async def _keep_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> list[str]:
+    """Keep the current file list, unless it is known. Returns what could not be read."""
+    async with run.sessions() as session:
+        row = await store.snapshot_without_files(session, run.entry, snapshot_id)
+    if row is None:
+        await run.reporter.log("The files of the current snapshot are known already")
+        return []
+    try:
+        files, data = await _list_files(run, table)
+    except ConnectionFailedError as exc:
+        return [f"The list of files: {exc}"]
+    async with run.sessions() as session:
+        await store.save_files(session, run.entry, row, files, data)
+    await run.reporter.log(f"Listed {files:,} files")
+    return []
+
+
+async def _keep_versions(run: _Run, table: OpenDelta, versions: Sequence[int]) -> int:
+    """Keep the totals of Delta versions. Each is saved at once, so that stopping loses little."""
+    reader = delta.VersionReader(table)
+    for done, version in enumerate(versions, 1):
+        facts = await call(run.entry.name, partial(reader.read, version))
+        async with run.sessions() as session:
+            await store.save_version(session, run.entry, version, facts)
+        await run.reporter.progress(done, len(versions), "Reading versions")
+    if versions:
+        await run.reporter.log(f"Read the totals of {len(versions):,} versions")
+    return len(versions)
+
+
+async def _delta_history(run: _Run, table: OpenDelta) -> History:
+    async with run.sessions() as session:
+        known = await store.known_snapshots(session, run.entry)
+    commits = sorted(table.log.commits)
+    new = [version for version in commits if str(version) not in known]
+    readable = {str(version) for version in table.log.readable}
+    return History(
+        snapshots=await _read_all(
+            run, new, lambda version: delta.read_version(table, version), "Reading the log"
+        ),
+        schemas=[],
+        current=str(table.table.version()),
+        present=[str(version) for version in commits],
+        # Also those that were stored before the table cleaned up its log.
+        unavailable=sorted(known - readable),
+    )
+
+
+async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
+    history = await _delta_history(run, table)
+    new = await _keep_history(run, history)
+    missing = []
+    async with run.sessions() as session:
+        unread = await store.without_totals(session, run.entry)
+    newest = table.table.version() - VERSIONS_AT_ONCE
+    try:
+        await _keep_versions(run, table, [version for version in unread if version > newest])
+    except ConnectionFailedError as exc:
+        missing.append(f"The totals of some versions: {exc}")
+    current = str(table.table.version())
+    return _Outcome(current, new, missing + await _keep_files(run, table, current))
+
+
+async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
+    history = await asyncio.to_thread(iceberg.read_history, table)
+    new = await _keep_history(run, history)
+    if history.current is None:
+        return _Outcome(None, new, [])
+    return _Outcome(history.current, new, await _keep_files(run, table, history.current))
+
+
+async def inspect(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
+    """Inspect the table that a task is about. Every step keeps its own result.
+
+    Args:
+        sessions: Opens database sessions.
+        task_id: The task, which names the table.
+        reporter: Is told how far it is.
+
+    Returns:
+        A summary of the result.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached.
+        NotFoundError: The table is gone.
+    """
+    started = datetime.now(UTC)
+    entry, opened = await _open(sessions, task_id, reporter)
+    run = _Run(sessions, entry, reporter)
+    if opened.table is None:
+        outcome = _Outcome(None, 0, opened.report.problems)
+        result = "unreadable"
+    else:
+        if isinstance(opened.table, OpenDelta):
+            outcome = await _inspect_delta(run, opened.table)
+        else:
+            outcome = await _inspect_iceberg(run, opened.table)
+        result = "partial" if outcome.missing else "complete"
+
+    for problem in outcome.missing:
+        await reporter.log(problem, "warning")
+    async with sessions() as session:
+        session.add(
+            Inspection(
+                table_id=entry.id,
+                task_id=task_id,
+                result=result,
+                missing=outcome.missing,
+                snapshot_id=outcome.current,
+                new_snapshots=outcome.new,
+                started_at=started,
+                finished_at=datetime.now(UTC),
+            )
+        )
+        await session.commit()
+    return {"result": result, "new_snapshots": outcome.new}
+
+
+async def read_older(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
+    """Read the totals of the next Delta versions that have none yet, newest first.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached.
+        NotFoundError: The table is gone, or not a Delta table that can be read.
+    """
+    entry, opened = await _open(sessions, task_id, reporter)
+    if not isinstance(opened.table, OpenDelta):
+        raise NotFoundError("Only Delta tables that can be read have versions to read")
+    readable = opened.table.log.readable
+    async with sessions() as session:
+        unread = await store.without_totals(session, entry)
+    # The log can have been cleaned up since the last inspection.
+    versions = [version for version in unread if version in readable][-VERSIONS_AT_ONCE:]
+    run = _Run(sessions, entry, reporter)
+    return {"versions": await _keep_versions(run, opened.table, versions)}

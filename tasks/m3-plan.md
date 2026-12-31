@@ -88,11 +88,21 @@ library removes all of this, and stops an inspection that is running.
 - **Cancelling** works between steps, and between Delta versions. A single call to a library can't be
   interrupted, but its result is thrown away.
 
+### Reading Delta's log
+
+delta-rs 1.7.0 gets three cases wrong. Two of them give no error:
+
+- **The start of the log is gone, and no checkpoint replaces it:** a version has too few files. So the
+  names in the log folder decide which versions can be read, and the others have no totals.
+- **A commit has no information about itself:** older operations get the wrong version. So this
+  information is read from each commit's own file.
+- **Only some files have deletion vectors:** the flat list of files fails. The nested one works.
+
 ## Pull requests
 
 - [x] **1. Tasks.** What a task is about, one active task per table, and noticing lost workers.
 - [x] **2. Iceberg.** The four database tables, and the inspection of Iceberg tables, with the API.
-- [ ] **3. Delta.** The same for Delta, with totals for the newest 100 versions and older ones on request.
+- [x] **3. Delta.** The same for Delta, with totals for the newest 100 versions and older ones on request.
 - [ ] **4. Pages.** Inspect, progress, History, partial results, and inspecting when a table is added.
 
 2 and 3 are tested against Spark's answers for every snapshot and version. The 0.6 code for reading

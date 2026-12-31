@@ -68,6 +68,19 @@ async def start_inspection(session: Session, table_id: int) -> BackgroundTask:
         raise QUEUE_UNAVAILABLE from None
 
 
+@router.post(
+    "/{table_id}/older-versions", response_model=TaskSummary, status_code=status.HTTP_202_ACCEPTED
+)
+async def read_older_versions(session: Session, table_id: int) -> BackgroundTask:
+    """Read the totals of the next 100 Delta versions that have none yet, in the background."""
+    try:
+        return await inspection.start(session, table_id, inspection.READ_OLDER)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    except QueueUnavailableError:
+        raise QUEUE_UNAVAILABLE from None
+
+
 @router.get("/{table_id}/inspections", response_model=list[InspectionInfo])
 async def list_inspections(
     session: Session, table_id: int, limit: Annotated[int, Query(ge=1, le=100)] = 20
@@ -88,11 +101,11 @@ async def list_snapshots(
 ) -> SnapshotPage:
     """List the snapshots that inspections found, also those that the table has dropped since."""
     try:
-        total, found = await inspection.list_snapshots(session, table_id, limit, offset)
+        total, unread, found = await inspection.list_snapshots(session, table_id, limit, offset)
     except NotFoundError as exc:
         raise http_error(exc) from None
     return SnapshotPage(
-        total=total, snapshots=[SnapshotInfo.model_validate(each) for each in found]
+        total=total, unread=unread, snapshots=[SnapshotInfo.model_validate(each) for each in found]
     )
 
 

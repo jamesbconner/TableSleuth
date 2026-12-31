@@ -9,7 +9,7 @@ from pyiceberg.table import Table
 from pyiceberg.table.snapshots import Snapshot
 from pyiceberg.types import IcebergType
 
-from tablesleuth.services.inspection.facts import History, SchemaFacts, SnapshotFacts
+from tablesleuth.services.inspection.facts import History, SchemaFacts, SnapshotFacts, Totals
 from tablesleuth.services.tables import summary_total
 
 
@@ -24,13 +24,16 @@ def _snapshot(snapshot: Snapshot) -> SnapshotFacts:
         committed_at=datetime.fromtimestamp(snapshot.timestamp_ms / 1000, UTC),
         operation=snapshot.summary.operation.value if snapshot.summary else None,
         schema_id=snapshot.schema_id,
-        data_files=summary_total(summary, "data-files"),
-        delete_files=delete_files,
-        bytes=summary_total(summary, "files-size"),
-        stored_rows=stored,
-        # Deletes can overlap, so with them only reading the data gives the number.
-        rows=stored if delete_files == 0 else None,
+        totals="known",
         summary=summary,
+        numbers=Totals(
+            data_files=summary_total(summary, "data-files"),
+            delete_files=delete_files,
+            bytes=summary_total(summary, "files-size"),
+            stored_rows=stored,
+            # Deletes can overlap, so with them only reading the data gives the number.
+            rows=stored if delete_files == 0 else None,
+        ),
     )
 
 
@@ -44,6 +47,8 @@ def read_history(table: Table) -> History:
             for schema_id, schema in table.schemas().items()
         ],
         current=str(current.snapshot_id) if current else None,
+        present=[str(each.snapshot_id) for each in table.snapshots()],
+        unavailable=[],
     )
 
 
