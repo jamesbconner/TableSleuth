@@ -2,7 +2,8 @@ import type { Sample } from '@/api/types'
 
 // Where a cell can start. In some countries a spreadsheet splits at semicolons, also inside of what
 // is quoted here. Commas only split where the quotes count.
-const FORMULA = /(^|[;\t\r\n])(?=\s*[=+\-@])/g
+// Spaces and quotes can stand before the formula, and some spreadsheets also take the wide signs.
+const FORMULA = /(^|[;\t\r\n])(?=(?:[^\S\t\r\n]|")*[=+\-@＝＋－＠])/g
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
 
 /** Keeps a spreadsheet from running a text as a formula. Anyone can have written it. */

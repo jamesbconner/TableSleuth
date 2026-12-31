@@ -28,7 +28,7 @@ test('CSV has no formulas, and keeps numbers', () => {
     `"'+a",`,
     `"'-a",`,
     `"'@a",`,
-    `"'\t=1",`,
+    `"\t'=1",`,
     '-1.5,',
     '+2,',
     '-1e-7,',
@@ -44,6 +44,9 @@ test('CSV has no formulas inside of a text either', () => {
   expect(written('x\t=1+1')).toBe(`"x\t'=1+1"`)
   expect(written('x\n @a')).toBe(`"x\n' @a"`)
   expect(written('  =1+1')).toBe(`"'  =1+1"`)
+  expect(written('x;"=1+1;')).toBe(`"x;'""=1+1;"`)
+  expect(written('x; ""=1+1;')).toBe(`"x;' """"=1+1;"`)
+  expect(written('＝1+1')).toBe(`"'＝1+1"`)
   expect(written('cold, -5; a=b')).toBe('"cold, -5; a=b"')
 })
 
