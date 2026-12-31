@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { useParquet } from '@/hooks/useParquet'
 import { parentOf, parquetLink } from '@/utils/parquetLink'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 
@@ -81,7 +82,7 @@ export default function ParquetFiles() {
   const { path } = useParquet()
   return (
     <>
-      <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Parquet files</h1>
+      <PageHeading title="Parquet files">Parquet files</PageHeading>
       {/* A new form for each path, so that it shows the one that is open. */}
       <OpenForm key={path} path={path} />
       {path && <Found />}

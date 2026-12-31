@@ -4,6 +4,7 @@ import { CatalogBrowser } from '@/components/CatalogBrowser'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAddTable } from '@/hooks/useLibrary'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
 
@@ -57,7 +58,7 @@ function PathForm() {
 export default function AddTable() {
   return (
     <>
-      <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Add a table</h1>
+      <PageHeading title="Add a table">Add a table</PageHeading>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
         TableSleuth checks whether it can read the table. It never changes one.
       </p>

@@ -97,13 +97,15 @@ function AddAll({ sources, adding }: AddAllProps) {
         )}
       </div>
       {failures.length > 0 && (
-        <ul role="alert" className={`max-h-40 space-y-1 overflow-y-auto ${ERROR}`}>
-          {failures.map(({ source, message }) => (
-            <li key={sourceAddress(source)}>
-              {source.kind === 'catalog' && source.table} could not be added: {message}.
-            </li>
-          ))}
-        </ul>
+        <div role="alert" className={`max-h-40 overflow-y-auto ${ERROR}`}>
+          <ul className="space-y-1">
+            {failures.map(({ source, message }) => (
+              <li key={sourceAddress(source)}>
+                {source.kind === 'catalog' && source.table} could not be added: {message}.
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

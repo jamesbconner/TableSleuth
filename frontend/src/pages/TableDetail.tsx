@@ -21,9 +21,11 @@ import { Button } from '@/components/ui/Button'
 import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
 import { Notice } from '@/components/ui/Notice'
+import { PageHeading } from '@/components/ui/PageHeading'
 import { TextLink } from '@/components/ui/TextLink'
 import { useInspect, useLastInspection, useTableTasks } from '@/hooks/useInspection'
 import { useRemoveTable, useRenameTable, useTable } from '@/hooks/useLibrary'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { isActive } from '@/hooks/useTasks'
 import { formatBytes, formatCount } from '@/utils/format'
 import { sourceAddress } from '@/utils/source'
@@ -43,6 +45,11 @@ const SECTIONS = [
   'compare',
 ]
 const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
+
+function pageTitle(name: string, section = 'overview'): string {
+  const words = section === 'unused' ? 'unused files' : section.replace('-', ' ')
+  return `${name}, ${words}`
+}
 
 function RenameForm({ table, onDone }: { table: LibraryTable; onDone: () => void }) {
   const [name, setName] = useState(table.name)
@@ -222,23 +229,25 @@ function Detail({ table }: { table: LibraryTable }) {
   const { data: last } = useLastInspection(table.id)
   const inspect = useInspect(table.id)
   const inspecting = inspect.isPending || (!!tasks.inspection && isActive(tasks.inspection))
-  const close = () => setOpen(null)
+  const { section } = useParams()
+  const { button: renameButton, close: closeRename } = useReturnFocus()
+  const { button: removeButton, close: closeRemove } = useReturnFocus()
 
   return (
     <>
       {open === 'rename' ? (
-        <RenameForm table={table} onDone={close} />
+        <RenameForm table={table} onDone={() => closeRename(() => setOpen(null))} />
       ) : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="min-w-0 text-xl font-semibold break-words text-gray-900 dark:text-gray-100">
+          <PageHeading title={pageTitle(table.name, section)} className="min-w-0 break-words">
             {table.name}
-          </h1>
+          </PageHeading>
           <ResultBadge table={table} />
           <div className="ml-auto flex items-center gap-1">
-            <Button variant="quiet" onClick={() => setOpen('rename')}>
+            <Button ref={renameButton} variant="quiet" onClick={() => setOpen('rename')}>
               Rename
             </Button>
-            <Button variant="quiet" onClick={() => setOpen('remove')}>
+            <Button ref={removeButton} variant="quiet" onClick={() => setOpen('remove')}>
               Remove
             </Button>
             <Button disabled={inspecting} onClick={() => inspect.mutate()}>
@@ -256,7 +265,9 @@ function Detail({ table }: { table: LibraryTable }) {
           The inspection could not be started: {inspect.error.message}.
         </p>
       )}
-      {open === 'remove' && <RemoveQuestion id={table.id} onDone={close} />}
+      {open === 'remove' && (
+        <RemoveQuestion id={table.id} onDone={() => closeRemove(() => setOpen(null))} />
+      )}
       <InspectionStatus table={table} task={tasks.inspection} last={last} />
       <TableTabs id={table.id} />
       <Section table={table} tasks={tasks} last={last} inspecting={inspecting} />

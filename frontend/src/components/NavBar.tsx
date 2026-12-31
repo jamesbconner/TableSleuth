@@ -17,7 +17,10 @@ export function NavBar() {
   // Off for most, and then there is nothing to see.
   const links = LINKS.filter(({ to }) => to !== '/sql' || sql?.enabled)
   return (
-    <nav className="sticky top-0 z-40 bg-gray-900 dark:bg-gray-950 text-white px-6 py-3 flex items-center gap-6">
+    <nav
+      aria-label="Main"
+      className="sticky top-0 z-40 bg-gray-900 dark:bg-gray-950 text-white px-6 py-3 flex items-center gap-6"
+    >
       <span className="flex items-center gap-2 font-bold text-lg tracking-tight">
         <img src="/favicon.svg" alt="" className="h-7 w-7" />
         <span className="sr-only sm:not-sr-only">TableSleuth</span>

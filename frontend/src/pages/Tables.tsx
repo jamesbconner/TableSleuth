@@ -7,6 +7,7 @@ import { ButtonLink } from '@/components/ui/Button'
 import { useTables } from '@/hooks/useLibrary'
 import { formatBytes, formatCount } from '@/utils/format'
 import { sourceAddress, sourceLabel } from '@/utils/source'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
 const NUMBER = 'px-4 py-3 text-right tabular-nums whitespace-nowrap'
@@ -49,7 +50,7 @@ export default function Tables() {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Tables</h1>
+        <PageHeading title="Tables">Tables</PageHeading>
         <ButtonLink to="/tables/add">Add a table</ButtonLink>
       </div>
 

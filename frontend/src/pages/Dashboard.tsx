@@ -6,6 +6,7 @@ import { TextLink } from '@/components/ui/TextLink'
 import { useDashboard } from '@/hooks/useDashboard'
 import { isActive, useLiveTasks, useTasks } from '@/hooks/useTasks'
 import { formatCount } from '@/utils/format'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
@@ -134,7 +135,7 @@ function Header({ tables }: { tables: number | undefined }) {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Dashboard</h1>
+        <PageHeading title="Dashboard">Dashboard</PageHeading>
         {tables === 0 && <ButtonLink to="/tables/add">Add a table</ButtonLink>}
         {!!tables && (
           <TextLink to="/limits" className="text-sm">

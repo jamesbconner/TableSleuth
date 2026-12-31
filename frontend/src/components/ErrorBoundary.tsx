@@ -1,17 +1,17 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react'
+import { Button } from './ui/Button'
 
 interface Props {
   children: ReactNode
 }
 interface State {
   hasError: boolean
-  message: string
 }
 
 // React.lazy() caches a rejected dynamic import() on the component reference
 // itself, so re-rendering it after a failed chunk load (stale hash from a
 // new deploy, or a transient network blip) throws the exact same cached
-// rejection -- the boundary's Retry button can reset its own state, but
+// rejection -- the boundary's button can reset its own state, but
 // can't make the same lazy component re-fetch. Only a hard reload does.
 //
 // The error message is browser-specific, not a shared error type/code:
@@ -30,10 +30,10 @@ function shouldAutoReload(err: Error): boolean {
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false, message: '' }
+  state: State = { hasError: false }
 
-  static getDerivedStateFromError(err: Error): State {
-    return { hasError: true, message: err.message }
+  static getDerivedStateFromError(): State {
+    return { hasError: true }
   }
 
   componentDidCatch(err: Error, info: ErrorInfo) {
@@ -54,17 +54,17 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="p-6 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg">
-          <h2 className="text-lg font-semibold text-red-700 dark:text-red-300">
-            Something went wrong
-          </h2>
-          <p className="text-sm text-red-600 dark:text-red-400 mt-1">{this.state.message}</p>
-          <button
-            className="mt-4 px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 dark:hover:bg-red-500"
-            onClick={() => this.setState({ hasError: false, message: '' })}
-          >
-            Retry
-          </button>
+        <div role="alert" className="card m-6 p-6 text-sm text-gray-700 dark:text-gray-300">
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            This page stopped working
+          </h1>
+          <p className="mt-1">
+            That is a mistake in TableSleuth. Nothing in your tables has changed. If it happens
+            again, reload the page. The browser’s console has the details.
+          </p>
+          <Button className="mt-4" onClick={() => this.setState({ hasError: false })}>
+            Try again
+          </Button>
         </div>
       )
     }

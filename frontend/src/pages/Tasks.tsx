@@ -1,6 +1,7 @@
 import { TaskCard } from '@/components/TaskCard'
 import { Button } from '@/components/ui/Button'
 import { TASK_LIMIT, useLiveTasks, useStartTestTask, useTasks } from '@/hooks/useTasks'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 export default function Tasks() {
   const { live } = useLiveTasks()
@@ -10,7 +11,7 @@ export default function Tasks() {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Tasks</h1>
+        <PageHeading title="Tasks">Tasks</PageHeading>
         <Button disabled={startTest.isPending} onClick={() => startTest.mutate()}>
           Run a test task
         </Button>

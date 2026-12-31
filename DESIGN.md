@@ -88,7 +88,10 @@ font.
 - **Badge**: a state in one word.
 - **Progress bar**: always comes with a `<progress>` element for screen readers.
 - **Focus**: every control shows the same ocean ring when reached by keyboard. It is set once, in
-  `index.css`.
+  `index.css`. When a question or form closes, the focus returns to the button that opened it
+  (`useReturnFocus`).
+- **PageHeading**: the one title of a page. It also names the browser's tab.
+- **Link**: underlined inside a paragraph, where only the color would tell it from the text.
 
 New shared components go in `components/ui/`, starting from Jidou's version when it has one.
 

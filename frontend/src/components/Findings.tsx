@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Finding, LibraryTable } from '@/api/types'
 import { LevelBadge } from '@/components/LevelBadge'
 import { Badge } from '@/components/ui/Badge'
@@ -8,6 +8,9 @@ import { Input } from '@/components/ui/Input'
 import { Notice } from '@/components/ui/Notice'
 import { TextLink } from '@/components/ui/TextLink'
 import { useChangeFinding, useFindings } from '@/hooks/useFindings'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
+import { saveCsv } from '@/utils/csv'
+import { findingsCsv } from '@/utils/findingsCsv'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
@@ -87,15 +90,32 @@ function when(finding: Finding): string {
     : since
 }
 
-function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }) {
+interface CardProps {
+  finding: Finding
+  tableId: number
+  /** Whether the user just moved it here, so the keyboard should follow. */
+  moved: boolean
+  onMove: () => void
+}
+
+function FindingCard({ finding, tableId, moved, onMove }: CardProps) {
   const [dismissing, setDismissing] = useState(false)
+  const card = useRef<HTMLElement>(null)
+  const { button, close } = useReturnFocus()
   const change = useChangeFinding(tableId)
   const { content, state } = finding
   const headingId = `finding-${finding.id}`
 
+  useEffect(() => {
+    // Without scrolling, because the group can be far down.
+    if (moved) card.current?.focus({ preventScroll: true })
+    // Only when the card appears in its new group.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <li>
-      <article aria-labelledby={headingId} className="card px-4 py-3">
+      <article ref={card} tabIndex={-1} aria-labelledby={headingId} className="card px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h3 id={headingId} className={HEADING}>
             {content.title}
@@ -103,7 +123,12 @@ function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }
           <State finding={finding} />
           <span className="text-xs text-gray-600 dark:text-gray-400">{when(finding)}</span>
           {state === 'open' && !dismissing && (
-            <Button variant="quiet" className="ml-auto" onClick={() => setDismissing(true)}>
+            <Button
+              ref={button}
+              variant="quiet"
+              className="ml-auto"
+              onClick={() => setDismissing(true)}
+            >
               Dismiss
             </Button>
           )}
@@ -112,7 +137,10 @@ function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }
               variant="quiet"
               className="ml-auto"
               disabled={change.isPending}
-              onClick={() => change.mutate({ id: finding.id, dismissed: false })}
+              onClick={() => {
+                onMove()
+                change.mutate({ id: finding.id, dismissed: false })
+              }}
             >
               Restore
             </Button>
@@ -120,8 +148,11 @@ function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }
         </div>
         {dismissing && (
           <DismissForm
-            change={(note) => change.mutateAsync({ id: finding.id, dismissed: true, note })}
-            onDone={() => setDismissing(false)}
+            change={(note) => {
+              onMove()
+              return change.mutateAsync({ id: finding.id, dismissed: true, note })
+            }}
+            onDone={() => close(() => setDismissing(false))}
           />
         )}
         {change.error && (
@@ -158,23 +189,42 @@ function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }
   )
 }
 
-function Group({ title, findings, id }: { title: string; findings: Finding[]; id: number }) {
+interface GroupProps {
+  title: string
+  findings: Finding[]
+  id: number
+  moved: number | null
+  onMove: (finding: number) => void
+}
+
+function Group({ title, findings, id, moved, onMove }: GroupProps) {
   if (findings.length === 0) return null
   return (
     <section className="mt-6">
       <h2 className={HEADING}>{title}</h2>
       <ul className="mt-2 space-y-3">
         {findings.map((each) => (
-          <FindingCard key={each.id} finding={each} tableId={id} />
+          <FindingCard
+            key={each.id}
+            finding={each}
+            tableId={id}
+            moved={moved === each.id}
+            onMove={() => onMove(each.id)}
+          />
         ))}
       </ul>
     </section>
   )
 }
 
+function fileName(table: string): string {
+  return table.replace(/[^\w.-]+/g, '-')
+}
+
 /** What is wrong with a table, worst first, and what became of earlier findings. */
 export function Findings({ table, inspecting }: { table: LibraryTable; inspecting: boolean }) {
   const { data, error } = useFindings(table.id)
+  const [moved, setMoved] = useState<number | null>(null)
   if (error && !data) {
     return (
       <p role="alert" className={`mt-4 ${NOTE}`}>
@@ -195,6 +245,7 @@ export function Findings({ table, inspecting }: { table: LibraryTable; inspectin
   const inState = (state: Finding['state']) => data.findings.filter((each) => each.state === state)
   const open = inState('open')
   const incomplete = data.unchecked.length > 0
+  const group = { id: table.id, moved, onMove: setMoved }
 
   return (
     <>
@@ -210,9 +261,20 @@ export function Findings({ table, inspecting }: { table: LibraryTable; inspectin
         you run the commands yourself. They name it as TableSleuth knows it, which can differ from
         its name in your Spark. <TextLink to="/limits">Change the limits</TextLink>
       </p>
-      <Group title="Open" findings={open} id={table.id} />
-      <Group title="Dismissed" findings={inState('dismissed')} id={table.id} />
-      <Group title="Resolved" findings={inState('resolved')} id={table.id} />
+      {data.findings.length > 0 && (
+        <Button
+          variant="quiet"
+          className="mt-2 -ml-2"
+          onClick={() =>
+            saveCsv(`${fileName(table.name)}-findings.csv`, findingsCsv(table.name, data))
+          }
+        >
+          Save as CSV
+        </Button>
+      )}
+      <Group title="Open" findings={open} {...group} />
+      <Group title="Dismissed" findings={inState('dismissed')} {...group} />
+      <Group title="Resolved" findings={inState('resolved')} {...group} />
     </>
   )
 }

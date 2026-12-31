@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import { Link, type LinkProps } from 'react-router'
 
 const VARIANTS = {
@@ -11,7 +11,7 @@ const VARIANTS = {
 
 const BASE = 'rounded font-medium whitespace-nowrap transition-colors disabled:opacity-50'
 
-interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface Props extends ComponentProps<'button'> {
   variant?: keyof typeof VARIANTS
 }
 

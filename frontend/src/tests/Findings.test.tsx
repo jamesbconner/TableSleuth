@@ -177,3 +177,52 @@ test('before the first inspection there is nothing to say', async () => {
   open()
   expect(await screen.findByText(/No inspection has looked for problems yet/)).toBeInTheDocument()
 })
+
+test('the keyboard stays where it was', async () => {
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
+  expect(screen.getByLabelText('Why, if you like')).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveFocus()
+
+  // The finding moves to another group, and the keyboard goes with it.
+  answer = () => {
+    shown.findings = [finding(5, 'Small files', { state: 'dismissed' })]
+    return HttpResponse.json(shown.findings[0])
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(await screen.findByText('Dismissed', { selector: 'h2' })).toBeInTheDocument()
+  expect(screen.getByRole('article', { name: 'Small files' })).toHaveFocus()
+
+  for (const [name, other] of [
+    ['Rename', 'Cancel'],
+    ['Remove', 'Keep it'],
+  ]) {
+    fireEvent.click(screen.getByRole('button', { name }))
+    fireEvent.click(screen.getByRole('button', { name: other }))
+    expect(screen.getByRole('button', { name })).toHaveFocus()
+  }
+  expect(document.title).toBe('orders, findings · TableSleuth')
+})
+
+test('findings can be saved', async () => {
+  open()
+  const button = await screen.findByRole('button', { name: 'Save as CSV' })
+  const saved: Blob[] = []
+  vi.stubGlobal('URL', {
+    ...URL,
+    createObjectURL: (blob: Blob) => saved.push(blob) && 'blob:x',
+    revokeObjectURL: () => {},
+  })
+  const names: string[] = []
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download)
+  })
+  fireEvent.click(button)
+  click.mockRestore()
+  expect(names).toEqual(['orders-findings.csv'])
+  expect(await saved[0].text()).toContain('orders,Small files,')
+})

@@ -9,6 +9,7 @@ import { useTables } from '@/hooks/useLibrary'
 import { downloadOfAll, wrongNames } from '@/utils/consoleTables'
 import { isLarge } from '@/utils/download'
 import { formatCount } from '@/utils/format'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-3 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
@@ -187,7 +188,7 @@ export default function Sql() {
   const problem = error ?? noTables
   return (
     <>
-      <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">SQL</h1>
+      <PageHeading title="SQL">SQL</PageHeading>
       {problem && !(state && tables) && (
         <p role="alert" className={`mt-3 ${NOTE}`}>
           This could not be loaded ({problem.message}).
