@@ -1,8 +1,0 @@
-[catalog]
-default = "glue"
-
-[gizmosql]
-uri = "grpc+tls://localhost:31337"
-username = "gizmosql_username"
-password = "gizmosql_password"
-tls_skip_verify = true

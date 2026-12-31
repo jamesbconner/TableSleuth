@@ -1,506 +1,85 @@
-# Contributing to Table Sleuth
+# Contributing
 
-Thank you for your interest in contributing to Table Sleuth! This document provides guidelines and instructions for contributing to the project.
+Bug reports, ideas and pull requests are welcome. For a larger change, open an issue first, so that
+nobody does work that doesn't fit. Be kind to each other.
 
-## Table of Contents
+**Issues and pull requests are public.** Never put real paths, bucket names, account numbers, table
+names or credentials in them.
 
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#getting-started)
-- [Development Workflow](#development-workflow)
-- [Coding Standards](#coding-standards)
-- [Testing Guidelines](#testing-guidelines)
-- [Documentation](#documentation)
-- [Pull Request Process](#pull-request-process)
-- [Release Process](#release-process)
+## Setting up
 
-## Code of Conduct
+You need Docker with Compose, [uv](https://docs.astral.sh/uv/), Node 26 and Git. uv installs the right
+Python.
 
-### Our Pledge
+    git clone https://github.com/jamesbconner/TableSleuth.git
+    cd TableSleuth
+    uv sync --extra dev
+    npm ci --prefix frontend
+    uv run pre-commit install
+    uv run python make.py check
 
-We are committed to providing a welcoming and inclusive environment for all contributors. We expect all participants to:
+The third command also installs the uv version that this project uses. If yours is another one, activate
+`.venv` to use it.
 
-- Use welcoming and inclusive language
-- Be respectful of differing viewpoints and experiences
-- Gracefully accept constructive criticism
-- Focus on what is best for the community
-- Show empathy towards other community members
+## Commands
 
-### Unacceptable Behavior
+`uv run python make.py` lists all of them.
 
-- Harassment, trolling, or discriminatory comments
-- Personal attacks or insults
-- Publishing others' private information
-- Other conduct which could reasonably be considered inappropriate
+| Command | Does |
+|---|---|
+| `check` | Every check that CI runs, except those that need Docker |
+| `fix` | Formats, and fixes what the linters can |
+| `up`, `down` | Starts and stops the application |
+| `generate-types` | Updates the frontend's types after the API has changed |
+| `migration "message"` | Writes a migration after `src/tablesleuth/db/` has changed. Read it before you commit it |
+| `load-test` | Tables with 100,000 files, in a second copy of the application |
+| `failure-test` | Stops the worker, Redis and PostgreSQL during tasks, in a second copy |
 
-## Getting Started
+For the frontend, `npm run dev` in `frontend/` serves it at http://localhost:5174 and reloads it as files
+change. It uses the API from Docker. After changing the backend, run `make.py up` again.
 
-### Prerequisites
+## Tests
 
-- Python 3.14.11 or a later 3.14, which `uv` installs
-- `uv` for dependency management
-- Git for version control
+    uv run pytest                    # Python
+    npm test --prefix frontend       # Frontend
 
-### Setting Up Development Environment
+[tests/README.md](tests/README.md) says what is where. The tests in `tests/db` need PostgreSQL, and are
+skipped without it. To run them against the one in Docker:
 
-1. **Fork the Repository**
+    uv run python make.py test-db
+    export TEST_DATABASE_URL=postgresql+asyncpg://tablesleuth:tablesleuth_dev_password@127.0.0.1:5434/tablesleuth_test
+    uv run pytest tests/db
 
-   ```bash
-   # Fork on GitHub, then clone your fork
-   git clone https://github.com/YOUR_USERNAME/TableSleuth.git
-   cd TableSleuth
-   ```
+In PowerShell, the second line is `$env:TEST_DATABASE_URL = "postgresql+asyncpg://…"`.
 
-2. **Add Upstream Remote**
+- A test must fail when the thing that it covers breaks.
+- Tests replace the network, not our own code.
+- Results are compared with the [test tables](tests/fixtures/tables/README.md), which come with the
+  answers that Spark gave.
+- Every frontend test also checks the accessibility of what it leaves on the screen.
 
-   ```bash
-   git remote add upstream https://github.com/jamesbconner/TableSleuth.git
-   ```
+## Code
 
-3. **Install Dependencies**
+[Architecture](docs/architecture.md) explains the parts. The checks enforce most rules: Ruff, mypy
+strict, Bandit, ESLint and Prettier.
 
-   ```bash
-   uv sync --extra dev
-   npm ci --prefix frontend
-   ```
+- Python has 100 characters a line, types everywhere, and Google-style docstrings on public code.
+- Functions have a complexity of 10 or less, and 15 in the frontend. Split them instead of adding an
+  exception.
+- Comments say why, in plain words.
+- **Never write to a table or catalog.**
+- **Never guess.** What can't be read gets a clear message, not a number that may be wrong.
+- Anything slow is a background task.
+- Interface texts and looks follow [DESIGN.md](DESIGN.md).
 
-4. **Activate Virtual Environment**
+## Pull requests
 
-   ```bash
-   source .venv/bin/activate  # macOS/Linux
-   .venv\Scripts\activate     # Windows
-   ```
+1. Create a branch from `main`.
+2. Use [Conventional Commits](https://www.conventionalcommits.org/), such as
+   `fix(parquet): Read files without statistics`.
+3. Say what changed, how you tried it, and what you did not check.
+4. Update the documentation, and `CHANGELOG.md` if users notice the change.
 
-5. **Install Pre-commit Hooks**
+All checks must pass. The maintainer merges.
 
-   ```bash
-   pre-commit install
-   ```
-
-6. **Verify Setup**
-
-   ```bash
-   uv run python make.py check
-   ```
-
-## Development Workflow
-
-### 1. Create a Feature Branch
-
-```bash
-# Update your main branch
-git checkout main
-git pull upstream main
-
-# Create feature branch
-git checkout -b feature/your-feature-name
-```
-
-**Branch Naming Conventions**:
-- `feature/` - New features
-- `fix/` - Bug fixes
-- `docs/` - Documentation changes
-- `test/` - Test additions or changes
-- `refactor/` - Code refactoring
-- `perf/` - Performance improvements
-
-### 2. Make Your Changes
-
-- Write clean, readable code
-- Follow the coding standards (see below)
-- Add tests for new functionality
-- Update documentation as needed
-- Keep commits focused and atomic
-
-### 3. Test Your Changes
-
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=src/tablesleuth --cov-report=html
-
-# Run specific test file
-pytest tests/test_parquet_inspector.py
-```
-
-### 4. Check Code Quality
-
-```bash
-# Format, and fix what can be fixed automatically
-uv run python make.py fix
-
-# Run every check that CI runs, except the ones that need Docker
-uv run python make.py check
-```
-
-### 5. Commit Your Changes
-
-```bash
-git add .
-git commit -m "feat: add new profiling backend"
-```
-
-**Commit Message Format**:
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
-```
-
-**Types**:
-- `feat`: New feature
-- `fix`: Bug fix
-- `docs`: Documentation changes
-- `test`: Test additions or changes
-- `refactor`: Code refactoring
-- `perf`: Performance improvements
-- `chore`: Build/tooling changes
-- `style`: Code style changes (formatting)
-
-**Examples**:
-
-```
-feat(profiling): add Spark profiling backend
-
-Implement SparkProfiler class that uses PySpark for column profiling.
-Supports single and multi-column profiling with optional filters.
-
-Closes #123
-```
-
-```
-fix(parquet): handle missing column statistics gracefully
-
-Display "N/A" instead of crashing when column statistics are not
-available in Parquet metadata.
-
-Fixes #456
-```
-
-### 6. Push and Create Pull Request
-
-```bash
-# Push to your fork
-git push origin feature/your-feature-name
-
-# Create pull request on GitHub
-```
-
-## Coding Standards
-
-### Python Style Guide
-
-We follow PEP 8 with some modifications enforced by Ruff:
-
-- **Line Length**: 100 characters (soft limit), 120 (hard limit)
-- **Indentation**: 4 spaces
-- **Quotes**: Double quotes for strings
-- **Imports**: Organized by standard library, third-party, local
-
-### Type Annotations
-
-All functions must have complete type annotations:
-
-```python
-# Good ✓
-def inspect_file(self, file_path: str | Path) -> ParquetFileInfo:
-    """Extract metadata from a Parquet file."""
-    ...
-
-
-# Bad ✗
-def inspect_file(self, file_path):
-    """Extract metadata from a Parquet file."""
-    ...
-```
-
-Use modern Python 3.14 type syntax:
-- `list[str]` instead of `List[str]`
-- `dict[str, int]` instead of `Dict[str, int]`
-- `str | None` instead of `Optional[str]`
-
-### Docstrings
-
-Use Google-style docstrings for all public functions, classes, and modules:
-
-```python
-def profile_single_column(
-    self, view_name: str, column: str, filters: str | None = None
-) -> ColumnProfile:
-    """Profile a single column with optional filters.
-
-    Args:
-        view_name: Name of the registered view
-        column: Column name to profile
-        filters: Optional SQL WHERE clause filters
-
-    Returns:
-        ColumnProfile with statistics including row count, null count,
-        distinct count, and min/max values
-
-    Raises:
-        ConnectionError: If backend connection fails
-        ValueError: If column doesn't exist in view
-
-    Example:
-        >>> profiler = FakeProfiler()
-        >>> view = profiler.register_file_view(["data.parquet"])
-        >>> profile = profiler.profile_single_column(view, "customer_id")
-        >>> print(f"Distinct: {profile.distinct_count}")
-    """
-    ...
-```
-
-### Error Handling
-
-Use specific exceptions and provide context:
-
-```python
-# Good ✓
-try:
-    file_info = inspector.inspect_file(file_path)
-except FileNotFoundError:
-    logger.error(f"File not found: {file_path}")
-    raise
-except pa.ArrowInvalid as e:
-    logger.error(f"Invalid Parquet file: {file_path}", exc_info=True)
-    raise ValueError(f"Not a valid Parquet file: {file_path}") from e
-
-# Bad ✗
-try:
-    file_info = inspector.inspect_file(file_path)
-except Exception as e:
-    print(f"Error: {e}")
-```
-
-### Logging
-
-Use structured logging with appropriate levels:
-
-```python
-import logging
-
-logger = logging.getLogger(__name__)
-
-# Info: Normal operations
-logger.info("Inspecting file", extra={"file_path": file_path, "size_bytes": size})
-
-# Warning: Recoverable issues
-logger.warning("Missing column statistics", extra={"column": column_name})
-
-# Error: Operation failures
-logger.error("Failed to load table", extra={"uri": uri}, exc_info=True)
-
-# Debug: Detailed information
-logger.debug("Executing query", extra={"query": query, "view": view_name})
-```
-
-### Code Organization
-
-- **Single Responsibility**: Each class/function should have one clear purpose
-- **DRY Principle**: Don't repeat yourself - extract common logic
-- **SOLID Principles**: Follow SOLID design principles
-- **Small Functions**: Keep functions focused and under 50 lines when possible
-- **Clear Naming**: Use descriptive names that explain intent
-
-## Testing Guidelines
-
-### Test Coverage
-
-- Aim for 90%+ test coverage for core services
-- All new features must include tests
-- Bug fixes should include regression tests
-
-### Test Structure
-
-```python
-# tests/parquet/test_places.py
-from tablesleuth.services.parquet import places
-
-
-async def test_a_file_is_described(folder):
-    pq.write_table(pa.table({"a": [1, 2, 3]}), folder / "a.parquet")
-    found = await places.look("/lake/a.parquet")
-    assert (found.kind, found.rows) == ("file", 3)
-```
-
-### Test Types
-
-1. **Unit Tests**: Test individual components in isolation
-2. **Integration Tests**: Test component interactions (mark with `@pytest.mark.integration`)
-3. **End-to-End Tests**: Test complete workflows
-
-### Test Fixtures
-
-Use pytest fixtures for common test data:
-
-```python
-# tests/conftest.py
-@pytest.fixture
-def test_parquet_file(tmp_path: Path) -> Path:
-    """Create a test Parquet file with known data."""
-    data = {
-        "id": list(range(1000)),
-        "name": [f"user_{i}" for i in range(1000)],
-    }
-    table = pa.table(data)
-    file_path = tmp_path / "test.parquet"
-    pq.write_table(table, file_path, compression="snappy")
-    return file_path
-```
-
-### Running Tests
-
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=src/tablesleuth --cov-report=html
-
-# Run specific test file
-pytest tests/test_parquet_inspector.py
-
-# Run specific test
-pytest tests/test_parquet_inspector.py::test_inspect_file_basic_metadata
-
-# Run with verbose output
-pytest -v
-
-# Run with print statements
-pytest -s
-```
-
-## Documentation
-
-### Code Documentation
-
-- All public APIs must have docstrings
-- Complex logic should have inline comments
-- Use type hints for all function signatures
-
-### User Documentation
-
-When adding features, update:
-- `README.md` - If it affects quick start or overview
-
-### Developer Documentation
-
-When adding features, update:
-- `docs/decisions/` - For architecture or design changes
-- `CONTRIBUTING.md` - For contribution process changes
-- Inline code comments - For complex implementation details
-
-### Documentation Style
-
-- Use clear, concise language
-- Provide examples where helpful
-- Keep documentation up-to-date with code changes
-- Use proper Markdown formatting
-
-## Pull Request Process
-
-### Before Submitting
-
-- [ ] All tests pass
-- [ ] Code follows style guidelines
-- [ ] New functionality has tests
-- [ ] Documentation is updated
-- [ ] Commit messages follow convention
-- [ ] No merge conflicts with main branch
-
-### PR Description Template
-
-```markdown
-## Description
-Brief description of changes
-
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
-
-## Testing
-Describe testing performed
-
-## Checklist
-- [ ] Tests pass
-- [ ] Code follows style guidelines
-- [ ] Documentation updated
-- [ ] No breaking changes (or documented)
-
-## Related Issues
-Closes #123
-```
-
-### Review Process
-
-1. **Automated Checks**: CI/CD runs tests and linters
-2. **Code Review**: Maintainers review code
-3. **Feedback**: Address review comments
-4. **Approval**: At least one maintainer approval required
-5. **Merge**: Maintainer merges PR
-
-### Review Checklist
-
-Reviewers will check:
-- [ ] Code quality and style
-- [ ] Test coverage
-- [ ] Documentation completeness
-- [ ] Performance implications
-- [ ] Security considerations
-- [ ] Breaking changes documented
-
-## Release Process
-
-### Versioning
-
-We follow [Semantic Versioning](https://semver.org/):
-
-- **MAJOR**: Breaking changes
-- **MINOR**: New features (backward compatible)
-- **PATCH**: Bug fixes (backward compatible)
-
-### Release Steps
-
-1. **Update Version**: Update version in `pyproject.toml`
-2. **Update Changelog**: Add release notes to `CHANGELOG.md`
-3. **Create Tag**: `git tag -a v1.0.0 -m "Release v1.0.0"`
-4. **Push Tag**: `git push origin v1.0.0`
-5. **Create Release**: Create GitHub release with notes
-
-## Getting Help
-
-### Resources
-
-- [Decisions](docs/decisions/) - Design decisions and the evidence behind them
-- [GitHub Issues](https://github.com/jamesbconner/TableSleuth/issues) - Bug reports and features
-
-### Communication
-
-- **GitHub Issues**: For bug reports and feature requests
-- **GitHub Discussions**: For questions and general discussion
-- **Pull Requests**: For code contributions
-
-### Questions?
-
-If you have questions about contributing:
-1. Check existing documentation
-2. Search GitHub issues
-3. Open a new issue with the "question" label
-
-## Recognition
-
-Contributors will be recognized in:
-- `CHANGELOG.md` for their contributions
-- GitHub contributors page
-- Release notes
-
-Thank you for contributing to Table Sleuth! 🎉
+Version numbers follow [Semantic Versioning](https://semver.org/).
