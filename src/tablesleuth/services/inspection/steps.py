@@ -261,6 +261,8 @@ async def _judge(
         async with run.sessions() as session:
             snapshot = await store.get_snapshot(session, run.entry.id, current)
             data = await store.get_files(session, snapshot)
+    async with run.sessions() as session:
+        limits = await findings.load_limits(session)
     source = read_source(run.entry.source)
     table_format = run.entry.report["format"]
     in_s3_tables = _is_in_s3_tables(source)
@@ -279,7 +281,7 @@ async def _judge(
             maintenance_error=error,
             commands=findings.commands_for(source, table_format),
         )
-        return findings.judge(facts, findings.Limits())
+        return findings.judge(facts, limits)
 
     verdict = await asyncio.to_thread(work)
     await run.reporter.log(f"Problems found: {len(verdict.problems)}")

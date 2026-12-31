@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import type { Finding, LibraryTable } from '@/api/types'
-import { Badge, type Tone } from '@/components/ui/Badge'
+import { LevelBadge } from '@/components/LevelBadge'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Notice } from '@/components/ui/Notice'
+import { TextLink } from '@/components/ui/TextLink'
 import { useChangeFinding, useFindings } from '@/hooks/useFindings'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
-const LEVELS = { high: 'High', medium: 'Medium', low: 'Low' }
 
 type Evidence = Finding['content']['evidence'][number]
 
@@ -103,10 +104,10 @@ function DismissForm({
   )
 }
 
-function badge(finding: Finding): [Tone, string] {
-  if (finding.state === 'resolved') return ['seafoam', 'Resolved']
-  if (finding.state === 'dismissed') return ['neutral', 'Dismissed']
-  return [finding.level === 'low' ? 'neutral' : 'ember', LEVELS[finding.level]]
+function State({ finding }: { finding: Finding }) {
+  if (finding.state === 'resolved') return <Badge tone="seafoam">Resolved</Badge>
+  if (finding.state === 'dismissed') return <Badge tone="neutral">Dismissed</Badge>
+  return <LevelBadge level={finding.level} />
 }
 
 function when(finding: Finding): string {
@@ -120,7 +121,6 @@ function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }
   const [dismissing, setDismissing] = useState(false)
   const change = useChangeFinding(tableId)
   const { content, state } = finding
-  const [tone, label] = badge(finding)
   const headingId = `finding-${finding.id}`
 
   return (
@@ -130,7 +130,7 @@ function FindingCard({ finding, tableId }: { finding: Finding; tableId: number }
           <h3 id={headingId} className={HEADING}>
             {content.title}
           </h3>
-          <Badge tone={tone}>{label}</Badge>
+          <State finding={finding} />
           <span className="text-xs text-gray-600 dark:text-gray-400">{when(finding)}</span>
           {state === 'open' && !dismissing && (
             <Button variant="quiet" className="ml-auto" onClick={() => setDismissing(true)}>
@@ -238,7 +238,7 @@ export function Findings({ table, inspecting }: { table: LibraryTable; inspectin
         {open.length === 0 && (incomplete ? 'Nothing else was found. ' : 'No open findings. ')}
         Checked {new Date(data.checked_at).toLocaleString()}. TableSleuth never changes a table, so
         you run the commands yourself. They name it as TableSleuth knows it, which can differ from
-        its name in your Spark.
+        its name in your Spark. <TextLink to="/limits">Change the limits</TextLink>
       </p>
       <Group title="Open" findings={open} id={table.id} />
       <Group title="Dismissed" findings={inState('dismissed')} id={table.id} />

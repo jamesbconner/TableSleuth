@@ -1,5 +1,6 @@
 """PostgreSQL storage: the declarative base, sessions and table definitions."""
 
+from tablesleuth.db.app_setting import AppSetting
 from tablesleuth.db.base import Base
 from tablesleuth.db.finding import Finding
 from tablesleuth.db.inspection import FileList, Inspection, SchemaVersion, Snapshot
@@ -8,6 +9,7 @@ from tablesleuth.db.tracked_table import TrackedTable
 
 __all__ = [
     "ACTIVE_STATUSES",
+    "AppSetting",
     "BackgroundTask",
     "Base",
     "FileList",

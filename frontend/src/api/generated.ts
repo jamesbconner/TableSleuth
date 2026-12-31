@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard
+         * @description Return the open findings of all tables, and what changed lately.
+         */
+        get: operations["get_dashboard_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/findings/{finding_id}": {
         parameters: {
             query?: never;
@@ -42,6 +62,30 @@ export interface paths {
          * @description Dismiss a finding with a note, or restore it. A dismissed one returns when it gets worse.
          */
         patch: operations["change_finding_api_findings__finding_id__patch"];
+        trace?: never;
+    };
+    "/api/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Limits
+         * @description List from when on something counts as a problem, for all tables.
+         */
+        get: operations["get_limits_api_limits_get"];
+        /**
+         * Set Limits
+         * @description Replace the limits. The next inspection of each table uses them.
+         */
+        put: operations["set_limits_api_limits_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/health": {
@@ -721,6 +765,30 @@ export interface components {
             default: string | null;
         };
         /**
+         * DashboardInfo
+         * @description What matters about all tables.
+         */
+        DashboardInfo: {
+            /**
+             * Tables
+             * @description How many are in the library
+             */
+            tables: number;
+            levels: components["schemas"]["LevelCounts"];
+            /**
+             * Findings
+             * @description The worst 50 that are open
+             */
+            findings: components["schemas"]["OpenFindingInfo"][];
+            /**
+             * Changes
+             * @description The newest 10
+             */
+            changes: components["schemas"]["RecentChangeInfo"][];
+            /** Not Checked */
+            not_checked: components["schemas"]["NotCheckedInfo"][];
+        };
+        /**
          * EvidenceInfo
          * @description One number behind a finding.
          */
@@ -990,6 +1058,18 @@ export interface components {
             finished_at: string;
         };
         /**
+         * LevelCounts
+         * @description How many open findings there are of each level.
+         */
+        LevelCounts: {
+            /** Low */
+            low: number;
+            /** Medium */
+            medium: number;
+            /** High */
+            high: number;
+        };
+        /**
          * LibraryTable
          * @description A table in the library.
          */
@@ -1021,6 +1101,46 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * LimitChanges
+         * @description Replaces all limits. Those that are left out get their default back.
+         */
+        LimitChanges: {
+            /** Limits */
+            limits: {
+                [key: string]: number[];
+            };
+        };
+        /**
+         * LimitInfo
+         * @description From when on something counts as a problem.
+         */
+        LimitInfo: {
+            /** Name */
+            name: string;
+            /**
+             * Rule
+             * @description The title of the finding that it is for
+             */
+            rule: string;
+            /** Label */
+            label: string;
+            /**
+             * Unit
+             * @description A percentage is a part of one, such as 0.25
+             * @enum {string}
+             */
+            unit: "count" | "bytes" | "percent" | "times";
+            /**
+             * Levels
+             * @description Which level each number is for. Empty when there is only one number
+             */
+            levels: ("low" | "medium" | "high")[];
+            /** Values */
+            values: number[];
+            /** Defaults */
+            defaults: number[];
         };
         /**
          * MaintenanceJob
@@ -1073,6 +1193,47 @@ export interface components {
              * @default []
              */
             problems: string[];
+        };
+        /**
+         * NotCheckedInfo
+         * @description A table of which the state is not known, or no longer.
+         */
+        NotCheckedInfo: {
+            /** Table Id */
+            table_id: number;
+            /** Table Name */
+            table_name: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * OpenFindingInfo
+         * @description An open finding of one of the tables.
+         */
+        OpenFindingInfo: {
+            /** Table Id */
+            table_id: number;
+            /** Table Name */
+            table_name: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high";
+            /** Title */
+            title: string;
+            /**
+             * Subject
+             * @description What it is about, if a rule can find several things
+             */
+            subject: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
         };
         /**
          * ParquetColumn
@@ -1193,6 +1354,36 @@ export interface components {
             kind: "path";
             /** Path */
             path: string;
+        };
+        /**
+         * RecentChangeInfo
+         * @description Something that an inspection noticed.
+         */
+        RecentChangeInfo: {
+            /** Table Id */
+            table_id: number;
+            /** Table Name */
+            table_name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "found" | "resolved" | "new_versions";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Title
+             * @description Of the finding
+             */
+            title: string | null;
+            /**
+             * Versions
+             * @description How many are new
+             */
+            versions: number | null;
         };
         /**
          * RefInfo
@@ -1754,6 +1945,26 @@ export interface operations {
             };
         };
     };
+    get_dashboard_api_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardInfo"];
+                };
+            };
+        };
+    };
     change_finding_api_findings__finding_id__patch: {
         parameters: {
             query?: never;
@@ -1776,6 +1987,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_limits_api_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitInfo"][];
+                };
+            };
+        };
+    };
+    set_limits_api_limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitInfo"][];
                 };
             };
             /** @description Validation Error */

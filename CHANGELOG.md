@@ -30,6 +30,9 @@ Work towards 1.0, a web application that runs in Docker.
   maintenance by AWS that fails or is turned off
 - Findings for Delta tables: unused files with their size, a long log since the last checkpoint,
   clustering or Z-order that has worn off, and changes that copy many rows
+- A dashboard as the first page: the open findings of all tables, tables that were not checked, what
+  inspections noticed lately, and running tasks
+- Limits that decide when something counts as a finding, which can be changed for all tables
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)
