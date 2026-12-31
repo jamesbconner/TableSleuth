@@ -58,6 +58,11 @@ class LocationRules:
 
     folders: tuple[_Folder, ...]
 
+    @property
+    def actual_folders(self) -> list[str]:
+        """The folders on this machine, with forward slashes."""
+        return sorted({folder.actual.as_posix() for folder in self.folders})
+
     @classmethod
     def parse(cls, text: str) -> Self:
         """Read the ``LOCAL_FOLDERS`` setting.

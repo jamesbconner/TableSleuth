@@ -112,7 +112,7 @@ folder. The page says so. Everything except its sample works.
    branches and tags.
 3. [x] **Compare.** Two versions, from the History tab or by address.
 4. [x] **Parquet files.** One file by path or from a list, folders, and Hive tables in Glue.
-5. [ ] **Sample.** DuckDB in the worker, with its limits, for tables and Parquet files.
+5. [x] **Sample.** DuckDB in the worker, with its limits, for tables and Parquet files.
 
 The 0.6 code goes with the piece that replaces it: `iceberg_metadata_service.py` and `formats/iceberg.py`
 with 3; `parquet_service.py`, `file_discovery.py` and `filesystem.py` with 4. `formats/delta.py` goes with 3
@@ -125,8 +125,9 @@ too, but the rest of `formats/` stays until M5, because the Delta findings still
 - **Catalogs with their own S3 keys.** DuckDB has to get the same ones PyIceberg uses. Tried here with one
   AWS account only.
 - **Very wide tables.** Hundreds of columns make a sample hard to read, so columns can be chosen.
-- **Geometry.** There is no test table yet. If Spark can write one, it is added with 5. If not, the page
-  names the type and shows no values.
+- **Geometry.** Spark 4.1 can write an Iceberg table with it, but PyIceberg can't open that table, and
+  Delta doesn't support it. So such a table is refused, and in a Parquet file the page names the type
+  and shows no values.
 
 ## Not in M4
 

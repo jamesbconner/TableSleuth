@@ -279,7 +279,7 @@ def s3(monkeypatch):
         "AWS_SECRET_ACCESS_KEY": "testing",
     }.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setattr(aws, "_bucket_region", lambda _: "us-east-1")
+    monkeypatch.setattr(aws, "bucket_region", lambda _: "us-east-1")
     # Arrow, which PyIceberg reads with, doesn't know that variable.
     found = {"s3.endpoint": endpoint, "s3.region": "us-east-1"}
     monkeypatch.setattr(iceberg_io, "s3_defaults", lambda given: aws.s3_defaults(given) | found)

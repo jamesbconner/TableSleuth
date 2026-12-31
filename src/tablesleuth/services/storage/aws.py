@@ -42,6 +42,14 @@ def aws_session(profile: str | None = None) -> botocore.session.Session:
     return session
 
 
+def without_empty(properties: Properties) -> Properties:
+    """Leave out properties without a value, which some catalog files have as placeholders.
+
+    They would otherwise replace the credentials that were found.
+    """
+    return {name: value for name, value in properties.items() if value not in ("", None)}
+
+
 def s3_defaults(properties: Properties) -> Properties:
     """Return the settings for PyIceberg's S3 access that a catalog's properties leave open."""
     found: Properties = {
@@ -60,7 +68,8 @@ def s3_defaults(properties: Properties) -> Properties:
 
 
 @cache
-def _bucket_region(bucket: str) -> str:
+def bucket_region(bucket: str) -> str:
+    """Return the region that a bucket is in."""
     return str(resolve_s3_region(bucket))
 
 
@@ -69,7 +78,7 @@ def delta_options(location: str) -> dict[str, str]:
     if not location.startswith("s3://"):
         return {}
     options = {
-        "AWS_REGION": _bucket_region(location.removeprefix("s3://").split("/")[0]),
+        "AWS_REGION": bucket_region(location.removeprefix("s3://").split("/")[0]),
         "connect_timeout": f"{CONNECT_SECONDS}s",
         "timeout": f"{READ_SECONDS}s",
         "max_retries": "1",

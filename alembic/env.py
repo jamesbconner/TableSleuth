@@ -11,7 +11,8 @@ from tablesleuth.config import settings
 from tablesleuth.db import Base
 
 if context.config.config_file_name is not None:
-    fileConfig(context.config.config_file_name)
+    # Without the last part it would silence every logger that exists already.
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
 
 def run_migrations(connection: Connection) -> None:

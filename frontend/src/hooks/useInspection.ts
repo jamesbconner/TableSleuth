@@ -33,13 +33,14 @@ export function useTableTasks(id: number) {
     seen.current = ended
   }, [ended, id, queryClient])
 
+  const forSnapshot = (type: string) => (snapshotId: string) =>
+    tasks?.find((task) => task.task_type === type && task.arguments.snapshot_id === snapshotId)
+
   return {
     inspection: tasks?.find((task) => task.task_type === 'inspect'),
     older: tasks?.find((task) => task.task_type === 'read_older_versions'),
-    listing: (snapshotId: string) =>
-      tasks?.find(
-        (task) => task.task_type === 'list_files' && task.arguments.snapshot_id === snapshotId,
-      ),
+    listing: forSnapshot('list_files'),
+    sampling: forSnapshot('sample'),
   }
 }
 

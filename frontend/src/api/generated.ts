@@ -164,6 +164,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/snapshots/{snapshot_id}/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sample Table
+         * @description Read up to 100 rows of a snapshot in the background, after its deletes.
+         */
+        post: operations["sample_table_api_tables__table_id__snapshots__snapshot_id__sample_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parquet/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sample File
+         * @description Read the first 100 rows of a Parquet file in the background, as they are stored.
+         */
+        post: operations["sample_file_api_parquet_sample_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/samples/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sample
+         * @description Return the rows that a task read. They are kept for an hour.
+         */
+        get: operations["get_sample_api_samples__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables": {
         parameters: {
             query?: never;
@@ -1074,6 +1134,50 @@ export interface components {
             sorted_by: string[];
         };
         /**
+         * Sample
+         * @description Up to 100 rows. Every value is text, so that no number loses digits.
+         */
+        Sample: {
+            /**
+             * Columns
+             * @description The first 500
+             */
+            columns: components["schemas"]["SampleColumn"][];
+            /**
+             * More Columns
+             * @description How many are left out
+             */
+            more_columns: number;
+            /**
+             * Rows
+             * @description Long values are cut, and end with …
+             */
+            rows: (string | null)[][];
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+        };
+        /**
+         * SampleColumn
+         * @description A column of a sample.
+         */
+        SampleColumn: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @description In DuckDB's words
+             */
+            type: string;
+            /**
+             * Can Show
+             * @description False for types whose values are left out
+             */
+            can_show: boolean;
+        };
+        /**
          * SchemaChange
          * @description One difference between two schemas.
          */
@@ -1645,6 +1749,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParquetFile"] | components["schemas"]["ParquetFolder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_table_api_tables__table_id__snapshots__snapshot_id__sample_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_file_api_parquet_sample_post: {
+        parameters: {
+            query: {
+                path: string;
+                catalog?: string | null;
+                /** @description The table in the library it is from */
+                table?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sample_api_samples__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sample"];
                 };
             };
             /** @description Validation Error */

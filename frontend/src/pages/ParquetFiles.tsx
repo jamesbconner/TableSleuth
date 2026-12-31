@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { FileDetails } from '@/components/ParquetFile'
+import { FileSample } from '@/components/FileSample'
 import { FolderList } from '@/components/ParquetFolder'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -63,7 +64,10 @@ function Found() {
       {!error && !found && <p className={`mt-4 ${NOTE}`}>Loading…</p>}
       {!error && found?.kind === 'folder' && <FolderList folder={found} owner={owner} />}
       {!error && found?.kind === 'file' && (
-        <FileDetails file={found} group={group} onChooseGroup={chooseGroup} />
+        <>
+          <FileDetails file={found} group={group} onChooseGroup={chooseGroup} />
+          <FileSample key={path} path={path} owner={owner} />
+        </>
       )}
     </>
   )

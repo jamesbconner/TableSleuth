@@ -21,6 +21,8 @@ Work towards 1.0, a web application that runs in Docker.
 - A comparison of any two versions: totals, schema, and the files added, removed or with other deletes
 - Parquet files, opened by path, from a folder, from a table or from a Hive table in Glue: row groups,
   and each column with its type, limits, nulls, size, compression and encodings
+- Up to 100 rows of any version of a table, without the deleted ones, or of a Parquet file, read by
+  DuckDB only when asked for and kept for an hour
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)
