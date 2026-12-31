@@ -10,6 +10,7 @@ celery_app = Celery(
     include=[
         "tablesleuth.workers.diagnostics",
         "tablesleuth.workers.inspection",
+        "tablesleuth.workers.profiles",
         "tablesleuth.workers.samples",
     ],
 )

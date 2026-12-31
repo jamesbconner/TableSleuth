@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import type { Sample, Task } from '@/api/types'
 import type { Owner } from '@/utils/parquetLink'
+import { fileQuery, useFileTask } from './useFileTask'
 import { useStart } from './useInspection'
-import { useLiveTasks, useTasks } from './useTasks'
 
 /** The rows that a task read. The server drops them after an hour. */
 export function useSampleRows(task: Task | undefined) {
@@ -23,20 +23,9 @@ export function useSampleTable(id: number, version: string) {
 }
 
 /** Reads rows of a Parquet file, and finds the newest task that did. */
-export function useSampleFile(path: string, { catalog, table }: Owner) {
-  const { live } = useLiveTasks()
-  const { data: tasks } = useTasks(live)
-  const query = new URLSearchParams({ path })
-  if (catalog) query.set('catalog', catalog)
-  if (table) query.set('table', table)
+export function useSampleFile(path: string, owner: Owner) {
   return {
-    task: tasks?.find(
-      ({ task_type: type, table_id: tableId, arguments: given }) =>
-        type === 'sample_file' &&
-        given.path === path &&
-        (given.catalog ?? '') === (catalog ?? '') &&
-        `${tableId ?? ''}` === (table ?? ''),
-    ),
-    start: useStart(`/parquet/sample?${query}`),
+    task: useFileTask('sample_file', path, owner),
+    start: useStart(`/parquet/sample?${fileQuery(path, owner)}`),
   }
 }

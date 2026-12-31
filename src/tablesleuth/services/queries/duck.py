@@ -20,7 +20,7 @@ from tablesleuth.services.storage.aws import bucket_region, s3_defaults, without
 logger = logging.getLogger(__name__)
 
 EXTENSIONS: Final = ("httpfs", "avro", "iceberg", "delta")
-SECONDS: Final = 120.0
+TEXT_LENGTH: Final = 200
 INTERRUPT_AGAIN_SECONDS: Final = 0.2
 
 # Which addresses on S3 may be read is decided by AWS's permissions, as everywhere in the app.
@@ -68,6 +68,12 @@ def quote(text: str) -> str:
 def quote_name(name: str) -> str:
     """Write a column's name for SQL."""
     return '"' + name.replace('"', '""') + '"'
+
+
+def shorten(value: str) -> str:
+    """Return the SQL that writes a value as text, and cuts it when it is long."""
+    text = f"CAST({value} AS VARCHAR)"
+    return f"if(length({text}) > {TEXT_LENGTH}, left({text}, {TEXT_LENGTH}) || '…', {text})"
 
 
 def _first(properties: Properties, *names: str) -> str | None:
@@ -171,19 +177,26 @@ def _for_log(error: Exception) -> str:
 
 
 async def run[T](
-    connection: duckdb.DuckDBPyConnection, work: Callable[[duckdb.DuckDBPyConnection], T]
+    connection: duckdb.DuckDBPyConnection,
+    work: Callable[[duckdb.DuckDBPyConnection], T],
+    seconds: float,
 ) -> T:
     """Run queries in a thread, and stop them on a cancel or when they take too long.
+
+    Args:
+        connection: Closed at the end.
+        work: Runs the queries.
+        seconds: How long all of them may take.
 
     Raises:
         ConnectionFailedError: They failed or took too long.
     """
     running = asyncio.get_running_loop().run_in_executor(None, work, connection)
     try:
-        async with asyncio.timeout(SECONDS):
+        async with asyncio.timeout(seconds):
             return await asyncio.shield(running)
     except TimeoutError:
-        raise ConnectionFailedError(f"Stopped after {SECONDS:.0f} seconds") from None
+        raise ConnectionFailedError(f"Stopped after {seconds:.0f} seconds") from None
     except Exception as exc:
         logger.warning("DuckDB failed: %s", _for_log(exc))
         raise ConnectionFailedError(_explain(exc)) from None

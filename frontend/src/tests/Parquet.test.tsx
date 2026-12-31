@@ -33,6 +33,7 @@ const FILE: ParquetFile = {
   written_by: 'spark',
   format_version: '2.6',
   footer_bytes: 200,
+  names: ['id'],
   row_groups: [
     { rows: 20, bytes: 600, unpacked_bytes: 1200, sorted_by: ['id ascending'] },
     { rows: 10, bytes: 400, unpacked_bytes: 800, sorted_by: [] },

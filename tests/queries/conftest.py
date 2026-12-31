@@ -2,7 +2,7 @@
 
 import pytest
 
-from tablesleuth.services.samples import duck
+from tablesleuth.services.queries import duck
 
 
 @pytest.fixture(scope="session", autouse=True)

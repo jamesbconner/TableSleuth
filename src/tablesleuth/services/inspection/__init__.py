@@ -20,6 +20,7 @@ from tablesleuth.services.inspection.steps import (
     start,
 )
 from tablesleuth.services.inspection.store import (
+    get_columns,
     get_files,
     get_schema_changes,
     get_schema_steps,
@@ -39,6 +40,7 @@ __all__ = [
     "Reporter",
     "SortColumn",
     "compare_files",
+    "get_columns",
     "get_files",
     "get_schema_changes",
     "get_schema_steps",

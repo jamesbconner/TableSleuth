@@ -14,6 +14,8 @@ const TYPE_LABELS: Record<string, string> = {
   list_files: 'File list',
   sample: 'Sample rows',
   sample_file: 'Sample rows of a file',
+  profile: 'Column profile',
+  profile_file: 'Column profile of a file',
 }
 
 const STATUS: Record<Task['status'], { label: string; tone: Tone }> = {

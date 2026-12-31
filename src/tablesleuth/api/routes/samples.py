@@ -10,7 +10,7 @@ from tablesleuth.db import BackgroundTask
 from tablesleuth.schemas.inspections import SNAPSHOT_ID
 from tablesleuth.schemas.samples import Sample
 from tablesleuth.schemas.task import TaskSummary
-from tablesleuth.services import inspection, samples
+from tablesleuth.services import inspection, queries, samples
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.tasks import QueueUnavailableError
 
@@ -46,7 +46,7 @@ async def sample_file(
 ) -> BackgroundTask:
     """Read the first 100 rows of a Parquet file in the background, as they are stored."""
     try:
-        return await samples.start_file(session, path, catalog, table)
+        return await queries.start_file(session, samples.SAMPLE_FILE, path, catalog, table)
     except NotFoundError as exc:
         raise http_error(exc) from None
     except QueueUnavailableError:

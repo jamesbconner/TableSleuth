@@ -248,6 +248,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/snapshots/{snapshot_id}/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Table Profiles
+         * @description Return the columns of a snapshot, and the profiles of them that are kept.
+         */
+        get: operations["get_table_profiles_api_tables__table_id__snapshots__snapshot_id__profiles_get"];
+        put?: never;
+        /**
+         * Profile Table
+         * @description Profile some columns of a snapshot in the background, after its deletes.
+         */
+        post: operations["profile_table_api_tables__table_id__snapshots__snapshot_id__profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parquet/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get File Profiles
+         * @description Return the profiles of a Parquet file's columns that are kept.
+         */
+        get: operations["get_file_profiles_api_parquet_profiles_get"];
+        put?: never;
+        /**
+         * Profile File
+         * @description Profile some columns of a Parquet file in the background, as they are stored.
+         */
+        post: operations["profile_file_api_parquet_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots/{snapshot_id}/sample": {
         parameters: {
             query?: never;
@@ -634,6 +682,18 @@ export interface components {
             error?: string | null;
         };
         /**
+         * Bin
+         * @description A part of a column's range, with how many values are in it.
+         */
+        Bin: {
+            /** First */
+            first: string;
+            /** Last */
+            last: string;
+            /** Count */
+            count: number;
+        };
+        /**
          * CatalogInfo
          * @description A catalog in the user's configuration.
          */
@@ -763,6 +823,81 @@ export interface components {
             comment: string | null;
             /** Default */
             default: string | null;
+        };
+        /**
+         * ColumnProfile
+         * @description What is in one column. Values are text, so that no number loses digits.
+         */
+        ColumnProfile: {
+            /** Name */
+            name: string;
+            /**
+             * Type
+             * @description In DuckDB's words
+             */
+            type: string;
+            /** Rows */
+            rows: number;
+            /** Nulls */
+            nulls: number;
+            /**
+             * Distinct
+             * @description Different values. Empty for nested columns
+             */
+            distinct: number | null;
+            /** Distinct Is Exact */
+            distinct_is_exact: boolean;
+            /**
+             * Smallest
+             * @description Without infinite values and those not a number
+             */
+            smallest: string | null;
+            /** Largest */
+            largest: string | null;
+            /**
+             * Not Finite
+             * @description Values that are infinite or not a number
+             */
+            not_finite: number;
+            /** Average */
+            average: number | null;
+            /**
+             * Deviation
+             * @description Standard deviation of a sample
+             */
+            deviation: number | null;
+            /**
+             * Quartiles
+             * @description Estimates of 25%, 50% and 75%
+             */
+            quartiles: string[] | null;
+            /**
+             * Shortest
+             * @description Characters, for text
+             */
+            shortest: number | null;
+            /** Longest */
+            longest: number | null;
+            /**
+             * Empty
+             * @description Texts without any characters
+             */
+            empty: number | null;
+            /**
+             * Bins
+             * @description How numbers, dates and times are spread
+             */
+            bins: components["schemas"]["Bin"][] | null;
+            /**
+             * Top
+             * @description The most common values, counted exactly. Empty when there are too many different ones to count, and for nested columns
+             */
+            top: components["schemas"]["ValueCount"][] | null;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
         };
         /**
          * DashboardInfo
@@ -1297,6 +1432,11 @@ export interface components {
             format_version: string;
             /** Footer Bytes */
             footer_bytes: number;
+            /**
+             * Names
+             * @description Of the columns, without the fields inside them
+             */
+            names: string[];
             /** Row Groups */
             row_groups: components["schemas"]["RowGroup"][];
             /**
@@ -1354,6 +1494,40 @@ export interface components {
             kind: "path";
             /** Path */
             path: string;
+        };
+        /**
+         * ProfileRequest
+         * @description Which columns to profile. Their names, without the fields inside them.
+         */
+        ProfileRequest: {
+            /** Columns */
+            columns: string[];
+        };
+        /**
+         * ProfiledColumn
+         * @description A column that can be profiled.
+         */
+        ProfiledColumn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /**
+         * Profiles
+         * @description The columns of a table's version or a file, and the profiles that are kept.
+         */
+        Profiles: {
+            /**
+             * Columns
+             * @description As in the current version, if this one's have not been read. Empty for a file
+             */
+            columns: components["schemas"]["ProfiledColumn"][];
+            /**
+             * Profiles
+             * @description They are kept for a week
+             */
+            profiles: components["schemas"]["ColumnProfile"][];
         };
         /**
          * RecentChangeInfo
@@ -1905,6 +2079,16 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * ValueCount
+         * @description How often a value is in a column.
+         */
+        ValueCount: {
+            /** Value */
+            value: string;
+            /** Count */
+            count: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2263,6 +2447,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParquetFile"] | components["schemas"]["ParquetFolder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_table_profiles_api_tables__table_id__snapshots__snapshot_id__profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_table_api_tables__table_id__snapshots__snapshot_id__profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_file_profiles_api_parquet_profiles_get: {
+        parameters: {
+            query: {
+                path: string;
+                catalog?: string | null;
+                /** @description The table in the library it is from */
+                table?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_file_api_parquet_profiles_post: {
+        parameters: {
+            query: {
+                path: string;
+                catalog?: string | null;
+                /** @description The table in the library it is from */
+                table?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
                 };
             };
             /** @description Validation Error */

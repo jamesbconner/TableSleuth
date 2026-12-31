@@ -41,6 +41,7 @@ export function useTableTasks(id: number) {
     older: tasks?.find((task) => task.task_type === 'read_older_versions'),
     listing: forSnapshot('list_files'),
     sampling: forSnapshot('sample'),
+    profiling: forSnapshot('profile'),
   }
 }
 

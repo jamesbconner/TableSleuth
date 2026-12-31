@@ -1,4 +1,4 @@
-"""Reads rows as a worker does. ``tests/samples`` checks the rows themselves."""
+"""Reads rows as a worker does. ``tests/queries`` checks the rows themselves."""
 
 import asyncio
 import threading
@@ -10,7 +10,8 @@ from sqlalchemy import update
 
 from tablesleuth.db import TrackedTable
 from tablesleuth.services import tasks
-from tablesleuth.services.samples import duck, scans, steps, store
+from tablesleuth.services.queries import duck, scans, subjects
+from tablesleuth.services.samples import steps, store
 from tablesleuth.services.storage import LocationRules
 from tablesleuth.workers import harness
 from tablesleuth.workers.samples import _sample, _sample_file
@@ -47,7 +48,7 @@ def redis(monkeypatch):
 @pytest.fixture
 def allowed(tables, monkeypatch):
     rules = LocationRules.parse(f"/fixtures={tables}")
-    for module in (scans, steps):
+    for module in (scans, subjects):
         monkeypatch.setattr(module, "rules", lambda: rules)
     return tables
 
@@ -160,7 +161,7 @@ def endless(monkeypatch):
 
 async def test_a_slow_query_is_stopped(inspect, sample, endless, monkeypatch):
     await inspect("/fixtures/delta/partitioned")
-    monkeypatch.setattr(duck, "SECONDS", 1.0)
+    monkeypatch.setattr(steps, "SECONDS", 1.0)
     assert await sample("1") == "Stopped after 1 seconds"
     assert endless["error"] is not None
 

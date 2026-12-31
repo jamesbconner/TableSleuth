@@ -43,6 +43,7 @@ class ParquetFile(BaseModel):
     written_by: str | None
     format_version: str
     footer_bytes: int
+    names: list[str] = Field(description="Of the columns, without the fields inside them")
     row_groups: list[RowGroup]
     columns: list[ParquetColumn] = Field(description="Of one row group, if that was asked for")
 
