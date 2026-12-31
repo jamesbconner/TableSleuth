@@ -296,6 +296,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parquet/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check File
+         * @description Find out in the background which parts of a Parquet file can't have a value.
+         */
+        post: operations["check_file_api_parquet_checks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parquet/checks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Check
+         * @description Return what a check found.
+         */
+        get: operations["get_check_api_parquet_checks__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/speed-tests": {
         parameters: {
             query?: never;
@@ -1485,6 +1525,18 @@ export interface components {
             compression: string[];
             /** Encodings */
             encodings: string[];
+            /**
+             * Page Index
+             * @description In how many row groups it has one
+             */
+            page_index: number;
+            /**
+             * Bloom Filter
+             * @description In how many row groups it has one
+             */
+            bloom_filter: number;
+            /** @description Only for geometry and geography */
+            shapes: components["schemas"]["ParquetShapes"] | null;
         };
         /**
          * ParquetFile
@@ -1520,6 +1572,8 @@ export interface components {
              * @description Of one row group, if that was asked for
              */
             columns: components["schemas"]["ParquetColumn"][];
+            /** Variants */
+            variants: components["schemas"]["ParquetVariant"][];
         };
         /**
          * ParquetFolder
@@ -1557,6 +1611,56 @@ export interface components {
              * @description The first 1,000, folders first
              */
             entries: components["schemas"]["FolderEntry"][];
+        };
+        /**
+         * ParquetShapes
+         * @description Where the shapes in a column are, as the writer noted it.
+         */
+        ParquetShapes: {
+            /**
+             * Kinds
+             * @description Such as point. Empty when the writer didn't say
+             */
+            kinds: string[];
+            /**
+             * X
+             * @description Or longitude. Can go over the 180th meridian
+             */
+            x: [
+                number,
+                number
+            ];
+            /**
+             * Y
+             * @description Or latitude
+             */
+            y: [
+                number,
+                number
+            ];
+            /** Z */
+            z: [
+                number,
+                number
+            ] | null;
+        };
+        /**
+         * ParquetVariant
+         * @description A column whose values can each have other fields.
+         */
+        ParquetVariant: {
+            /** Path */
+            path: string;
+            /**
+             * Bytes
+             * @description Of all its parts
+             */
+            bytes: number;
+            /**
+             * Fields
+             * @description The others are only found by reading it all
+             */
+            fields: components["schemas"]["VariantField"][];
         };
         /**
          * PathSource
@@ -1800,6 +1904,63 @@ export interface components {
             ok: boolean;
             /** Error */
             error?: string | null;
+        };
+        /**
+         * SkipCheck
+         * @description How much of a file has to be read to find the rows with a value.
+         *
+         *     Each step looks only at what the ones before it left.
+         */
+        SkipCheck: {
+            /** Row Groups */
+            row_groups: number;
+            /** Rows */
+            rows: number;
+            /**
+             * By Limits
+             * @description Row groups whose smallest and largest value rule it out
+             */
+            by_limits: number;
+            /**
+             * With Bloom Filter
+             * @description Row groups left with a bloom filter to ask
+             */
+            with_bloom_filter: number;
+            /**
+             * By Bloom Filter
+             * @description Row groups that the filter rules out
+             */
+            by_bloom_filter: number;
+            /**
+             * With Page Index
+             * @description Row groups left with a page index
+             */
+            with_page_index: number;
+            /**
+             * Pages
+             * @description Pages in those
+             */
+            pages: number;
+            /**
+             * By Page Index
+             * @description Pages that the index rules out
+             */
+            by_page_index: number;
+            /**
+             * Rows Left
+             * @description Rows that have to be read
+             */
+            rows_left: number;
+        };
+        /**
+         * SkipRequest
+         * @description A value to look for in a column. Not for fields inside a column.
+         */
+        SkipRequest: {
+            /** Column */
+            column: string;
+            /** Value */
+            value: string;
         };
         /**
          * SnapshotInfo
@@ -2295,6 +2456,31 @@ export interface components {
             value: string;
             /** Count */
             count: number;
+        };
+        /**
+         * VariantField
+         * @description A field of a variant that is stored as a column of its own.
+         */
+        VariantField: {
+            /**
+             * Name
+             * @description Empty for the value itself. [] stands for a list's elements
+             */
+            name: string;
+            /** Type */
+            type: string;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Values
+             * @description How many are in this column. Without nulls
+             */
+            values: number | null;
+            /**
+             * Other Values
+             * @description How many are kept elsewhere, because they have another type
+             */
+            other_values: number | null;
         };
     };
     responses: never;
@@ -2794,6 +2980,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_file_api_parquet_checks_post: {
+        parameters: {
+            query: {
+                path: string;
+                catalog?: string | null;
+                /** @description The table in the library it is from */
+                table?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_check_api_parquet_checks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkipCheck"];
                 };
             };
             /** @description Validation Error */

@@ -8,7 +8,6 @@ import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
 from statistics import median
 from typing import Any, Final
 
@@ -16,7 +15,7 @@ import duckdb
 
 from tablesleuth.schemas.speed import Measured, SpeedInputs, SpeedResults
 from tablesleuth.services.connections import ConnectionFailedError
-from tablesleuth.services.queries import NUMBER, Report, Scan, is_simple, quote_name
+from tablesleuth.services.queries import Report, Scan, check_value, is_simple, quote_name
 from tablesleuth.services.speed.kinds import Kind
 
 COUNTED: Final = 5
@@ -40,24 +39,6 @@ class _Version:
     reads: list[_Reads] = field(default_factory=list)
 
 
-def _check_value(connection: duckdb.DuckDBPyConnection, kind: str, value: str) -> None:
-    """Refuse a value that DuckDB would round, or can't read as this type."""
-    [found] = connection.execute(
-        f"SELECT CAST(TRY_CAST(? AS {kind}) AS VARCHAR), "  # nosec B608
-        "TRY_CAST(? AS DATE) = TRY_CAST(? AS TIMESTAMP)",
-        [value] * 3,
-    ).fetchall()
-    text, is_day = found
-    same = text is not None and (kind != "DATE" or bool(is_day))
-    if same and NUMBER.fullmatch(kind) and kind not in ("FLOAT", "DOUBLE"):
-        try:
-            same = Decimal(value.strip()) == Decimal(text)
-        except InvalidOperation:
-            same = False
-    if not same:
-        raise ConnectionFailedError(f"The value is not one that a {kind} column can have")
-
-
 def _prepare(
     connection: duckdb.DuckDBPyConnection, scan: Scan, kind: Kind, inputs: SpeedInputs
 ) -> _Version:
@@ -76,7 +57,7 @@ def _prepare(
     of_type = types[inputs.column]
     if not is_simple(of_type):
         raise ConnectionFailedError("Rows can't be found by a column of this type")
-    _check_value(connection, of_type, inputs.value)
+    check_value(connection, of_type, inputs.value)
     where = f"WHERE {column} {inputs.comparison} CAST(? AS {of_type})"
     return _Version(query.replace("{where}", where), [*scan.arguments, inputs.value])
 

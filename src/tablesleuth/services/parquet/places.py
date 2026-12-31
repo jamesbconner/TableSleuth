@@ -36,6 +36,7 @@ def _file(filesystem: FileSystem, info: FileInfo, path: str, group: int | None) 
         names=found.names,
         row_groups=found.row_groups,
         columns=found.columns,
+        variants=found.variants,
     )
 
 

@@ -11,7 +11,7 @@ from tablesleuth.services.queries.subjects import (
     start_file,
     work_on,
 )
-from tablesleuth.services.queries.types import NUMBER, TIME, WHOLE, is_simple
+from tablesleuth.services.queries.types import NUMBER, TIME, WHOLE, check_value, is_simple
 
 __all__ = [
     "NUMBER",
@@ -20,6 +20,7 @@ __all__ = [
     "Report",
     "Scan",
     "TooLongError",
+    "check_value",
     "is_simple",
     "open_scan",
     "quote_name",

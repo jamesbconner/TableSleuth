@@ -11,7 +11,12 @@ from typing import Any, Final
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from tablesleuth.schemas.parquet import ParquetColumn, RowGroup
+from tablesleuth.schemas.parquet import ParquetColumn, ParquetVariant, RowGroup
+from tablesleuth.services.parquet.newer import (
+    describe_shapes,
+    describe_variants,
+    reference_system,
+)
 
 TEXT_LENGTH: Final = 200
 
@@ -42,6 +47,7 @@ class Description:
     names: list[str]
     row_groups: list[RowGroup]
     columns: list[ParquetColumn]
+    variants: list[ParquetVariant]
 
 
 def read_footer(file: pa.NativeFile, size: int) -> bytes:
@@ -180,6 +186,8 @@ def _type(column: pq.ColumnSchema) -> str:
             return f"{logical['Type']} ({logical['timeUnit']}, {zone})"
         case "Int":
             return f"{'Int' if logical['isSigned'] else 'UInt'}{logical['bitWidth']}"
+        case "Geometry" | "Geography":
+            return f"{logical['Type']} ({reference_system(logical)})"
     return str(logical["Type"])
 
 
@@ -200,6 +208,12 @@ def _column(metadata: pq.FileMetaData, index: int, groups: Sequence[int]) -> Par
         unpacked_bytes=sum(chunk.total_uncompressed_size for chunk in chunks),
         compression=sorted({chunk.compression for chunk in chunks}),
         encodings=sorted({name for chunk in chunks for name in chunk.encodings}),
+        # Both parts are needed: the values of each page, and where it is.
+        page_index=sum(chunk.has_column_index and chunk.has_offset_index for chunk in chunks),
+        bloom_filter=sum(chunk.bloom_filter_offset is not None for chunk in chunks),
+        shapes=describe_shapes(chunks)
+        if _logical(column)["Type"] in ("Geometry", "Geography")
+        else None,
     )
 
 
@@ -252,11 +266,13 @@ def describe(footer: bytes, group: int | None) -> Description:
     """
     metadata = _parse(footer)
     known = group is None or group < metadata.num_row_groups
+    columns = _describe_columns(metadata, group) if known else []
     return Description(
         rows=metadata.num_rows,
         written_by=metadata.created_by or None,
         format_version=str(metadata.format_version),
         names=_names(metadata),
         row_groups=_describe_groups(metadata),
-        columns=_describe_columns(metadata, group) if known else [],
+        columns=columns,
+        variants=describe_variants(metadata.schema, columns),
     )

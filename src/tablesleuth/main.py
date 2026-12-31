@@ -19,6 +19,7 @@ from tablesleuth.api.routes import (
     parquet,
     profiles,
     samples,
+    skipping,
     speed,
     tables,
     tasks,
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(connections.router, prefix="/api")
     app.include_router(parquet.router, prefix="/api")
     app.include_router(profiles.router, prefix="/api")
+    app.include_router(skipping.router, prefix="/api")
     app.include_router(speed.router, prefix="/api")
     app.include_router(samples.router, prefix="/api")
     app.include_router(tables.router, prefix="/api")
