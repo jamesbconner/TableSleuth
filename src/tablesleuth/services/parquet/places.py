@@ -6,30 +6,35 @@ from pyarrow.fs import FileInfo, FileSelector, FileSystem, FileType
 
 from tablesleuth.schemas.parquet import FolderEntry, ParquetFile, ParquetFolder
 from tablesleuth.schemas.tables import CatalogSource, TableFormat
-from tablesleuth.services.connections import NotFoundError
+from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.connections.catalogs import open_reader
 from tablesleuth.services.connections.run import call
-from tablesleuth.services.parquet.footer import describe_columns, describe_groups, read_footer
+from tablesleuth.services.parquet.footer import UnreadableError, read_footer
+from tablesleuth.services.parquet.isolated import describe_safely
 from tablesleuth.services.storage import rules
 
 ENTRIES_SHOWN: Final = 1000
 
 
 def _file(filesystem: FileSystem, info: FileInfo, path: str, group: int | None) -> ParquetFile:
-    with filesystem.open_input_file(info.path) as file:
-        metadata = read_footer(file, info.size)
-    if group is not None and group >= metadata.num_row_groups:
+    try:
+        with filesystem.open_input_file(info.path) as file:
+            footer = read_footer(file, info.size)
+        found = describe_safely(footer, group)
+    except UnreadableError as exc:
+        raise ConnectionFailedError(str(exc)) from None
+    if group is not None and group >= len(found.row_groups):
         raise NotFoundError("The file has no such row group")
     return ParquetFile(
         kind="file",
         path=path,
         bytes=info.size,
-        rows=metadata.num_rows,
-        written_by=metadata.created_by or None,
-        format_version=str(metadata.format_version),
-        footer_bytes=metadata.serialized_size,
-        row_groups=describe_groups(metadata),
-        columns=describe_columns(metadata, group),
+        rows=found.rows,
+        written_by=found.written_by,
+        format_version=found.format_version,
+        footer_bytes=len(footer),
+        row_groups=found.row_groups,
+        columns=found.columns,
     )
 
 

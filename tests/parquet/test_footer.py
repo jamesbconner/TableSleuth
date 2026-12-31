@@ -3,6 +3,8 @@
 import base64
 import io
 import struct
+import subprocess
+import sys
 import uuid
 from datetime import date, time
 from decimal import Decimal
@@ -14,14 +16,19 @@ import pyarrow.parquet as pq
 import pyarrow.parquet.encryption as pe
 import pytest
 
-from tablesleuth.services.connections import ConnectionFailedError
-from tablesleuth.services.parquet.footer import describe_columns, describe_groups, read_footer
+from tablesleuth.services.parquet import isolated
+from tablesleuth.services.parquet.footer import UnreadableError, describe, read_footer
+from tablesleuth.services.parquet.isolated import describe_safely
 
 TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
 
 
 def _read(data):
     return read_footer(pa.BufferReader(data), len(data))
+
+
+def _describe(data, group=None):
+    return describe(_read(data), group)
 
 
 def _write(table, **options):
@@ -31,19 +38,18 @@ def _write(table, **options):
 
 
 def _columns(table, group=None, **options):
-    found = describe_columns(_read(_write(table, **options)), group)
-    return {each.path: each for each in found}
+    found = _describe(_write(table, **options), group)
+    return {each.path: each for each in found.columns}
 
 
 def test_every_file_from_spark_matches_its_rows():
     files = list(TABLES.rglob("*.parquet"))
     assert len(files) > 100
     for path in files:
-        metadata = _read(path.read_bytes())
-        groups = describe_groups(metadata)
+        found = _describe(path.read_bytes())
+        groups, columns = found.row_groups, found.columns
         rows = pq.read_table(io.BytesIO(path.read_bytes()))
         assert sum(group.rows for group in groups) == len(rows)
-        columns = describe_columns(metadata, None)
         assert sum(each.bytes for each in columns) == sum(group.bytes for group in groups)
         for column in columns:
             if "." in column.path or column.path not in rows.column_names:
@@ -126,27 +132,28 @@ def test_limits_are_unknown_when_a_part_does_not_say():
     # The same for a file where only one row group has them.
     metadata = pq.read_metadata(io.BytesIO(with_limits))
     metadata.append_row_groups(pq.read_metadata(io.BytesIO(without)))
-    mixed = describe_columns(metadata, None)[0]
+    file = io.BytesIO()
+    metadata.write_metadata_file(file)
+    mixed = _describe(file.getvalue()).columns[0]
     assert (mixed.smallest, mixed.nulls, mixed.values) == (None, None, 4)
 
 
 def test_a_file_without_rows():
-    metadata = _read(_write(pa.table({"a": pa.array([], pa.int64())})))
-    column = describe_columns(metadata, None)[0]
+    column = _columns(pa.table({"a": pa.array([], pa.int64())}))["a"]
     assert (column.path, column.values, column.smallest) == ("a", 0, None)
 
 
 def test_the_order_of_a_row_group():
     order = [pq.SortingColumn(1, descending=True), pq.SortingColumn(0)]
     data = _write(pa.table({"a": [1], "b": [2]}), sorting_columns=order)
-    assert describe_groups(_read(data))[0].sorted_by == ["b descending", "a ascending"]
+    assert _describe(data).row_groups[0].sorted_by == ["b descending", "a ascending"]
 
 
 def test_a_footer_larger_than_the_first_read():
     table = pa.table({f"column_{index}": [index] for index in range(2000)})
     data = _write(table)
     assert struct.unpack("<I", data[-8:-4])[0] > 64 * 1024
-    assert _read(data).num_columns == 2000
+    assert len(_describe(data).columns) == 2000
 
 
 @pytest.mark.parametrize(
@@ -161,8 +168,8 @@ def test_a_footer_larger_than_the_first_read():
     ],
 )
 def test_other_and_damaged_files_are_refused(data, message):
-    with pytest.raises(ConnectionFailedError, match=message):
-        _read(data)
+    with pytest.raises(UnreadableError, match=message):
+        _describe(data)
 
 
 class _NoKms(pe.KmsClient):
@@ -175,8 +182,7 @@ class _NoKms(pe.KmsClient):
         return base64.b64decode(wrapped_key)
 
 
-@pytest.mark.parametrize("plaintext_footer", [False, True])
-def test_an_encrypted_file_does_not_end_the_process(plaintext_footer):
+def _write_encrypted(plaintext_footer):
     settings = pe.EncryptionConfiguration(
         footer_key="f", column_keys={"k": ["secret"]}, plaintext_footer=plaintext_footer
     )
@@ -187,5 +193,42 @@ def test_an_encrypted_file_does_not_end_the_process(plaintext_footer):
     file = io.BytesIO()
     with pq.ParquetWriter(file, table.schema, encryption_properties=properties) as writer:
         writer.write_table(table)
-    with pytest.raises(ConnectionFailedError, match="is encrypted"):
-        _read(file.getvalue())
+    return file.getvalue()
+
+
+@pytest.mark.parametrize("plaintext_footer", [False, True])
+def test_an_encrypted_file_is_refused(plaintext_footer):
+    with pytest.raises(UnreadableError, match="is encrypted"):
+        _describe(_write_encrypted(plaintext_footer))
+
+
+def test_a_file_that_ends_the_process_only_ends_the_helper():
+    # Without its signature, nothing tells that PyArrow will abort.
+    footer = _read(_write_encrypted(plaintext_footer=True))[:-28]
+    good = _read(_write(pa.table({"a": [1, 2]})))
+    assert describe_safely(good, None).rows == 2
+    with pytest.raises(UnreadableError, match="can't be read"):
+        describe_safely(footer, None)
+    assert describe_safely(good, None).rows == 2
+    # What the helper refuses by itself still says why.
+    with pytest.raises(UnreadableError, match="is encrypted"):
+        describe_safely(good + b"x" * 28, None)
+
+
+def test_the_helper_starts_without_the_rest_of_the_application():
+    code = (
+        "import sys, tablesleuth.services.parquet.isolated;"
+        "print({'boto3', 'pyiceberg', 'sqlalchemy', 'fastapi'} & set(sys.modules))"
+    )
+    # The same Python with fixed code.
+    found = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert found.stdout.strip() == "set()"
+
+
+def test_a_footer_that_takes_too_long_is_given_up_on(monkeypatch):
+    good = _read(_write(pa.table({"a": [1, 2]})))
+    with monkeypatch.context() as patch:
+        patch.setattr(isolated, "SECONDS", 0)
+        with pytest.raises(UnreadableError, match="can't be read"):
+            describe_safely(good, None)
+    assert describe_safely(good, None).rows == 2

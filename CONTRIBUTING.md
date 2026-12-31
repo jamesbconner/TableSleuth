@@ -321,12 +321,12 @@ logger.debug("Executing query", extra={"query": query, "view": view_name})
 
 ```python
 # tests/parquet/test_places.py
-from tablesleuth.services import parquet
+from tablesleuth.services.parquet import places
 
 
 async def test_a_file_is_described(folder):
     pq.write_table(pa.table({"a": [1, 2, 3]}), folder / "a.parquet")
-    found = await parquet.look("/lake/a.parquet")
+    found = await places.look("/lake/a.parquet")
     assert (found.kind, found.rows) == ("file", 3)
 ```
 

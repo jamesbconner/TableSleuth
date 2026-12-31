@@ -8,8 +8,9 @@ from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import http_error
 from tablesleuth.schemas.parquet import ParquetFile, ParquetFolder, ParquetPlace
 from tablesleuth.schemas.tables import CatalogSource, read_source
-from tablesleuth.services import library, parquet
+from tablesleuth.services import library
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+from tablesleuth.services.parquet import places
 
 router = APIRouter(tags=["parquet"])
 
@@ -30,6 +31,6 @@ async def look(
             # Gives the database connection back while the file is read.
             await session.rollback()
         owner = source if isinstance(source, CatalogSource) else None
-        return await parquet.look(path, row_group, catalog, owner)
+        return await places.look(path, row_group, catalog, owner)
     except (ConnectionFailedError, NotFoundError) as exc:
         raise http_error(exc) from None

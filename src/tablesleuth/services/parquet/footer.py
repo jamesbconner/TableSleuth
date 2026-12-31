@@ -5,13 +5,13 @@ import math
 import struct
 import uuid
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from tablesleuth.schemas.parquet import ParquetColumn, RowGroup
-from tablesleuth.services.connections import ConnectionFailedError
 
 TEXT_LENGTH: Final = 200
 
@@ -25,29 +25,49 @@ _FIRST_READ: Final = 64 * 1024
 _ENCRYPTED: Final = "This Parquet file is encrypted, which TableSleuth can't read"
 
 
-def read_footer(file: pa.NativeFile, size: int) -> pq.FileMetaData:
-    """Read what a Parquet file says about itself.
+class UnreadableError(Exception):
+    """This is not a Parquet file that can be read. The message is safe to show."""
+
+
+@dataclass(frozen=True)
+class Description:
+    """What a footer says."""
+
+    rows: int
+    written_by: str | None
+    format_version: str
+    row_groups: list[RowGroup]
+    columns: list[ParquetColumn]
+
+
+def read_footer(file: pa.NativeFile, size: int) -> bytes:
+    """Return the bytes with which a Parquet file describes itself, without looking into them.
 
     Raises:
-        ConnectionFailedError: It is not a Parquet file, or it is damaged or encrypted.
+        UnreadableError: It is not a Parquet file, or it is encrypted.
     """
     end = _read_end(file, size, _FIRST_READ)
     magic = end[-4:]
     if magic == _ENCRYPTED_MAGIC:
-        raise ConnectionFailedError(_ENCRYPTED)
+        raise UnreadableError(_ENCRYPTED)
     length = int.from_bytes(end[-_END:-4], "little")
     if magic != _MAGIC or length + _END > size:
-        raise ConnectionFailedError("This is not a whole Parquet file")
+        raise UnreadableError("This is not a whole Parquet file")
     if length + _END > len(end):
         end = _read_end(file, size, length + _END)
+    return end[-length - _END : -_END]
+
+
+def _parse(footer: bytes) -> pq.FileMetaData:
+    length = len(footer).to_bytes(4, "little")
     try:
-        metadata = pq.read_metadata(pa.BufferReader(_MAGIC + end[-length - _END :]))
+        metadata = pq.read_metadata(pa.BufferReader(_MAGIC + footer + length + _MAGIC))
     except pa.ArrowException, OSError:
-        raise ConnectionFailedError("The footer of this Parquet file can't be read") from None
-    # A signature follows when only some columns are encrypted. PyArrow would end the whole process
-    # when asked about one of them.
-    if metadata.serialized_size != length:
-        raise ConnectionFailedError(_ENCRYPTED)
+        raise UnreadableError("The footer of this Parquet file can't be read") from None
+    # A signature follows when only some columns are encrypted. PyArrow would end the process when
+    # asked about one of them.
+    if metadata.serialized_size != len(footer):
+        raise UnreadableError(_ENCRYPTED)
     return metadata
 
 
@@ -177,13 +197,13 @@ def _column(metadata: pq.FileMetaData, index: int, groups: Sequence[int]) -> Par
     )
 
 
-def describe_columns(metadata: pq.FileMetaData, group: int | None) -> list[ParquetColumn]:
+def _describe_columns(metadata: pq.FileMetaData, group: int | None) -> list[ParquetColumn]:
     """Describe every column, in one row group or in the whole file."""
     groups = range(metadata.num_row_groups) if group is None else [group]
     return [_column(metadata, index, groups) for index in range(metadata.num_columns)]
 
 
-def describe_groups(metadata: pq.FileMetaData) -> list[RowGroup]:
+def _describe_groups(metadata: pq.FileMetaData) -> list[RowGroup]:
     """Describe every row group."""
     found = []
     for index in range(metadata.num_row_groups):
@@ -203,3 +223,24 @@ def describe_groups(metadata: pq.FileMetaData) -> list[RowGroup]:
             )
         )
     return found
+
+
+def describe(footer: bytes, group: int | None) -> Description:
+    """Describe a file from its footer. PyArrow can end the process here, so use another one.
+
+    Args:
+        footer: As ``read_footer`` returned it.
+        group: Describe the columns of only this row group, or none if there is no such group.
+
+    Raises:
+        UnreadableError: It is damaged or encrypted.
+    """
+    metadata = _parse(footer)
+    known = group is None or group < metadata.num_row_groups
+    return Description(
+        rows=metadata.num_rows,
+        written_by=metadata.created_by or None,
+        format_version=str(metadata.format_version),
+        row_groups=_describe_groups(metadata),
+        columns=_describe_columns(metadata, group) if known else [],
+    )

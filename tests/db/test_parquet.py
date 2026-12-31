@@ -5,7 +5,8 @@ from sqlalchemy import update
 from tests.db.test_file_lists import list_files, pages
 
 from tablesleuth.db import TrackedTable
-from tablesleuth.services import inspection, parquet
+from tablesleuth.services import inspection
+from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.parquet import places
 from tablesleuth.services.storage import LocationRules
 
@@ -53,9 +54,9 @@ async def test_a_file_is_read_as_its_table_is(client, sessions, table_ids, monke
 
     async def look(*args):
         calls.append(args)
-        raise parquet.places.NotFoundError("why")
+        raise NotFoundError("why")
 
-    monkeypatch.setattr(parquet, "look", look)
+    monkeypatch.setattr(places, "look", look)
     source = {"kind": "catalog", "catalog": "lake", "namespace": ["a"], "table": "t"}
     async with sessions() as session:
         await session.execute(
