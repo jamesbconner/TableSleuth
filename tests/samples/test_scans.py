@@ -3,9 +3,12 @@
 import json
 import re
 import shutil
+import threading
 from datetime import datetime
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote
 
 import boto3
 import pyarrow as pa
@@ -261,3 +264,63 @@ async def test_rows_on_s3(s3):
     assert len(found.rows) == 50
     with pytest.raises(ConnectionFailedError, match="doesn't exist"):
         await _read(scans.scan_file("s3://lake/in/none.parquet", None, None))
+
+
+@pytest.fixture
+def other_server():
+    """A server that nothing should ask. Returns what it was asked."""
+    asked = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_error(404)
+
+        do_HEAD = do_GET  # noqa: N815
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server.server_port, asked
+    server.shutdown()
+
+
+@pytest.mark.parametrize("name", ["delta/clustering", "iceberg/v2_branches"])
+async def test_a_path_cannot_choose_another_server(s3, other_server, tmp_path, name):
+    """Older DuckDB took settings from the end of an S3 address, and a table names its files."""
+    port, asked = other_server
+    settings = f"?s3_endpoint=127.0.0.1:{port}&s3_use_ssl=false&s3_url_style=path"
+    with pytest.raises(ConnectionFailedError):
+        await _read(scans.scan_file(f"s3://lake/a.parquet{settings}", None, None))
+    root = TABLES / name
+    for file in root.rglob("*"):
+        if not file.is_file():
+            continue
+        key = file.relative_to(root).as_posix()
+        content = file.read_bytes()
+        if name.startswith("delta") and file.suffix == ".json":
+            text = re.sub(
+                r'"path":"([^"]+\.parquet)"',
+                lambda found: f'"path":"s3://lake/t/{found[1]}{quote(settings)}"',
+                content.decode(),
+            )
+            content = text.encode()
+        if file.name.endswith(".metadata.json"):
+            text = content.decode().replace(f"/fixtures/{name}", "s3://lake/t")
+            content = re.sub(r'(snap-[^"]+\.avro)', rf"\1{settings}", text).encode()
+        s3.put_object(Bucket="lake", Key=f"t/{key}", Body=content)
+    if name.startswith("delta"):
+        scan = duck.Scan("delta_scan(?, version = ?)", ["s3://lake/t", 1], "s3://lake/t")
+    else:
+        newest = max((root / "metadata").glob("*.metadata.json"), key=_number).name
+        location = f"s3://lake/t/metadata/{newest}"
+        scan = duck.Scan("iceberg_scan(?)", [location], location)
+    with pytest.raises(ConnectionFailedError):
+        await _read(scan)
+    assert asked == []
+
+
+def _number(file):
+    return int(re.sub(r"\D", "", file.name.split("-")[0].split(".")[0]))
