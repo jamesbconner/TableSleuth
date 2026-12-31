@@ -152,6 +152,14 @@ class RefInfo(BaseModel):
     max_snapshot_age_ms: int | None = Field(description="How long they are kept")
 
 
+class StatisticsInfo(BaseModel):
+    """A file with statistics of an Iceberg table."""
+
+    kind: Literal["columns", "partitions"]
+    snapshot_id: str
+    bytes: int
+
+
 class TableDetails(BaseModel):
     """What the table said about itself at the last inspection."""
 
@@ -159,6 +167,9 @@ class TableDetails(BaseModel):
     properties: dict[str, str] = Field(description="Without anything that looks like a secret")
     partitioned_by: list[str]
     sorted_by: list[str]
+    statistics: list[StatisticsInfo] | None = Field(
+        default=None, description="Missing for Delta, and before the next inspection"
+    )
 
 
 class ColumnInfo(BaseModel):

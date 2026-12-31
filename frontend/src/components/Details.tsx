@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Fact } from '@/components/ui/Fact'
 import { TextLink } from '@/components/ui/TextLink'
 import { useDetails } from '@/hooks/useSchema'
-import { formatCount, formatDuration } from '@/utils/format'
+import { formatBytes, formatCount, formatDuration } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
@@ -49,8 +49,8 @@ function Refs({ id, refs }: { id: number; refs: TableRef[] }) {
   )
 }
 
-function Layout({ details }: { details: TableDetails }) {
-  const { partitioned_by: partitions, sorted_by: order, properties } = details
+function Layout({ id, details }: { id: number; details: TableDetails }) {
+  const { partitioned_by: partitions, sorted_by: order, properties, statistics } = details
   return (
     <section className="mt-6" aria-labelledby="layout">
       <h2 id="layout" className={HEADING}>
@@ -59,6 +59,23 @@ function Layout({ details }: { details: TableDetails }) {
       <dl className="card mt-3 divide-y">
         <Fact name="Partitioned by">{partitions.join(', ') || 'Nothing'}</Fact>
         {order.length > 0 && <Fact name="Sorted by">{order.join(', ')}</Fact>}
+        {statistics && (
+          <Fact name="Statistics files">
+            {statistics.length === 0 && 'None. Some engines use them to plan joins'}
+            {statistics.map(({ kind, snapshot_id: snapshot, bytes }) => (
+              <div key={`${kind} ${snapshot}`}>
+                {kind === 'columns' ? 'Columns' : 'Partitions'} of{' '}
+                <TextLink
+                  to={`/tables/${id}/files?version=${snapshot}`}
+                  className="font-mono text-xs break-all"
+                >
+                  {snapshot}
+                </TextLink>
+                , {formatBytes(bytes)}
+              </div>
+            ))}
+          </Fact>
+        )}
       </dl>
       {Object.keys(properties).length > 0 && (
         <dl className="card mt-3 divide-y">
@@ -95,7 +112,7 @@ export function Details({ id, inspected }: { id: number; inspected: boolean }) {
   return (
     <>
       {details.refs.length > 0 && <Refs id={id} refs={details.refs} />}
-      <Layout details={details} />
+      <Layout id={id} details={details} />
     </>
   )
 }

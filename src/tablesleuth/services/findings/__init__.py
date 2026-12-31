@@ -1,6 +1,6 @@
 """Finds out what is wrong with a table, and keeps track of it."""
 
-from tablesleuth.services.findings.facts import TableFacts, commands_for
+from tablesleuth.services.findings.facts import IcebergFacts, TableFacts, commands_for
 from tablesleuth.services.findings.limits import Limits
 from tablesleuth.services.findings.rules import Verdict, judge
 from tablesleuth.services.findings.store import (
@@ -12,6 +12,7 @@ from tablesleuth.services.findings.store import (
 )
 
 __all__ = [
+    "IcebergFacts",
     "Limits",
     "TableFacts",
     "Verdict",

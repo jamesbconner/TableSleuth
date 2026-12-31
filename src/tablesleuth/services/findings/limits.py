@@ -36,3 +36,11 @@ class Limits:
     # Delete files for each data file. 0.6 used the same number.
     delete_files_part: float = 0.2
     delete_files: tuple[int, int] = (10, 1000)
+    # Files with equality deletes. Even one keeps some engines from reading the table.
+    equality_deletes: tuple[int, int, int] = (1, 100, 1000)
+    # Snapshots that are older than the table wants. Someone who expires them once a week always
+    # has a few, so they also have to be at least this part of all.
+    old_snapshots: tuple[int, int, int] = (10, 100, 1000)
+    old_snapshots_part: float = 0.5
+    # The rows that changed since the statistics were made, as a part of those stored now.
+    statistics_changed: tuple[float, float] = (0.1, 0.5)

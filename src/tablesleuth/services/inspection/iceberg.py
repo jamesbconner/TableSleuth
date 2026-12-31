@@ -1,8 +1,8 @@
 """Reads the history and files of an Iceberg table through PyIceberg."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from pyiceberg.avro.file import AvroFile
 from pyiceberg.manifest import (
@@ -21,6 +21,7 @@ from pyiceberg.table import Table
 from pyiceberg.table.refs import SnapshotRefType
 from pyiceberg.table.snapshots import Snapshot
 from pyiceberg.table.sorting import SortField
+from pyiceberg.table.statistics import PartitionStatisticsFile, StatisticsFile
 from pyiceberg.transforms import IdentityTransform, VoidTransform
 from pyiceberg.types import IcebergType
 
@@ -31,6 +32,7 @@ from tablesleuth.services.inspection.facts import (
     Ref,
     SchemaFacts,
     SnapshotFacts,
+    StatisticsFact,
     Totals,
     without_secrets,
 )
@@ -89,6 +91,15 @@ def _transformed(field: PartitionField | SortField, schema: Schema) -> str:
     return f"{name}({size}, {column})" if size else f"{name}({column})"
 
 
+def _statistics(
+    table: Table,
+) -> list[
+    tuple[Literal["columns", "partitions"], Sequence[StatisticsFile | PartitionStatisticsFile]]
+]:
+    metadata = table.metadata
+    return [("columns", metadata.statistics), ("partitions", metadata.partition_statistics)]
+
+
 def read_details(table: Table) -> Details:
     """Return the branches, properties and layout in a table's metadata."""
     schema = table.schema()
@@ -115,6 +126,11 @@ def read_details(table: Table) -> Details:
         sorted_by=[
             f"{_transformed(field, schema)} {field.direction.value}"
             for field in table.sort_order().fields
+        ],
+        statistics=[
+            StatisticsFact(kind, str(each.snapshot_id), each.file_size_in_bytes)
+            for kind, files in _statistics(table)
+            for each in files
         ],
     )
 

@@ -78,6 +78,33 @@ async def test_compacting_resolves_findings(tables, inspect, show, name, newer, 
     assert {each["id"] for each in after["findings"]} == {each["id"] for each in before["findings"]}
 
 
+async def test_maintaining_an_iceberg_table_resolves_findings(tables, inspect, show):
+    """Spark computed statistics and expired snapshots, with the commands that are suggested."""
+    table = tables / "iceberg/v2_maintained"
+    maintain = _go_back(table, ["metadata/v2[23].metadata.json"])
+    await inspect("/fixtures/iceberg/v2_maintained")
+    before = await show()
+    assert before["unchecked"] == []
+    assert _states(before) == {"old_snapshots": "open", "outdated_statistics": "open"}
+    numbers = {
+        each["rule"]: [one["value"] for one in each["content"]["evidence"]]
+        for each in before["findings"]
+    }
+    # Spark then left five: the current one, the tag's and three of the branch.
+    assert numbers["old_snapshots"][:2] == [17, 12]
+    assert numbers["outdated_statistics"][0] == 1200
+
+    maintain()
+    await inspect("/fixtures/iceberg/v2_maintained")
+    after = await show()
+    assert _states(after) == {"old_snapshots": "resolved", "outdated_statistics": "resolved"}
+
+
+async def test_equality_deletes_are_found(tables, inspect, show):
+    await inspect("/fixtures/iceberg/v2_equality_deletes")
+    assert _states(await show()) == {"equality_deletes": "open"}
+
+
 @pytest.fixture
 def old_delta(tables):
     """Take the Delta table back to where it has both findings."""

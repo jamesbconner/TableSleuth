@@ -105,6 +105,15 @@ class Ref:
 
 
 @dataclass(frozen=True)
+class StatisticsFact:
+    """A file with statistics of an Iceberg table, such as how many different values there are."""
+
+    kind: Literal["columns", "partitions"]
+    snapshot_id: str
+    bytes: int
+
+
+@dataclass(frozen=True)
 class Details:
     """What a table says about itself now."""
 
@@ -114,6 +123,8 @@ class Details:
     properties: dict[str, str]
     partitioned_by: list[str]
     sorted_by: list[str]
+    # None for Delta, which has no such files.
+    statistics: list[StatisticsFact] | None = None
 
 
 _SECRET_NAME: Final = re.compile(
