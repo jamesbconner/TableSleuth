@@ -36,7 +36,7 @@ Status: **approved 2026-12-29**. Full plan: the "TableSleuth 1.0 plan" page.
   - [x] Optional API key, layering and complexity checks
   - [x] Generated frontend types, checked in CI
   - [x] `make.py` in place of the Makefile
-  - Celery beat moved to M7, where scheduled inspections need it
+  - Celery beat was moved to M7, and then dropped with scheduled inspections
   - [x] `PRODUCT.md`, `DESIGN.md` and a new `CLAUDE.md`
 
 From M2 on, 0.6 code is rebuilt on the current libraries rather than carried over, and ten features are added: `docs/decisions/0002-rebuild-and-new-features.md`
@@ -55,7 +55,8 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - Plan and progress: `tasks/m6-plan.md`
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
   - 0.6 registered each snapshot as a table in a local SQLite catalog, so that two versions could be queried side by side under their own names without changing the real table. 1.0 keeps that ability: two named, fixed snapshots per test, held only for the test and never written to a catalog
-- [ ] M7 New abilities, with Iceberg v3 readiness and scheduled inspections (Celery beat)
+- [ ] M7 Trends, unused files, Iceberg v3 readiness and the SQL console. No scheduled inspections in 1.0
+  - Plan and progress: `tasks/m7-plan.md`
 - [ ] M8 Harden and release 1.0
 - [ ] M9 Host on AWS (after 1.0)
 - [ ] M10 Host on Azure, including Azure storage (after 1.0)

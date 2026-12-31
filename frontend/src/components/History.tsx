@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { LibraryTable, Snapshot, TableRef, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
+import { Trends } from '@/components/Trends'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
@@ -262,6 +263,7 @@ export function History({ table, older, inspecting }: Props) {
             {formatCount(first.total)} {first.total === 1 ? names.slice(0, -1) : names}
           </p>
           <OlderVersions id={table.id} unread={first.unread} task={older} />
+          <Trends id={table.id} names={names} />
           <SnapshotTable id={table.id} snapshots={snapshots} names={names} />
           <ShowMore history={history} left={first.total - snapshots.length} />
         </>

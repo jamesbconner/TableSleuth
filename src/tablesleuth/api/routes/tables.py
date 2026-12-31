@@ -27,6 +27,8 @@ from tablesleuth.schemas.inspections import (
     TableComparison,
     TableDetails,
     TableSchema,
+    Trend,
+    TrendPoint,
 )
 from tablesleuth.schemas.tables import LibraryTable, TableChanges, TableSource
 from tablesleuth.schemas.task import TaskSummary
@@ -124,6 +126,16 @@ async def list_snapshots(
     return SnapshotPage(
         total=total, unread=unread, snapshots=[SnapshotInfo.model_validate(each) for each in found]
     )
+
+
+@router.get("/{table_id}/trend")
+async def get_trend(session: Session, table_id: int) -> Trend:
+    """Return how a table's size, rows and files changed, without its other branches."""
+    try:
+        total, found = await inspection.get_trend(session, table_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    return Trend(total=total, points=[TrendPoint.model_validate(each) for each in found])
 
 
 @router.get("/{table_id}/details")

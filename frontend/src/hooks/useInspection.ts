@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { api } from '@/api/client'
-import type { Inspection, SnapshotPage, Task } from '@/api/types'
+import type { Inspection, SnapshotPage, Task, Trend } from '@/api/types'
 import { TABLES_KEY } from './useLibrary'
 import { isActive, TASKS_KEY, useLiveTasks } from './useTasks'
 
@@ -86,5 +86,13 @@ export function useSnapshots(id: number) {
       const loaded = pages.length * PAGE
       return loaded < last.total ? loaded : undefined
     },
+  })
+}
+
+/** The totals of the versions that lead to the current one, oldest first. */
+export function useTrend(id: number) {
+  return useQuery({
+    queryKey: [...TABLES_KEY, id, 'trend'],
+    queryFn: () => api.get<Trend>(`/tables/${id}/trend`),
   })
 }
