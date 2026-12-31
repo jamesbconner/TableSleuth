@@ -12,6 +12,7 @@ out what a library said, because that can contain paths or account numbers. The 
 | "required variable TABLESLEUTH_PASSWORD is missing a value" | Put [a password](setup.md#the-password) in `.env`. Compose needs it for every command, also for `down` |
 | `api` stops with "use at least 12 characters" | The password is too short |
 | "This is not the password", but you are sure | If it has `$` or `#` in it, it needs single quotes in `.env` |
+| "The API key is wrong", or "Sign in first" in a program | Send the value of `TABLESLEUTH_API_KEY` in the `X-API-Key` header. After changing it in `.env`, run `docker compose up --detach --wait` |
 | "This connection is not encrypted" | Open http://localhost:3101. Anywhere else, TableSleuth needs HTTPS |
 | "port is already allocated" | Another program uses that port. Change `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT` or `REDIS_PORT` in `.env` |
 | `migrate` fails with "password authentication failed" | `POSTGRES_PASSWORD` was changed after the database was created. Use the old one, or [change it in the database](setup.md#the-databases-password) |

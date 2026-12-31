@@ -71,7 +71,7 @@ One pull request, because half of it would leave the application open or unusabl
 4. [x] **Setup:** Compose, `.env.example`, `make.py`, the checks at GitHub, and the load and failure tests
 5. [x] **Documentation:** quickstart, setup, troubleshooting, architecture, `PRODUCT.md`, changelog, and a
    decision record
-6. [ ] **Then the release (#121):** bring it up to date, and add the password to its quickstart script
+6. [x] **Then the release (#121):** bring it up to date, and add the password to its quickstart script
 
 ## How it is checked
 

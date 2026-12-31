@@ -87,9 +87,14 @@ def test_every_address_needs_signing_in(make_client, key):
     assert len(addresses) > 40
     assert addresses >= OPEN
     for method, path in addresses - OPEN:
-        for headers in ({}, {"x-api-key": ""}, {"x-api-key": KEY + "x"}):
+        for given, detail in (
+            (None, "Sign in first"),
+            ("", "Sign in first"),
+            (KEY + "x", "The API key is wrong"),
+        ):
+            headers = {} if given is None else {"x-api-key": given}
             answer = client.request(method, path, headers=headers)
-            assert (answer.status_code, answer.json()) == (401, {"detail": "Sign in first"}), path
+            assert (answer.status_code, answer.json()) == (401, {"detail": detail}), path
 
 
 @pytest.mark.parametrize(

@@ -1988,7 +1988,7 @@ wheels = [
 
 [[package]]
 name = "tablesleuth"
-version = "1.0.0.dev0"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },

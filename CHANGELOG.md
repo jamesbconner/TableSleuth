@@ -4,10 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-Work towards 1.0, a web application that runs in Docker.
+## [1.0.0] - 2026-12-31
+
+TableSleuth is now a web application that runs in Docker. It was built anew: it remembers what it
+inspected, reads tables in the background, and turns what it finds into findings with advice. The
+[README](https://github.com/jamesbconner/TableSleuth/blob/v1.0.0/README.md) has a quickstart.
+
+**Coming from 0.6:** nothing is carried over, because 0.6 kept no history. Your `.pyiceberg.yaml` works as
+it is, in the `config` folder. `tablesleuth.toml` is no longer read. 1.0 needs a password,
+`TABLESLEUTH_PASSWORD` in `.env`, and asks for it before it shows anything. What 1.0 doesn't have is
+under "Removed".
 
 ### Added
 
+- Docker images for Intel and ARM
 - Docker Compose setup with the API, background worker, PostgreSQL, Redis and React app, and a page
   showing whether they are connected
 - Read-only access to local folders and S3, including tables that were written on another machine

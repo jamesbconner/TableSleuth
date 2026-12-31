@@ -14,6 +14,9 @@ RUN uv sync --locked --no-dev
 RUN DUCKDB_EXTENSIONS_DIR=/app/duckdb .venv/bin/python -m tablesleuth.services.queries.duck
 
 FROM python:3.14-slim
+LABEL org.opencontainers.image.source="https://github.com/jamesbconner/TableSleuth" \
+    org.opencontainers.image.licenses="Apache-2.0" \
+    org.opencontainers.image.description="TableSleuth, API and worker"
 RUN useradd --create-home appuser
 WORKDIR /app
 COPY --from=builder /app/.venv ./.venv

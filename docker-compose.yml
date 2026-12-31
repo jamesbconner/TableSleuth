@@ -1,4 +1,6 @@
-# TableSleuth: docker compose up --build, then open http://localhost:3101
+# TableSleuth: docker compose up --detach --wait, then open http://localhost:3101
+#
+# This downloads the images of the version below. With --build it makes them from the source instead.
 #
 # Ports are only open on this computer, because HTTP is not encrypted. They differ from Jidou's,
 # so both can run at the same time.
@@ -7,7 +9,7 @@ name: tablesleuth
 
 x-backend: &backend
   build: .
-  image: tablesleuth-backend
+  image: ghcr.io/jamesbconner/tablesleuth-backend:${TABLESLEUTH_VERSION:-1.0.0}
   restart: unless-stopped
   # They need nothing but the network and a place for temporary files.
   read_only: true
@@ -125,7 +127,7 @@ services:
 
   frontend:
     build: ./frontend
-    image: tablesleuth-frontend
+    image: ghcr.io/jamesbconner/tablesleuth-frontend:${TABLESLEUTH_VERSION:-1.0.0}
     restart: unless-stopped
     # nginx starts as root, to open port 80 and then hand over to its own user.
     cap_drop: [ALL]

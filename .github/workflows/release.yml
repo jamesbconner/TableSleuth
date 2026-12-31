@@ -1,0 +1,152 @@
+name: Release
+
+# Builds the images on both kinds of processors and tries them there. For a version tag, those same
+# images are then published, tried again as a new user would, and announced.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - Dockerfile
+      - docker-compose.yml
+      - frontend/Dockerfile
+      - frontend/package-lock.json
+      - tests/smoke/quickstart.sh
+      - uv.lock
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/jamesbconner
+
+jobs:
+  build:
+    name: build and try (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tag, the version and the changelog agree
+        if: github.ref_type == 'tag'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep --fixed-strings --line-regexp "version = \"$version\"" pyproject.toml
+          grep --fixed-strings "## [$version]" CHANGELOG.md
+
+      - name: Build
+        env:
+          # Compose asks for it. The quickstart sets one of its own.
+          TABLESLEUTH_PASSWORD: not-used
+        run: docker compose build
+
+      - name: Follow the quickstart
+        run: bash tests/smoke/quickstart.sh
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Publish for this processor
+        if: github.ref_type == 'tag'
+        env:
+          TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in tablesleuth-backend tablesleuth-frontend; do
+            docker tag "$REGISTRY/$image:$version" "$REGISTRY/$image:$version-$ARCH"
+            docker push "$REGISTRY/$image:$version-$ARCH"
+          done
+
+  publish:
+    name: publish
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Join both processors under one name
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in tablesleuth-backend tablesleuth-frontend; do
+            name="$REGISTRY/$image"
+            docker buildx imagetools create --tag "$name:$version" \
+              "$name:$version-amd64" "$name:$version-arm64"
+          done
+
+  # A clean machine that isn't signed in. So this also fails when the images aren't public.
+  quickstart:
+    # Without a name: GitHub adds the runner to it, but would show the variable when this is skipped.
+    if: github.ref_type == 'tag'
+    needs: publish
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the images
+        env:
+          TABLESLEUTH_PASSWORD: not-used
+        run: docker compose pull
+
+      - name: Follow the quickstart
+        run: bash tests/smoke/quickstart.sh
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
+
+  announce:
+    name: announce
+    if: github.ref_type == 'tag'
+    needs: quickstart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only now, so that "latest" never names images that a new user couldn't start.
+      - name: Make this version the latest
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in tablesleuth-backend tablesleuth-frontend; do
+            docker buildx imagetools create --tag "$REGISTRY/$image:latest" "$REGISTRY/$image:$version"
+          done
+
+      - name: Create the release from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v start="## [$version]" 'index($0, start) == 1 { on = 1; next } /^## \[/ { on = 0 } on' \
+            CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "TableSleuth $version" --notes-file notes.md

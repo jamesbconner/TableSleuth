@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      TABLESLEUTH_VERSION: scanned
       # Compose asks for it, and nothing is started here.
       TABLESLEUTH_PASSWORD: not-used
     steps:
@@ -28,7 +29,7 @@ jobs:
       - name: Scan the backend
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
-          image: tablesleuth-backend
+          image: ghcr.io/jamesbconner/tablesleuth-backend:scanned
           only-fixed: true
           severity-cutoff: high
           output-format: table
@@ -36,7 +37,7 @@ jobs:
       - name: Scan the frontend
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
-          image: tablesleuth-frontend
+          image: ghcr.io/jamesbconner/tablesleuth-frontend:scanned
           only-fixed: true
           severity-cutoff: high
           output-format: table

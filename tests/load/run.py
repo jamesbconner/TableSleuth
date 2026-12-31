@@ -122,6 +122,17 @@ class Copy:
         return int(self.call("POST", f"/tables/{table_id}/inspections")["id"])
 
 
+def _backend_image() -> str:
+    """Return the name that docker-compose.yml gives to the backend's image."""
+    command = ("docker", "compose", "config", "--images", "api")
+    # Compose asks for a password, also when there is no .env.
+    environment = {**os.environ, "TABLESLEUTH_PASSWORD": API_KEY}
+    names = subprocess.run(
+        command, cwd=ROOT, env=environment, capture_output=True, text=True, check=True
+    ).stdout.split()
+    return next(name for name in names if "tablesleuth-backend" in name)
+
+
 def build(folder: Path, commits: int, files: int) -> None:
     """Build the tables in the backend's image, in memory, because that is far quicker."""
     archive = folder.parent / "tables.tar"
@@ -131,7 +142,7 @@ def build(folder: Path, commits: int, files: int) -> None:
             [
                 *("docker", "run", "--rm", "--user", "root", "--tmpfs", "/build:size=3g"),
                 *("--volume", f"{ROOT / 'tests' / 'load'}:/load:ro"),
-                *("tablesleuth-backend", "sh", "-c", script),
+                *(_backend_image(), "sh", "-c", script),
             ],
             stdout=output,
             check=True,

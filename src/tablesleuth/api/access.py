@@ -51,7 +51,9 @@ class AccessMiddleware:
                 await refuse(scope, receive, send, 403, "TableSleuth can only be used over HTTPS")
                 return
             if scope["path"] not in OPEN_PATHS and not self._is_known(connection):
-                await refuse(scope, receive, send, 401, "Sign in first")
+                wrong_key = connection.headers.get("x-api-key")
+                detail = "The API key is wrong" if wrong_key else "Sign in first"
+                await refuse(scope, receive, send, 401, detail)
                 return
         await self._app(scope, receive, send)
 
