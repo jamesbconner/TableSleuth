@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { FileDetails } from '@/components/ParquetFile'
+import { FileProfile } from '@/components/FileProfile'
 import { FileSample } from '@/components/FileSample'
 import { FolderList } from '@/components/ParquetFolder'
 import { Button } from '@/components/ui/Button'
@@ -66,6 +67,7 @@ function Found() {
       {!error && found?.kind === 'file' && (
         <>
           <FileDetails file={found} group={group} onChooseGroup={chooseGroup} />
+          <FileProfile key={`profile ${path}`} file={found} owner={owner} />
           <FileSample key={path} path={path} owner={owner} />
         </>
       )}

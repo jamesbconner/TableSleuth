@@ -5,7 +5,6 @@ from tablesleuth.services.samples.steps import (
     SAMPLE_TABLE,
     read_file_rows,
     read_table_rows,
-    start_file,
 )
 from tablesleuth.services.samples.store import get_sample
 
@@ -15,5 +14,4 @@ __all__ = [
     "get_sample",
     "read_file_rows",
     "read_table_rows",
-    "start_file",
 ]

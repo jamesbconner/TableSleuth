@@ -34,6 +34,7 @@ const FILE = {
   written_by: null,
   format_version: '2.6',
   footer_bytes: 200,
+  names: ['id'],
   row_groups: [],
   columns: [],
 }
@@ -82,6 +83,7 @@ function start({ request }: { request: Request }) {
 
 const server = setupServer(
   http.get('/api/tables/1', () => HttpResponse.json(TABLE)),
+  http.get('/api/parquet/profiles', () => HttpResponse.json({ columns: [], profiles: [] })),
   http.get('/api/tasks', () => HttpResponse.json(tasks)),
   http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
   http.get('/api/tables/1/snapshots/:version/files', () =>
@@ -227,7 +229,7 @@ test('a Parquet file is read with the settings of its catalog', async () => {
 
   finish()
   expect(await screen.findByText('Ann')).toBeInTheDocument()
-  expect(screen.getByText(/as they are stored/)).toBeInTheDocument()
+  expect(screen.getByText(/100 rows as they are stored/)).toBeInTheDocument()
 })
 
 test('rows of the same file with other settings are not shown', async () => {

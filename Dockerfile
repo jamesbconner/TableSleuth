@@ -11,7 +11,7 @@ COPY README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev
 # Built in, because a worker never downloads code while it runs.
-RUN DUCKDB_EXTENSIONS_DIR=/app/duckdb .venv/bin/python -m tablesleuth.services.samples.duck
+RUN DUCKDB_EXTENSIONS_DIR=/app/duckdb .venv/bin/python -m tablesleuth.services.queries.duck
 
 FROM python:3.14-slim
 RUN useradd --create-home appuser

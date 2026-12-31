@@ -38,6 +38,8 @@ class Description:
     rows: int
     written_by: str | None
     format_version: str
+    # Of the columns, without the fields inside them.
+    names: list[str]
     row_groups: list[RowGroup]
     columns: list[ParquetColumn]
 
@@ -229,6 +231,15 @@ def _describe_groups(metadata: pq.FileMetaData) -> list[RowGroup]:
     return found
 
 
+def _names(metadata: pq.FileMetaData) -> list[str]:
+    try:
+        return list(metadata.schema.to_arrow_schema().names)
+    except pa.ArrowException:
+        # It has a type that Arrow doesn't know. A name with a dot is cut off here.
+        paths = [metadata.schema.column(each).path for each in range(metadata.num_columns)]
+        return list(dict.fromkeys(path.split(".")[0] for path in paths))
+
+
 def describe(footer: bytes, group: int | None) -> Description:
     """Describe a file from its footer. PyArrow can end the process here, so use another one.
 
@@ -245,6 +256,7 @@ def describe(footer: bytes, group: int | None) -> Description:
         rows=metadata.num_rows,
         written_by=metadata.created_by or None,
         format_version=str(metadata.format_version),
+        names=_names(metadata),
         row_groups=_describe_groups(metadata),
         columns=_describe_columns(metadata, group) if known else [],
     )

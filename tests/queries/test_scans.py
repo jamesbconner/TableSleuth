@@ -18,7 +18,8 @@ from moto.server import ThreadedMotoServer
 
 from tablesleuth.schemas.tables import PathSource
 from tablesleuth.services.connections import ConnectionFailedError, catalogs
-from tablesleuth.services.samples import duck, scans
+from tablesleuth.services.queries import duck, scans
+from tablesleuth.services.samples import rows
 from tablesleuth.services.storage import LocationRules, aws, iceberg_io
 from tablesleuth.services.tables import check as check_module
 from tablesleuth.services.tables import open as open_module
@@ -56,7 +57,7 @@ async def _open(path):
 
 async def _read(scan):
     connection = duck.open_for(scan, scans.rules())
-    return await duck.run(connection, lambda opened: scans.read_rows(opened, scan))
+    return await duck.run(connection, lambda opened: rows.read_rows(opened, scan), 60)
 
 
 def _versions(name):
@@ -73,7 +74,7 @@ def _numbers(found, name):
 
 @pytest.mark.parametrize("name", READABLE)
 async def test_every_version_has_the_rows_that_spark_read(allow, monkeypatch, name):
-    monkeypatch.setattr(scans, "ROWS", 100_000)
+    monkeypatch.setattr(rows, "ROWS", 100_000)
     allow(TABLES)
     table = await _open(f"/fixtures/{name}")
     for version, answer in _versions(name).items():
@@ -85,7 +86,7 @@ async def test_no_more_rows_and_columns_than_wanted(allow, tmp_path, monkeypatch
     allow(tmp_path)
     table = pa.table({f"c{index}": range(150) for index in range(5)})
     pq.write_table(table, tmp_path / "a.parquet")
-    monkeypatch.setattr(scans, "COLUMNS", 3)
+    monkeypatch.setattr(rows, "COLUMNS", 3)
     found = await _read(scans.scan_file("/fixtures/a.parquet", None, None))
     assert _numbers(found, "c0") == list(range(100))
     assert ([column.name for column in found.columns], found.more_columns) == (
@@ -169,7 +170,7 @@ async def test_the_log_has_no_values(allow, tmp_path, caplog):
     allow(tmp_path)
     connection = duck.open_for(duck.Scan("", [], tmp_path.as_posix()), scans.rules())
     with pytest.raises(ConnectionFailedError, match="can't read these rows") as error:
-        await duck.run(connection, lambda opened: opened.execute("SELECT 'my value'::INTEGER"))
+        await duck.run(connection, lambda opened: opened.execute("SELECT 'my value'::INTEGER"), 60)
     assert "my value" not in f"{error.value} {caplog.text}"
     assert "ConversionException" in caplog.text
 

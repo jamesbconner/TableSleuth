@@ -14,6 +14,7 @@ from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.inspection.facts import Details, History, SnapshotFacts, VersionFacts
 from tablesleuth.services.inspection.schemas import (
     Change,
+    Column,
     Step,
     Version,
     compare,
@@ -292,6 +293,24 @@ async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
     schemas = {each.schema_id: each.fields for each in found}
     latest = (table.details or {}).get("schema_id")
     return trace(await _line(session, table), schemas, latest)
+
+
+async def get_columns(session: AsyncSession, snapshot: Snapshot) -> list[Column]:
+    """Return the columns of a snapshot, without the fields inside them.
+
+    Those of the newest schema, if this snapshot's was not read.
+    """
+    found = await session.scalar(
+        select(SchemaVersion.fields)
+        .where(
+            SchemaVersion.table_id == snapshot.table_id,
+            SchemaVersion.table_uuid == snapshot.table_uuid,
+        )
+        .order_by((SchemaVersion.schema_id == snapshot.schema_id).desc().nulls_last())
+        .order_by(SchemaVersion.schema_id.desc())
+        .limit(1)
+    )
+    return [each for each in list_columns(found or []) if each.parent is None]
 
 
 async def keep_files(session: AsyncSession, snapshots: Sequence[Snapshot]) -> list[Snapshot]:

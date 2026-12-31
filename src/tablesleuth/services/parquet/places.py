@@ -33,6 +33,7 @@ def _file(filesystem: FileSystem, info: FileInfo, path: str, group: int | None) 
         written_by=found.written_by,
         format_version=found.format_version,
         footer_bytes=len(footer),
+        names=found.names,
         row_groups=found.row_groups,
         columns=found.columns,
     )
