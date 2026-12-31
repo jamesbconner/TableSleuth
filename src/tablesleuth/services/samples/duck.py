@@ -157,8 +157,17 @@ def _explain(error: Exception) -> str:
     text = str(error)
     return next(
         (known for part, known in _BY_TEXT if part in text),
-        "DuckDB can't read these rows. The worker's log has the details",
+        "DuckDB can't read these rows",
     )
+
+
+def _for_log(error: Exception) -> str:
+    """Describe an error for the log, without values from the user's rows."""
+    kind = type(error).__name__
+    # These are about files. Others can repeat a value that could not be read.
+    if isinstance(error, (duckdb.IOException, duckdb.PermissionException)):
+        return " ".join(f"{kind}: {error}".split())
+    return kind
 
 
 async def run[T](
@@ -176,7 +185,7 @@ async def run[T](
     except TimeoutError:
         raise ConnectionFailedError(f"Stopped after {SECONDS:.0f} seconds") from None
     except Exception as exc:
-        logger.warning("DuckDB failed: %s", " ".join(f"{type(exc).__name__}: {exc}".split()))
+        logger.warning("DuckDB failed: %s", _for_log(exc))
         raise ConnectionFailedError(_explain(exc)) from None
     finally:
         while not running.done():

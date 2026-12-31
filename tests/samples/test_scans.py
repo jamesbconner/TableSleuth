@@ -162,7 +162,31 @@ async def test_what_is_not_a_whole_file(allow, tmp_path, caplog):
     with pytest.raises(ConnectionFailedError, match="can't read these rows") as error:
         await _read(scans.scan_file("/fixtures/secret-name.parquet", None, None))
     assert "secret-name" not in str(error.value)
-    assert "secret-name" in caplog.text
+    assert "DuckDB failed: Error" in caplog.text
+
+
+async def test_the_log_has_no_values(allow, tmp_path, caplog):
+    allow(tmp_path)
+    connection = duck.open_for(duck.Scan("", [], tmp_path.as_posix()), scans.rules())
+    with pytest.raises(ConnectionFailedError, match="can't read these rows") as error:
+        await duck.run(connection, lambda opened: opened.execute("SELECT 'my value'::INTEGER"))
+    assert "my value" not in f"{error.value} {caplog.text}"
+    assert "ConversionException" in caplog.text
+
+
+async def test_a_link_out_of_the_allowed_folders(allow, tmp_path):
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    rules = allow(lake)
+    pq.write_table(pa.table({"a": [1]}), tmp_path / "outside.parquet")
+    try:
+        (lake / "link.parquet").symlink_to(tmp_path / "outside.parquet")
+    except OSError:
+        pytest.skip("Windows needs extra rights to create links")
+    connection = duck.open_for(duck.Scan("", [], lake.as_posix()), rules)
+    with pytest.raises(duck.duckdb.PermissionException):
+        connection.execute("FROM read_parquet(?)", [(lake / "link.parquet").as_posix()])
+    connection.close()
 
 
 async def test_files_outside_the_folder_of_a_moved_table(allow):
