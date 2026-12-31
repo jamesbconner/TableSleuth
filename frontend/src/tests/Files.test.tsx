@@ -38,6 +38,7 @@ function file(name: string, changes: Partial<SnapshotFile> = {}): SnapshotFile {
   return {
     content: 'data',
     path: `s3://lake/orders/data/${name}`,
+    address: `s3://lake/orders/data/${name}`,
     applies_to: null,
     format: 'PARQUET',
     partition: [['day', '1']],
@@ -219,4 +220,13 @@ test('a table without an inspected version says so', async () => {
   )
   show()
   expect(await screen.findByText('No inspection has found this version.')).toBeInTheDocument()
+})
+
+test('a data file opens with the settings of its table', async () => {
+  found.files[1].address = null
+  show()
+  const links = await screen.findAllByRole('link', { name: /^data\// })
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '/parquet?path=s3%3A%2F%2Flake%2Forders%2Fdata%2Fa.parquet&table=1',
+  ])
 })

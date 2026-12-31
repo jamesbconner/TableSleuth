@@ -320,32 +320,14 @@ logger.debug("Executing query", extra={"query": query, "view": view_name})
 ### Test Structure
 
 ```python
-# tests/test_parquet_inspector.py
-import pytest
-from tablesleuth.services.parquet_service import ParquetInspector
+# tests/parquet/test_places.py
+from tablesleuth.services.parquet import places
 
 
-class TestParquetInspector:
-    """Tests for ParquetInspector service."""
-
-    def test_inspect_file_basic_metadata(self, test_parquet_file):
-        """Test that basic file metadata is extracted correctly."""
-        inspector = ParquetInspector()
-        info = inspector.inspect_file(test_parquet_file)
-
-        assert info.num_rows == 1000
-        assert info.num_row_groups == 1
-        assert info.num_columns == 5
-        assert info.file_size_bytes > 0
-
-    def test_inspect_file_missing_statistics(self, parquet_file_no_stats):
-        """Test that missing statistics are handled gracefully."""
-        inspector = ParquetInspector()
-        info = inspector.inspect_file(parquet_file_no_stats)
-
-        # Should handle missing stats gracefully
-        assert info.columns[0].null_count is None
-        assert info.columns[0].min_value is None
+async def test_a_file_is_described(folder):
+    pq.write_table(pa.table({"a": [1, 2, 3]}), folder / "a.parquet")
+    found = await places.look("/lake/a.parquet")
+    assert (found.kind, found.rows) == ("file", 3)
 ```
 
 ### Test Types

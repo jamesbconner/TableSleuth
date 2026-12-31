@@ -1,9 +1,11 @@
 """Searches, sorts and pages through the stored list of a snapshot's files."""
 
 import io
+import re
 from dataclasses import dataclass
 from functools import reduce
 from typing import Any, Final, Literal
+from urllib.parse import unquote
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -12,6 +14,8 @@ import pyarrow.parquet as pq
 from tablesleuth.services.inspection.facts import FILES
 
 SortColumn = Literal["path", "partition", "rows", "bytes"]
+
+_FULL: Final = re.compile(r"/|[a-z][a-z0-9+.-]*:/", re.IGNORECASE)
 
 # The partition as text, such as "day=2026-01-31/area is empty".
 _LABEL: Final = "partition_label"
@@ -108,3 +112,21 @@ def search(data: bytes, query: FileQuery) -> FilePage:
         bytes=size_of(found),
         files=found.take(order.slice(query.offset, query.limit)).to_pylist(),
     )
+
+
+def with_addresses(files: list[dict[str, Any]], report: dict[str, Any]) -> None:
+    """Add to each file where it can be opened, if it is a Parquet file.
+
+    Args:
+        files: Rows of a list.
+        report: What the last check of the table found.
+    """
+    delta, folder = report["format"] == "delta", (report.get("location") or "").rstrip("/")
+    for file in files:
+        path = file["path"]
+        if path is None or file["format"] != "PARQUET":
+            file["address"] = None
+            continue
+        # Delta encodes its paths once more than the names of the files, and leaves out the folder.
+        path = unquote(path) if delta else path
+        file["address"] = path if not delta or _FULL.match(path) else f"{folder}/{path}"

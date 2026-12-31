@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
+import { FilePath } from '@/components/FilePath'
 import { RunningTask } from '@/components/InspectionStatus'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -144,7 +145,7 @@ function Row({ file, table, search }: { file: SnapshotFile; table: LibraryTable;
           className="font-mono text-xs break-all text-gray-900 dark:text-gray-100"
           title={path ?? ''}
         >
-          {path ? shortPath(path, location) : 'In the table’s log'}
+          <FilePath file={file} table={table} />
         </span>
         {content !== 'data' && (
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">

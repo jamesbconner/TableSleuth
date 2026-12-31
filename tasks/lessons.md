@@ -37,3 +37,8 @@
 
 - **What happened:** CodeQL flagged an `assert` in a new test. I changed two others that looked likely and pushed, which cost another round of checks. The flagged line was a `pop()` further down.
 - **Rule:** Open the exact line and commit that a check names before changing anything. Keep calls that change something out of `assert`.
+
+## Run a test folder on its own after moving shared test files (2026-12-30)
+
+- **What happened:** I deleted the unused `tests/conftest.py`. Everything passed here, but GitHub runs `tests/db` alone, and without that file it could no longer import its neighbors.
+- **Rule:** After removing or moving a `conftest.py` or `__init__.py`, run the same commands as the workflow file, folder by folder.

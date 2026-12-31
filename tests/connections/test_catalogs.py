@@ -4,12 +4,14 @@ import json
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import boto3
 import pytest
 from moto import mock_aws
 from pyiceberg.catalog.sql import SqlCatalog
 
+from tablesleuth.schemas.tables import CatalogSource
 from tablesleuth.services import connections
 from tablesleuth.services.connections import (
     ConnectionFailedError,
@@ -20,6 +22,7 @@ from tablesleuth.services.connections import (
 )
 from tablesleuth.services.storage import LocationRules, ReadOnlyFileIO, aws
 
+ICEBERG = Path(__file__).resolve().parent.parent / "fixtures/tables/iceberg/v2_position_deletes"
 GLUE = "catalog:\n  lake:\n    type: glue\n"
 
 
@@ -91,6 +94,40 @@ async def test_glue_lists_only_iceberg_tables(catalog_file, aws_keys):
             await connections.list_tables("lake", ["missing"])
 
 
+async def test_glue_lists_folders_of_parquet_files(catalog_file, aws_keys):
+    catalog_file(GLUE + "  buckets:\n    type: sql\n    uri: sqlite:///none.db\n")
+    hive = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+    tables = {
+        "plain": ({}, hive),
+        "classified": ({"classification": "parquet"}, ""),
+        "from_spark": ({"spark.sql.sources.provider": "PARQUET"}, hive),
+        "iceberg": ({"table_type": "ICEBERG"}, hive),
+        "delta": ({"spark.sql.sources.provider": "delta"}, hive),
+        "hudi": ({}, "org.apache.hudi.hadoop.HoodieParquetInputFormat"),
+        "csv": ({"classification": "csv"}, "org.apache.hadoop.mapred.TextInputFormat"),
+    }
+    with mock_aws():
+        glue = boto3.client("glue", region_name="us-east-1")
+        glue.create_database(DatabaseInput={"Name": "sales"})
+        for name, (parameters, reader) in tables.items():
+            table = {
+                "Name": name,
+                "Parameters": parameters,
+                "StorageDescriptor": {"Location": f"s3://lake/{name}/", "InputFormat": reader},
+                "PartitionKeys": [{"Name": "day", "Type": "date"}] if name == "plain" else [],
+            }
+            glue.create_table(DatabaseName="sales", TableInput=table)
+        glue.create_table(DatabaseName="sales", TableInput={"Name": "view"})
+        found = await connections.list_hive_tables("lake", ["sales"])
+        with pytest.raises(NotFoundError):
+            await connections.list_hive_tables("lake", ["missing"])
+    assert [(each.name, each.location, each.partitioned_by) for each in found] == [
+        ("classified", "s3://lake/classified/", []),
+        ("from_spark", "s3://lake/from_spark/", []),
+        ("plain", "s3://lake/plain/", ["day"]),
+    ]
+
+
 async def test_glue_does_not_wait_for_minutes(catalog_file, aws_keys):
     catalog_file(GLUE)
     with catalogs.open_catalog("lake") as catalog:
@@ -139,6 +176,30 @@ async def test_a_sqlite_catalog_is_read_and_not_changed(sqlite):
         catalog.create_namespace("new")
     assert file.read_bytes() == before
     assert [each.name for each in file.parent.iterdir()] == [file.name]
+
+
+async def test_only_glue_has_hive_tables(sqlite):
+    assert await connections.list_hive_tables("local", ["dev"]) == []
+
+
+async def test_files_are_read_with_the_settings_of_their_catalog(catalog_file, server):
+    assert catalogs.open_reader(None).properties == {}
+    with pytest.raises(NotFoundError):
+        catalogs.open_reader("other")
+
+    source = CatalogSource(kind="catalog", catalog="server", namespace=["a"], table="t")
+    server["/v1/namespaces/a/tables/t"] = _refusal(404, "no")
+    with pytest.raises(NotFoundError, match="no longer has this table"):
+        catalogs.open_reader(None, source)
+    metadata = json.loads((ICEBERG / "metadata/v1.metadata.json").read_text(encoding="utf-8"))
+    server["/v1/namespaces/a/tables/t"] = (
+        200,
+        {"metadata": metadata, "config": {"s3.access-key-id": "for-this-table"}},
+    )
+    assert catalogs.open_reader(None, source).properties["s3.access-key-id"] == "for-this-table"
+
+    catalog_file(GLUE + "    s3.region: eu-west-1\n")
+    assert catalogs.open_reader("lake").properties["s3.region"] == "eu-west-1"
 
 
 async def test_other_files_are_refused(sqlite, tmp_path):

@@ -14,11 +14,10 @@ ALLOWED: dict[str, set[str]] = {
     "main": {"api", "config", "db", "services"},
     "api": {"config", "db", "schemas", "services"},
     "workers": {"config", "db", "schemas", "services"},
-    "services": {"config", "db", "models", "schemas", "utils"},
+    "services": {"config", "db", "models", "schemas"},
     "db": {"config"},
     "models": set(),
     "schemas": {"db"},
-    "utils": set(),
     "config": set(),
 }
 

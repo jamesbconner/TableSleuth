@@ -52,6 +52,7 @@ function file(change: ChangedFile['change'], path: string | null, more = {}): Ch
     change,
     content: 'data',
     path: path && `s3://lake/orders/${path}`,
+    address: null,
     applies_to: null,
     format: 'PARQUET',
     partition: [],

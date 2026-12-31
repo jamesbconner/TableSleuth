@@ -47,6 +47,7 @@ def test_failures_give_the_reason(client, monkeypatch, error, status):
     for name, path in (
         ("list_namespaces", "/api/catalogs/x/namespaces"),
         ("list_tables", "/api/catalogs/x/tables?namespace=a"),
+        ("list_hive_tables", "/api/catalogs/x/hive-tables?namespace=a"),
     ):
         _returns(monkeypatch, name, error)
         response = client.get(path)

@@ -136,7 +136,6 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 # Long literals: schema JSON, ARNs and example commands read better on one line.
 "tests/**" = ["E501"]
-"resources/examples/**" = ["C901", "E501"]
 
 [tool.ruff.format]
 quote-style = "double"

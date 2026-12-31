@@ -158,6 +158,7 @@ async def list_files(
 ) -> FilesOfSnapshot:
     """List the files of a snapshot, if they are stored. ``current`` is the current snapshot."""
     try:
+        table = await library.get_table(session, table_id)
         snapshot = await inspection.get_snapshot(session, table_id, snapshot_id)
     except NotFoundError as exc:
         raise http_error(exc) from None
@@ -167,6 +168,7 @@ async def list_files(
     else:
         wanted = inspection.FileQuery(**query.model_dump())
         page = await asyncio.to_thread(inspection.search, data, wanted)
+        inspection.with_addresses(page.files, table.report)
     return FilesOfSnapshot(
         snapshot=SnapshotInfo.model_validate(snapshot), stored=data is not None, **asdict(page)
     )
@@ -212,6 +214,8 @@ async def compare(
         files = await asyncio.to_thread(
             inspection.compare_files, old, new, query.change, query.limit, query.offset
         )
+        table = await library.get_table(session, table_id)
+        inspection.with_addresses(files.files, table.report)
     return TableComparison(
         before=SnapshotInfo.model_validate(before),
         after=SnapshotInfo.model_validate(after),

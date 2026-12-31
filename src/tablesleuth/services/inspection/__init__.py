@@ -1,7 +1,13 @@
 """Reads the history, schemas and files of a table, and keeps them."""
 
 from tablesleuth.services.inspection.comparisons import FileChange, compare_files
-from tablesleuth.services.inspection.file_lists import FilePage, FileQuery, SortColumn, search
+from tablesleuth.services.inspection.file_lists import (
+    FilePage,
+    FileQuery,
+    SortColumn,
+    search,
+    with_addresses,
+)
 from tablesleuth.services.inspection.steps import (
     INSPECT,
     LIST_FILES,
@@ -44,4 +50,5 @@ __all__ = [
     "read_older",
     "search",
     "start",
+    "with_addresses",
 ]

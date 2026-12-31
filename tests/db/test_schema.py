@@ -6,9 +6,9 @@ import pyarrow as pa
 import pytest
 from deltalake import CommitProperties, write_deltalake
 from sqlalchemy import select
-from tests.db.test_inspections import EXPECTED, _edit, _newest
 
 from tablesleuth.db import Snapshot
+from tests.db.test_inspections import EXPECTED, _edit, _newest
 
 BRANCHES = "iceberg/v2_branches"
 
