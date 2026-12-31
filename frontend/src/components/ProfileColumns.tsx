@@ -6,6 +6,7 @@ import { ProfileCard } from '@/components/ProfileCard'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { StartProfile } from '@/hooks/useProfile'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { isActive } from '@/hooks/useTasks'
 import { isLarge, type Download } from '@/utils/download'
 import { formatCount } from '@/utils/format'
@@ -84,6 +85,7 @@ interface Props {
 function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 'download'>) {
   const [chosen, setChosen] = useState<string[]>([])
   const [asking, setAsking] = useState(false)
+  const { button, close } = useReturnFocus()
 
   function begin() {
     setAsking(false)
@@ -104,10 +106,11 @@ function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 
         <LargeRead
           download={download}
           note="Parts of it can be read twice."
-          onDone={(go) => (go ? begin() : setAsking(false))}
+          onDone={(go) => (go ? begin() : close(() => setAsking(false)))}
         />
       ) : (
         <Button
+          ref={button}
           className="mt-3"
           disabled={chosen.length === 0 || start.isPending}
           onClick={() => (isLarge(download) ? setAsking(true) : begin())}

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { useLimits, useSaveLimits } from '@/hooks/useLimits'
 import { formatCount } from '@/utils/format'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const UNITS: Record<Limit['unit'], { label: string; size: number }> = {
@@ -155,10 +156,10 @@ export default function Limits() {
       <p className="mb-3 text-sm">
         <TextLink to="/">Dashboard</TextLink>
       </p>
-      <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Limits</h1>
+      <PageHeading title="Limits">Limits</PageHeading>
       <p className={`mt-1 max-w-prose ${NOTE}`}>
-        From when on something counts as a finding, for all tables. For a single table, dismiss the
-        finding instead.
+        How bad something has to be before it counts as a finding, for all tables. For a single
+        table, dismiss the finding instead.
       </p>
       {error && !limits && (
         <p role="alert" className={`mt-4 ${NOTE}`}>

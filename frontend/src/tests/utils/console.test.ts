@@ -1,3 +1,4 @@
+import { findingsCsv } from '@/utils/findingsCsv'
 import { expect, test } from 'vitest'
 import type { LibraryTable } from '@/api/types'
 import { nameFor, wrongNames } from '@/utils/consoleTables'
@@ -48,6 +49,47 @@ test('CSV has no formulas inside of a text either', () => {
   expect(written('x; ""=1+1;')).toBe(`"x;' """"=1+1;"`)
   expect(written('＝1+1')).toBe(`"'＝1+1"`)
   expect(written('cold, -5; a=b')).toBe('"cold, -5; a=b"')
+})
+
+test('findings as CSV have exact numbers, and name what was not checked', () => {
+  const time = '2026-12-30T12:00:00Z'
+  const text = findingsCsv('=sales', {
+    checked_at: time,
+    unchecked: [{ title: 'Unused files', reason: 'No permission' }],
+    findings: [
+      {
+        id: 1,
+        rule: 'small_files',
+        subject: '',
+        level: 'high',
+        state: 'dismissed',
+        content: {
+          title: 'Small files',
+          evidence: [
+            { label: 'Size', value: 1234567, unit: 'bytes' },
+            { label: 'Part', value: 0.29999, unit: 'percent' },
+            { label: 'Largest', value: '=day', unit: 'text' },
+          ],
+          limit: 'At least 10',
+          why: 'Slow.',
+          advice: 'Compact it.',
+          command: "CALL x('a', 1)",
+        },
+        note: '=1+1',
+        first_seen_at: time,
+        last_seen_at: time,
+        resolved_at: null,
+      },
+    ],
+  })
+  const [head, finding, unchecked, rest] = text.split('\r\n')
+  expect(head.split(',')).toHaveLength(14)
+  expect(finding).toBe(
+    `"'=sales",Small files,,dismissed,high,"Size: 1234567 bytes; Part: 29.999%; Largest: =day",` +
+      `At least 10,Slow.,Compact it.,"CALL x('a', 1)","'=1+1",${time},${time},`,
+  )
+  expect(unchecked).toBe(`"'=sales",Unused files,,not checked,,,,No permission,,,,,,`)
+  expect(rest).toBe('')
 })
 
 test('names of tables', () => {

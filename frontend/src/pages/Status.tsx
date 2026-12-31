@@ -1,6 +1,7 @@
 import { Connections } from '@/components/Connections'
 import { StatusRow } from '@/components/StatusRow'
 import { useSystemStatus } from '@/hooks/useSystemStatus'
+import { PageHeading } from '@/components/ui/PageHeading'
 
 const LABELS = { database: 'Database', redis: 'Redis', worker: 'Background worker' }
 
@@ -11,7 +12,7 @@ export default function Status() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Status</h1>
+      <PageHeading title="Status">Status</PageHeading>
       <dl className="card mt-4 divide-y" aria-live="polite">
         {isPending && <StatusRow name="API" state="checking" text="Checking…" />}
         {error && <StatusRow name="API" state="failed" text="Not reachable" />}

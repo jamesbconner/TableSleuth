@@ -59,7 +59,7 @@ In the real application, with S3's delays imitated:
    - Images scanned in CI, a content security policy for the pages, and passwords that aren't the default
      one when the app is opened to a network.
    - The read-only AWS policy stays a recommendation that was not tried for real (decision 3).
-4. [ ] **Accessibility, interface review and export**
+4. [x] **Accessibility, interface review and export**
    - Findings as a CSV file (decision 4), with the same protection against formulas as the console's.
    - Every page by keyboard only, in both themes, and with an automatic check that stays in the tests.
    - Wording, empty pages and error messages read as a newcomer would.

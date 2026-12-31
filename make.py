@@ -4,6 +4,7 @@ Run one with ``uv run python make.py <command>``, or without a command to see th
 """
 
 import io
+import itertools
 import json
 import os
 import shutil
@@ -163,10 +164,16 @@ def _in_postgres(script: str, **pipes: Any) -> int:
     return subprocess.run(command, cwd=ROOT, check=False, **pipes).returncode
 
 
+def _new_file(folder: Path, name: str) -> Path:
+    """Return a file that doesn't exist yet, because a backup must never replace another one."""
+    names = itertools.chain([name], (f"{name}-{number}" for number in itertools.count(2)))
+    return next(file for each in names if not (file := folder / f"{each}.dump").exists())
+
+
 def _back_up() -> Path:
     """Write a copy of the database, and return its file once it is known to be whole."""
     BACKUPS.mkdir(exist_ok=True)
-    file = BACKUPS / f"tablesleuth-{datetime.now():%Y-%m-%d-%H%M%S}.dump"
+    file = _new_file(BACKUPS, f"tablesleuth-{datetime.now():%Y-%m-%d-%H%M%S}")
     unfinished = file.with_suffix(".unfinished")
     dump = 'pg_dump --format=custom --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"'
     with unfinished.open("wb") as output:

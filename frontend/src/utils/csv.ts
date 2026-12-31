@@ -19,13 +19,19 @@ function cell(value: string | null): string {
 }
 
 /** Rows as CSV, with the names of the columns first. */
+export function csvOf(names: string[], rows: (string | null)[][]): string {
+  return [names, ...rows].map((row) => `${row.map(cell).join(',')}\r\n`).join('')
+}
+
+/** What a query returned, as CSV. */
 export function toCsv({ columns, rows }: Pick<Sample, 'columns' | 'rows'>): string {
   const shown = rows.map((row) =>
     row.map((value, index) => (columns[index].can_show ? value : 'not shown')),
   )
-  return [columns.map((column) => column.name), ...shown]
-    .map((row) => `${row.map(cell).join(',')}\r\n`)
-    .join('')
+  return csvOf(
+    columns.map((column) => column.name),
+    shown,
+  )
 }
 
 /** Lets the browser save a text as a file. */

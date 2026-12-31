@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { TextLink } from '@/components/ui/TextLink'
+import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { useSpeedChoice, useSpeedTests } from '@/hooks/useSpeed'
 import { isActive } from '@/hooks/useTasks'
 import { downloadOf, isLarge } from '@/utils/download'
@@ -36,6 +37,7 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
   const [comparison, setComparison] = useState<Comparison>('=')
   const [value, setValue] = useState('')
   const [asking, setAsking] = useState(false)
+  const { button, close } = useReturnFocus()
   const kind = tests.kinds.find((each) => each.name === name) ?? tests.kinds[0]
   const both = before.bytes === null || after.bytes === null ? null : before.bytes + after.bytes
   const download = downloadOf(table, both === null ? null : both * tests.runs)
@@ -105,7 +107,7 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
             </>
           )}
           {!asking && (
-            <Button type="submit" disabled={start.isPending}>
+            <Button ref={button} type="submit" disabled={start.isPending}>
               Run the test
             </Button>
           )}
@@ -119,7 +121,7 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
         <LargeRead
           download={download}
           note={`That is every file, ${tests.runs} times.`}
-          onDone={(go) => (go ? begin() : setAsking(false))}
+          onDone={(go) => (go ? begin() : close(() => setAsking(false)))}
         />
       )}
       {start.error && (

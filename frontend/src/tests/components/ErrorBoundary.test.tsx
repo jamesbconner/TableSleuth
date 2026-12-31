@@ -43,8 +43,9 @@ describe('ErrorBoundary', () => {
         <Boom message="boom" />
       </ErrorBoundary>,
     )
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    expect(screen.getByText('boom')).toBeInTheDocument()
+    expect(screen.getByText('This page stopped working')).toBeInTheDocument()
+    // The browser's own words help nobody here, and are in the console.
+    expect(screen.queryByText(/boom/)).not.toBeInTheDocument()
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -73,6 +74,6 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     )
     expect(reload).not.toHaveBeenCalled()
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+    expect(screen.getByText('This page stopped working')).toBeInTheDocument()
   })
 })
