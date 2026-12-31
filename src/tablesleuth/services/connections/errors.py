@@ -81,6 +81,13 @@ _BY_TEXT: Final = [
 ]
 
 
+def on_one_line(text: str) -> str:
+    """Return a text for the log, where names from outside must not fake lines."""
+    # The second step would replace line breaks too, but CodeQL only knows the first one.
+    text = text.replace("\r\n", " ").replace("\n", " ")
+    return "".join(each if each.isprintable() else " " for each in text)
+
+
 def explain(error: Exception) -> str:
     """Return what the user should know about an error."""
     if isinstance(error, (ConnectionFailedError, LocationError)):

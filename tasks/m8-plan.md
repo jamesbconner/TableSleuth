@@ -54,11 +54,11 @@ In the real application, with S3's delays imitated:
    - Old tasks are removed by themselves, after a time that you can change (decision 1).
    - `make.py backup` and `make.py restore`, tried with a real restore into an empty database, also from an
      older version of the app.
-3. [ ] **Security review**
+3. [x] **Security review**
    - Credentials, paths, errors, logs and the SQL console, each attacked on purpose.
    - Images scanned in CI, a content security policy for the pages, and passwords that aren't the default
      one when the app is opened to a network.
-   - The read-only AWS policy tried for real, if the user has created it by then (decision 3).
+   - The read-only AWS policy stays a recommendation that was not tried for real (decision 3).
 4. [ ] **Accessibility, interface review and export**
    - Findings as a CSV file (decision 4), with the same protection against formulas as the console's.
    - Every page by keyboard only, in both themes, and with an automatic check that stays in the tests.

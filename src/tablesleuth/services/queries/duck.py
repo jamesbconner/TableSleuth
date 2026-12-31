@@ -13,7 +13,7 @@ from pyiceberg.typedef import Properties
 
 from tablesleuth.config import settings
 from tablesleuth.services.connections import ConnectionFailedError
-from tablesleuth.services.connections.errors import NO_PERMISSION, explain
+from tablesleuth.services.connections.errors import NO_PERMISSION, explain, on_one_line
 from tablesleuth.services.storage import LocationRules
 from tablesleuth.services.storage.aws import bucket_region, s3_defaults, without_empty
 
@@ -251,7 +251,7 @@ def _for_log(error: Exception) -> str:
     kind = type(error).__name__
     # These are about files. Others can repeat a value that could not be read.
     if isinstance(error, (duckdb.IOException, duckdb.PermissionException)):
-        return " ".join(f"{kind}: {error}".split())
+        return on_one_line(f"{kind}: {error}")
     return kind
 
 

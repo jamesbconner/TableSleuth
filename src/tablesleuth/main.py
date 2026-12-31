@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tablesleuth import __version__
-from tablesleuth.api import websocket
+from tablesleuth.api import docs, invalid, websocket
 from tablesleuth.api.api_key import ApiKeyMiddleware
 from tablesleuth.api.origin import SameOriginMiddleware
 from tablesleuth.api.routes import (
@@ -57,7 +57,7 @@ def create_app() -> FastAPI:
         title="TableSleuth",
         version=__version__,
         lifespan=lifespan,
-        docs_url="/api/docs",
+        docs_url=None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
@@ -70,6 +70,8 @@ def create_app() -> FastAPI:
         allowed_hosts=[host.strip() for host in settings.allowed_hosts.split(",")],
         www_redirect=False,
     )
+    invalid.add_to(app)
+    app.include_router(docs.router, prefix="/api")
     app.include_router(console.router, prefix="/api")
     app.include_router(findings.router, prefix="/api")
     app.include_router(limits.router, prefix="/api")

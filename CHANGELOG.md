@@ -42,6 +42,8 @@ Work towards 1.0, a web application that runs in Docker.
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Commands to back up and restore the database
+- The pages only load what TableSleuth serves itself, and the containers run with fewer rights
+- Opening the app to other computers needs a database password of your own
 - Records of finished tasks are removed after 90 days (`TASKS_KEPT_DAYS`)
 - Optional API key (`TABLESLEUTH_API_KEY`)
 - Background tasks with live progress, a log and cancelling, and a Tasks page

@@ -1,9 +1,14 @@
 """Application settings, read from environment variables or a ``.env`` file."""
 
 import re
+from typing import Final, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_THIS_COMPUTER: Final = {"localhost", "127.0.0.1", "[::1]"}
+# It is in the public code, so everyone knows it.
+_KNOWN_PASSWORD: Final = "tablesleuth_dev_password"
 
 
 class Settings(BaseSettings):
@@ -49,6 +54,16 @@ class Settings(BaseSettings):
         if key.get_secret_value() and not re.fullmatch(r"[\w-]{16,}", key.get_secret_value(), re.A):
             raise ValueError("use at least 16 letters, digits, dashes or underscores")
         return key
+
+    @model_validator(mode="after")
+    def _own_password_on_a_network(self) -> Self:
+        names = {host.strip() for host in self.allowed_hosts.split(",")}
+        if names - _THIS_COMPUTER and _KNOWN_PASSWORD in self.database_url:
+            raise ValueError(
+                "ALLOWED_HOSTS opens the app to other computers, so POSTGRES_PASSWORD must not be "
+                "the default one. The README says how to change it"
+            )
+        return self
 
 
 settings = Settings()

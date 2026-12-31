@@ -1,12 +1,22 @@
+# What the pages may load: only what is served here. The page with the API's documentation sends a
+# policy of its own, and a browser would apply both.
+map $request_uri $page_policy {
+    ~^/api/ "";
+    default "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+}
+
 server {
     listen 80;
+    server_tokens off;
     root /usr/share/nginx/html;
 
     gzip on;
     gzip_types text/css application/json application/javascript image/svg+xml;
     gzip_min_length 1000;
 
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Content-Security-Policy $page_policy always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
 
     # The address is in a variable so nginx looks it up again when the API container is replaced,

@@ -102,7 +102,8 @@ async def _stop(*running: asyncio.Future[Any]) -> None:
 
 
 async def _run(task_id: int, work: Work) -> None:
-    engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+    # See db/session.py.
+    engine = create_async_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with sessions() as session:

@@ -322,12 +322,12 @@ async def test_signing_needs_credentials(server, aws_keys, monkeypatch):
 
 async def test_nothing_can_fake_a_line_in_the_log(caplog):
     def fail():
-        raise ValueError("a\nb")
+        raise ValueError("a\nb\x1b[2J\u2028")
 
     with pytest.raises(ConnectionFailedError):
         await run.call("x\r\ny", fail)
     assert len(caplog.records) == 1
-    assert not {"\r", "\n"} & set(caplog.records[0].getMessage())
+    assert caplog.records[0].getMessage().isprintable()
 
 
 async def test_every_call_has_a_limit(monkeypatch):

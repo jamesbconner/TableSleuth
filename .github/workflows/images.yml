@@ -1,0 +1,39 @@
+name: Images
+
+on:
+  pull_request:
+    branches: [main]
+  # Also without changes here, because new problems become known.
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: scan images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the images
+        run: docker compose build
+
+      # Only what an update would fix. What needs a newer Python than ours has to wait for it.
+      - name: Scan the backend
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: tablesleuth-backend
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
+
+      - name: Scan the frontend
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: tablesleuth-frontend
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
