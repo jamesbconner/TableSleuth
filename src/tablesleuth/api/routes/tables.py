@@ -13,11 +13,15 @@ from tablesleuth.api.errors import QUEUE_UNAVAILABLE, http_error
 from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
 from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.inspections import (
+    ColumnInfo,
     FileSearch,
     FilesOfSnapshot,
     InspectionInfo,
+    SchemaStep,
     SnapshotInfo,
     SnapshotPage,
+    TableDetails,
+    TableSchema,
 )
 from tablesleuth.schemas.tables import LibraryTable, TableChanges, TableSource
 from tablesleuth.schemas.task import TaskSummary
@@ -113,6 +117,29 @@ async def list_snapshots(
         raise http_error(exc) from None
     return SnapshotPage(
         total=total, unread=unread, snapshots=[SnapshotInfo.model_validate(each) for each in found]
+    )
+
+
+@router.get("/{table_id}/details")
+async def get_details(session: Session, table_id: int) -> TableDetails | None:
+    """Return a table's branches, properties and layout, or nothing before its first inspection."""
+    try:
+        table = await library.get_table(session, table_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    return TableDetails.model_validate(table.details) if table.details else None
+
+
+@router.get("/{table_id}/schema")
+async def get_schema(session: Session, table_id: int) -> TableSchema:
+    """Return a table's columns, and how they changed in the versions that lead to this one."""
+    try:
+        steps = await inspection.get_schema_steps(session, table_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    return TableSchema(
+        columns=[ColumnInfo.model_validate(each) for each in steps[-1].columns] if steps else [],
+        steps=[SchemaStep.model_validate(each) for each in reversed(steps)],
     )
 
 

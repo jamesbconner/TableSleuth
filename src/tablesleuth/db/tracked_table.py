@@ -23,6 +23,9 @@ class TrackedTable(Base):
     # From the last check that could open the table.
     report: Mapped[dict[str, Any]] = mapped_column(JSONB)
     reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # What the last inspection found besides snapshots, schemas and files: see Details in
+    # services/inspection/facts.py. Empty before the first one.
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # Why the latest check could not open it. Empty again after one that could.
     check_error: Mapped[str | None] = mapped_column(Text)
     # When a check last found another table under the same name.

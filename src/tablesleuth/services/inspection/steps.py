@@ -17,7 +17,7 @@ from tablesleuth.services import library, tasks
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.inspection import delta, iceberg, store
-from tablesleuth.services.inspection.facts import History, pack
+from tablesleuth.services.inspection.facts import Details, History, pack
 from tablesleuth.services.tables import OpenDelta, OpenTable, open_table
 
 INSPECT: Final = "inspect"
@@ -120,6 +120,11 @@ async def _keep_history(run: _Run, history: History) -> int:
     return new
 
 
+async def _keep_details(run: _Run, details: Details | None) -> None:
+    async with run.sessions() as session:
+        await store.save_details(session, run.entry, details)
+
+
 async def _read_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> tuple[int, bytes]:
     if isinstance(table, OpenDelta):
         await run.reporter.progress(0, 0, "Listing files")
@@ -189,6 +194,7 @@ async def _delta_history(run: _Run, table: OpenDelta) -> History:
 async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
     history = await _delta_history(run, table)
     new = await _keep_history(run, history)
+    await _keep_details(run, await asyncio.to_thread(delta.read_details, table.table))
     missing = []
     async with run.sessions() as session:
         unread = await store.without_totals(session, run.entry)
@@ -204,6 +210,7 @@ async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
 async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     history = await asyncio.to_thread(iceberg.read_history, table)
     new = await _keep_history(run, history)
+    await _keep_details(run, iceberg.read_details(table))
     if history.current is None:
         return _Outcome(None, new, [])
     missing = await _keep_current_files(run, table, history.current)
@@ -229,6 +236,7 @@ async def inspect(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[
     entry, opened = await _open(sessions, task_id, reporter)
     run = _Run(sessions, entry, reporter)
     if opened.table is None:
+        await _keep_details(run, None)
         outcome = _Outcome(None, 0, opened.report.problems)
         result = "unreadable"
     else:

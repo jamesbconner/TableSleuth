@@ -1,0 +1,52 @@
+{
+  "iceberg/v2_branches": {
+    "rows": 300,
+    "sum_id": 54850,
+    "snapshots": [
+      {
+        "id": "7399605467759271696",
+        "operation": "append",
+        "rows": 100,
+        "sum_id": 4950
+      },
+      {
+        "id": "3345778031235111544",
+        "operation": "append",
+        "rows": 200,
+        "sum_id": 19900
+      },
+      {
+        "id": "8499950142135246728",
+        "operation": "append",
+        "rows": 250,
+        "sum_id": 31125
+      },
+      {
+        "id": "2461504070314071166",
+        "operation": "append",
+        "rows": 300,
+        "sum_id": 54850
+      }
+    ],
+    "files_by_content": {
+      "0": 3
+    },
+    "refs": [
+      {
+        "name": "audit",
+        "type": "BRANCH",
+        "snapshot_id": "8499950142135246728"
+      },
+      {
+        "name": "first load",
+        "type": "TAG",
+        "snapshot_id": "7399605467759271696"
+      },
+      {
+        "name": "main",
+        "type": "BRANCH",
+        "snapshot_id": "2461504070314071166"
+      }
+    ]
+  }
+}

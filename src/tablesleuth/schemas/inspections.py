@@ -95,3 +95,78 @@ class FilesOfSnapshot(BaseModel):
     total: int = Field(description="Entries that the search found")
     bytes: int = Field(description="Their size")
     files: list[FileInfo]
+
+
+class RefInfo(BaseModel):
+    """A branch or tag. The table's own settings apply to what is empty."""
+
+    name: str
+    kind: Literal["branch", "tag"]
+    snapshot_id: str
+    max_age_ms: int | None = Field(description="How long it is kept itself")
+    min_snapshots: int | None = Field(description="How many snapshots of a branch are kept")
+    max_snapshot_age_ms: int | None = Field(description="How long they are kept")
+
+
+class TableDetails(BaseModel):
+    """What the table said about itself at the last inspection."""
+
+    refs: list[RefInfo]
+    properties: dict[str, str] = Field(description="Without anything that looks like a secret")
+    partitioned_by: list[str]
+    sorted_by: list[str]
+
+
+class ColumnInfo(BaseModel):
+    """One column, or one field inside a nested column."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    path: str
+    type: str
+    required: bool
+    comment: str | None
+    default: str | None
+
+
+class SchemaChange(BaseModel):
+    """One difference between two schemas."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: Literal[
+        "added",
+        "dropped",
+        "renamed",
+        "type",
+        "required",
+        "optional",
+        "comment",
+        "default",
+        "reordered",
+    ]
+    column: str | None
+    before: str | None
+    after: str | None
+
+
+class SchemaStep(BaseModel):
+    """A point in a table's history where its schema changed."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    when: Literal["first", "oldest", "in", "by", "after"] = Field(
+        description="first: the table's first version. oldest: the oldest whose schema is known. "
+        "in: this version has the change. by: some versions just before it were not read. "
+        "after: some time after this version, the last with a known schema"
+    )
+    snapshot_id: str | None
+    committed_at: datetime | None
+    changes: list[SchemaChange]
+
+
+class TableSchema(BaseModel):
+    """A table's columns now, and how they changed."""
+
+    columns: list[ColumnInfo]
+    steps: list[SchemaStep] = Field(description="Newest first")

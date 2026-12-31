@@ -1,6 +1,6 @@
 """Write the M0 test tables with Spark and record what Spark reads back.
 
-Usage: make_fixtures.py iceberg|delta|iceberg-features|delta-features. They can run at the same time.
+Usage: make_fixtures.py GROUP, one of those at the end of this file. They can run at the same time.
 
 Runs inside the Spark container. Output goes to /fixtures: one folder per table
 plus expected-<group>.json, which the DuckDB checks compare against.
@@ -306,11 +306,45 @@ def make_delta_partitions() -> None:
     expected["delta/partitioned"]["partitions"] = [row.asDict() for row in found.collect()]
 
 
+def make_iceberg_branches() -> None:
+    t = "ice.iceberg.v2_branches"
+    sql(
+        f"CREATE TABLE {t} (id BIGINT, address STRUCT<city: STRING, zip: INT>, "
+        "tags ARRAY<STRUCT<name: STRING>>) USING iceberg PARTITIONED BY (truncate(100, id)) "
+        "TBLPROPERTIES ('format-version'='2', 'comment'='Made for tests')"
+    )
+    values = (
+        "SELECT id, named_struct('city', 'Oslo', 'zip', 1) AS address, "
+        "array(named_struct('name', 'a')) AS tags{extra} FROM range({lo}, {hi}, 1, 1)"
+    )
+    sql(f"INSERT INTO {t} {values.format(extra='', lo=0, hi=100)}")
+    sql(f"ALTER TABLE {t} CREATE TAG `first load` RETAIN 365 DAYS")
+    sql(f"ALTER TABLE {t} ADD COLUMN note STRING COMMENT 'Free text'")
+    sql(f"INSERT INTO {t} {values.format(extra=', NULL', lo=100, hi=200)}")
+    sql(
+        f"ALTER TABLE {t} CREATE BRANCH audit RETAIN 30 DAYS "
+        "WITH SNAPSHOT RETENTION 3 SNAPSHOTS 7 DAYS"
+    )
+    sql(f"INSERT INTO {t}.branch_audit {values.format(extra=', NULL', lo=200, hi=250)}")
+    # The schema is now the first one again, and Iceberg gives it the same number.
+    sql(f"ALTER TABLE {t} DROP COLUMN note")
+    sql(f"INSERT INTO {t} {values.format(extra='', lo=300, hi=400)}")
+    # A change that no snapshot has yet.
+    sql(f"ALTER TABLE {t} ALTER COLUMN address.zip TYPE BIGINT")
+    sql(f"ALTER TABLE {t} RENAME COLUMN address.city TO town")
+    record_iceberg("v2_branches")
+    expected["iceberg/v2_branches"]["refs"] = [
+        {"name": r.name, "type": r.type, "snapshot_id": str(r.snapshot_id)}
+        for r in sql(f"SELECT * FROM {t}.refs ORDER BY name").collect()
+    ]
+
+
 GROUP = sys.argv[1]
 {
     "iceberg": make_iceberg,
     "delta": make_delta,
     "iceberg-features": make_iceberg_features,
+    "iceberg-branches": make_iceberg_branches,
     "delta-features": make_delta_features,
     "delta-partitions": make_delta_partitions,
 }[GROUP]()

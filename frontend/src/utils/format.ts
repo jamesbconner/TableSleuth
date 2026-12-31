@@ -19,3 +19,18 @@ export function formatBytes(value: number | null | undefined): string {
   }
   return `${SIZE.format(size)} ${UNITS[unit]}`
 }
+
+const TIMES: [ms: number, name: string][] = [
+  [86_400_000, 'day'],
+  [3_600_000, 'hour'],
+  [60_000, 'minute'],
+  [1000, 'second'],
+  [1, 'millisecond'],
+]
+
+/** A length of time, in the largest unit that needs no fraction. */
+export function formatDuration(ms: number): string {
+  const [size, name] = TIMES.find(([each]) => ms % each === 0) ?? TIMES[TIMES.length - 1]
+  const count = ms / size
+  return `${NUMBER.format(count)} ${name}${count === 1 ? '' : 's'}`
+}
