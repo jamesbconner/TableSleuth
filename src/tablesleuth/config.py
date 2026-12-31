@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # What each DuckDB query may use, such as "1GB". A worker runs CELERY_CONCURRENCY at once.
     duckdb_memory_limit: str = "1GB"
     duckdb_threads: int = Field(default=4, ge=1)
+    # Whether people may run SQL of their own. Off, because the app has no login.
+    sql_console: bool = False
     # Where DuckDB's extensions are, or empty for its own place in the user's folder.
     duckdb_extensions_dir: str = ""
     # When set, the API needs this key in an X-API-Key header. nginx adds it for the browser.

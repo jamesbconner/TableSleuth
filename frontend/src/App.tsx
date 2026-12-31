@@ -13,6 +13,7 @@ const Tables = lazy(() => import('@/pages/Tables'))
 const AddTable = lazy(() => import('@/pages/AddTable'))
 const TableDetail = lazy(() => import('@/pages/TableDetail'))
 const ParquetFiles = lazy(() => import('@/pages/ParquetFiles'))
+const Sql = lazy(() => import('@/pages/Sql'))
 const Tasks = lazy(() => import('@/pages/Tasks'))
 
 const queryClient = new QueryClient({
@@ -33,6 +34,7 @@ export default function App() {
                 <Route path="/tables/add" element={<AddTable />} />
                 <Route path="/tables/:id/:section?" element={<TableDetail />} />
                 <Route path="/parquet" element={<ParquetFiles />} />
+                <Route path="/sql" element={<Sql />} />
                 <Route path="/tasks" element={<Tasks />} />
                 <Route path="/status" element={<Status />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

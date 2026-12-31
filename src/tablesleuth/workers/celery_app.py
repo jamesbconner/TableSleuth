@@ -8,6 +8,7 @@ celery_app = Celery(
     "tablesleuth",
     broker=settings.redis_url,
     include=[
+        "tablesleuth.workers.console",
         "tablesleuth.workers.diagnostics",
         "tablesleuth.workers.inspection",
         "tablesleuth.workers.profiles",

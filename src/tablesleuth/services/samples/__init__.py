@@ -1,5 +1,6 @@
 """Reads a few rows of a table or Parquet file, only when the user asks for them."""
 
+from tablesleuth.services.samples.rows import texts_of
 from tablesleuth.services.samples.steps import (
     SAMPLE_FILE,
     SAMPLE_TABLE,
@@ -14,4 +15,5 @@ __all__ = [
     "get_sample",
     "read_file_rows",
     "read_table_rows",
+    "texts_of",
 ]

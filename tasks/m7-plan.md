@@ -60,7 +60,7 @@ Reading only. The numbers for S3 are from eight Iceberg tables in the library.
 1. [x] **Trends,** on the History page
 2. [x] **Unused files of Iceberg tables.** Tested with files planted in the test tables, against Spark's answer.
 3. [x] **Iceberg v3 readiness.** New test table that was upgraded.
-4. [ ] **SQL console.** The list of refused queries is its main test.
+4. [x] **SQL console.** The list of refused queries is its main test.
 
 ## Decisions
 

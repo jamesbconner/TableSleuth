@@ -118,11 +118,18 @@ async def _open(
     sessions: Sessions, task_id: int, reporter: Reporter
 ) -> tuple[TrackedTable, OpenTable]:
     """Open the table that a task is about, and keep the result of checking it."""
-    await reporter.progress(0, 0, "Opening the table")
     async with sessions() as session:
         table_id = (await tasks.get_task(session, task_id)).table_id
-        if table_id is None:
-            raise NotFoundError("This task has no table")
+    if table_id is None:
+        raise NotFoundError("This task has no table")
+    return await _open_table(sessions, table_id, reporter)
+
+
+async def _open_table(
+    sessions: Sessions, table_id: int, reporter: Reporter
+) -> tuple[TrackedTable, OpenTable]:
+    await reporter.progress(0, 0, "Opening the table")
+    async with sessions() as session:
         source = read_source((await library.get_table(session, table_id)).source)
     try:
         opened = await open_table(source)
@@ -424,16 +431,31 @@ async def open_snapshots(
         ConnectionFailedError: The table can't be reached.
         NotFoundError: The table is gone, can't be read, or no longer has this snapshot.
     """
-    entry, opened = await _open(sessions, task_id, reporter)
+    async with sessions() as session:
+        task = await tasks.get_task(session, task_id)
+    if task.table_id is None:
+        raise NotFoundError("This task has no table")
+    ids = [task.arguments[name] for name in names]
+    return *await open_versions(sessions, task.table_id, ids, reporter), ids
+
+
+async def open_versions(
+    sessions: Sessions, table_id: int, snapshot_ids: Sequence[str], reporter: Reporter
+) -> tuple[TrackedTable, Table | OpenDelta]:
+    """Open a table in the library, and make sure that it is the one with these snapshots.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached.
+        NotFoundError: The table is gone, can't be read, or no longer has these snapshots.
+    """
+    entry, opened = await _open_table(sessions, table_id, reporter)
     if opened.table is None:
         raise NotFoundError(". ".join(opened.report.problems))
     async with sessions() as session:
-        given = (await tasks.get_task(session, task_id)).arguments
-        ids = [given[name] for name in names]
         known = await store.known_snapshots(session, entry)
-        if any(each not in known for each in ids):
-            raise NotFoundError("Another table has this place now, so this snapshot is gone")
-    return entry, opened.table, ids
+    if any(each not in known for each in snapshot_ids):
+        raise NotFoundError("Another table has this place now, so this snapshot is gone")
+    return entry, opened.table
 
 
 async def open_snapshot(
