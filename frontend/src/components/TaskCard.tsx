@@ -1,38 +1,24 @@
 import clsx from 'clsx'
 import { useId, useState } from 'react'
 import type { Task, TaskEvent } from '@/api/types'
-import { useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
+import { isActive, useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
 import { Badge, type Tone } from './ui/Badge'
 import { Button } from './ui/Button'
+import { ProgressBar } from './ui/ProgressBar'
+import { TextLink } from './ui/TextLink'
 
-const TYPE_LABELS: Record<string, string> = { test: 'Test task' }
+const TYPE_LABELS: Record<string, string> = {
+  test: 'Test task',
+  inspect: 'Inspection',
+  read_older_versions: 'Older versions',
+}
 
-const STATUS: Record<Task['status'], { label: string; tone: Tone; bar: string }> = {
-  pending: {
-    label: 'Waiting',
-    tone: 'neutral',
-    bar: 'bg-gray-400',
-  },
-  running: {
-    label: 'Running',
-    tone: 'ocean',
-    bar: 'bg-[var(--color-ocean-500)]',
-  },
-  completed: {
-    label: 'Completed',
-    tone: 'seafoam',
-    bar: 'bg-[var(--color-seafoam-500)]',
-  },
-  failed: {
-    label: 'Failed',
-    tone: 'ember',
-    bar: 'bg-[var(--color-ember-500)]',
-  },
-  cancelled: {
-    label: 'Cancelled',
-    tone: 'neutral',
-    bar: 'bg-gray-400',
-  },
+const STATUS: Record<Task['status'], { label: string; tone: Tone }> = {
+  pending: { label: 'Waiting', tone: 'neutral' },
+  running: { label: 'Running', tone: 'ocean' },
+  completed: { label: 'Completed', tone: 'seafoam' },
+  failed: { label: 'Failed', tone: 'ember' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 }
 
 const LEVELS: Record<TaskEvent['level'], string> = {
@@ -70,7 +56,7 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
 
   const label = TYPE_LABELS[task.task_type] ?? task.task_type
   const status = STATUS[task.status]
-  const active = task.status === 'pending' || task.status === 'running'
+  const active = isActive(task)
   const error = cancel.error ?? remove.error
 
   return (
@@ -79,6 +65,11 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
         <h2 className="font-medium text-gray-900 dark:text-gray-100">
           {label} <span className="font-normal text-gray-500 dark:text-gray-400">#{task.id}</span>
         </h2>
+        {task.table_id !== null && (
+          <TextLink to={`/tables/${task.table_id}`} className="min-w-0 break-words">
+            {task.table_name}
+          </TextLink>
+        )}
         <Badge tone={status.tone}>{status.label}</Badge>
         <div className="ml-auto flex gap-1">
           <Button
@@ -109,22 +100,12 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
         </div>
       </div>
 
-      {task.progress_total > 0 && (
-        <progress
-          aria-label={`${label} ${task.id} progress`}
-          value={task.progress_current}
-          max={task.progress_total}
-          className="sr-only"
-        />
-      )}
-      {task.progress_total > 0 && (
-        <div aria-hidden className="mt-2 h-1.5 rounded-full bg-gray-200 dark:bg-gray-800">
-          <div
-            className={clsx('h-full rounded-full transition-[width] duration-300', status.bar)}
-            style={{ width: `${(100 * task.progress_current) / task.progress_total}%` }}
-          />
-        </div>
-      )}
+      <ProgressBar
+        label={`${label} ${task.id} progress`}
+        value={task.progress_current}
+        max={task.progress_total}
+        tone={status.tone}
+      />
 
       <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
         {task.progress_message && `${task.progress_message} · `}

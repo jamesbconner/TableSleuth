@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { LibraryTable, MaintenanceStatus, TableSource } from '@/api/types'
 import AddTable from '@/pages/AddTable'
 import TableDetail from '@/pages/TableDetail'
@@ -44,6 +44,11 @@ function source(name: string): TableSource {
 
 let library: LibraryTable[]
 const server = setupServer(
+  http.get('/api/tasks', () => HttpResponse.json([])),
+  http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
+  http.get('/api/tables/1/snapshots', () =>
+    HttpResponse.json({ total: 0, unread: 0, snapshots: [] }),
+  ),
   http.get('/api/catalogs', () => HttpResponse.json([])),
   http.get('/api/tables', () => HttpResponse.json(library)),
   http.get('/api/tables/1', () =>
@@ -71,9 +76,18 @@ const server = setupServer(
 
 beforeAll(() => server.listen())
 beforeEach(() => {
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      close() {}
+    },
+  )
   library = [table()]
 })
-afterEach(() => server.resetHandlers())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  server.resetHandlers()
+})
 afterAll(() => server.close())
 
 function show(address: string) {
@@ -112,7 +126,7 @@ test('the list shows what is known, and the filter goes in the address', async (
   expect(orders.getByText('Unknown')).toBeInTheDocument()
   expect(orders.getByText('Readable')).toBeInTheDocument()
   expect(screen.getByText('With limits')).toBeInTheDocument()
-  expect(screen.getByText('Check failed')).toBeInTheDocument()
+  expect(screen.getByText('Can’t be opened')).toBeInTheDocument()
 
   const filter = screen.getByRole('searchbox', { name: 'Filter tables' })
   fireEvent.change(filter, { target: { value: 'DELTA' } })
@@ -261,14 +275,9 @@ test('a table in S3 Tables shows how its maintenance is going', async () => {
     replicas: [],
     problems: ['The storage class could not be read: No permission'],
   }
-  let asked = 0
   server.use(
     http.get('/api/catalogs', () => HttpResponse.json([{ name: 'lake', kind: 's3tables' }])),
-    http.get('/api/tables/1/maintenance', () => {
-      asked += 1
-      return HttpResponse.json(status)
-    }),
-    http.post('/api/tables/1/check', () => HttpResponse.json(library[0])),
+    http.get('/api/tables/1/maintenance', () => HttpResponse.json(status)),
   )
   show('/tables/1')
   const section = within(await screen.findByRole('region', { name: 'Maintenance by AWS' }))
@@ -281,9 +290,6 @@ test('a table in S3 Tables shows how its maintenance is going', async () => {
   expect(section.getByText('None')).toBeInTheDocument()
   expect(section.getByText(/could not be read: No permission/)).toBeInTheDocument()
   expect(section.getByText(/^Not available/)).toBeInTheDocument()
-
-  fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
-  await waitFor(() => expect(asked).toBe(2))
 })
 
 test('tables in other catalogs have no maintenance section', async () => {
@@ -319,16 +325,11 @@ test('an unreadable table says why, without empty numbers', async () => {
   expect(screen.queryByText('Features in use')).not.toBeInTheDocument()
 })
 
-test('a check that fails keeps the earlier report and says so', async () => {
-  server.use(
-    http.post('/api/tables/1/check', () =>
-      HttpResponse.json({ ...library[0], check_error: 'Not reachable' }),
-    ),
-  )
+test('a table that can no longer be opened keeps the earlier report and says so', async () => {
+  library = [table({ check_error: 'Not reachable' })]
   show('/tables/1')
-  fireEvent.click(await screen.findByRole('button', { name: 'Check again' }))
-  expect(await screen.findByText('Check failed')).toBeInTheDocument()
-  expect(screen.getByText(/The latest check failed: Not reachable/)).toBeInTheDocument()
+  expect(await screen.findByText('Can’t be opened')).toBeInTheDocument()
+  expect(screen.getByText(/could not be opened: Not reachable/)).toBeInTheDocument()
   expect(screen.getByText('2,520')).toBeInTheDocument()
 })
 

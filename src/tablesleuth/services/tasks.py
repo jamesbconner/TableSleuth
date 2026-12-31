@@ -59,15 +59,19 @@ async def _change(
     return True
 
 
-async def list_tasks(session: AsyncSession, limit: int) -> Sequence[BackgroundTask]:
-    """Return the newest tasks first, without their logs."""
-    tasks = await session.scalars(
+async def list_tasks(
+    session: AsyncSession, limit: int, table_id: int | None = None
+) -> Sequence[BackgroundTask]:
+    """Return the newest tasks first, without their logs. Of all tables, or of one."""
+    query = (
         select(BackgroundTask)
         .options(defer(BackgroundTask.event_log, raiseload=True))
         .order_by(BackgroundTask.id.desc())
         .limit(limit)
     )
-    return tasks.all()
+    if table_id is not None:
+        query = query.where(BackgroundTask.table_id == table_id)
+    return (await session.scalars(query)).all()
 
 
 async def get_task(session: AsyncSession, task_id: int) -> BackgroundTask:

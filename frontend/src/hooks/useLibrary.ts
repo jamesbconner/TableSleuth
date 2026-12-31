@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '@/api/client'
 import type { LibraryTable, MaintenanceStatus, TableSource } from '@/api/types'
 
-const TABLES_KEY = ['library']
+export const TABLES_KEY = ['library']
 
 export function useTables() {
   return useQuery({ queryKey: TABLES_KEY, queryFn: () => api.get<LibraryTable[]>('/tables') })
@@ -76,28 +76,16 @@ export function useAddTables() {
   return { progress, failures, start, stop }
 }
 
-function maintenanceKey(id: number) {
-  return [...TABLES_KEY, id, 'maintenance']
-}
-
 /** How AWS's maintenance is going, for a table in S3 Tables. */
 export function useMaintenance(id: number, enabled: boolean) {
   return useQuery({
-    queryKey: maintenanceKey(id),
+    queryKey: [...TABLES_KEY, id, 'maintenance'],
     queryFn: () => api.get<MaintenanceStatus>(`/tables/${id}/maintenance`),
     enabled,
     // Each time takes several requests to AWS.
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
-  })
-}
-
-export function useCheckTable(id: number) {
-  const queryClient = useQueryClient()
-  return useTableChange(() => {
-    void queryClient.invalidateQueries({ queryKey: maintenanceKey(id) })
-    return api.post<LibraryTable>(`/tables/${id}/check`)
   })
 }
 

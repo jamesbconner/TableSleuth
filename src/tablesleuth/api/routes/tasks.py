@@ -18,10 +18,12 @@ NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "There is no such task")
 
 @router.get("", response_model=list[TaskSummary])
 async def list_tasks(
-    session: Session, limit: Annotated[int, Query(ge=1, le=200)] = 50
+    session: Session,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    table_id: Annotated[int | None, Query(description="Only the tasks of this table")] = None,
 ) -> Sequence[BackgroundTask]:
     """List the newest tasks first."""
-    return await tasks.list_tasks(session, limit)
+    return await tasks.list_tasks(session, limit, table_id)
 
 
 @router.post("/test", response_model=TaskSummary, status_code=status.HTTP_202_ACCEPTED)

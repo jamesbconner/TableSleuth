@@ -103,7 +103,7 @@ delta-rs 1.7.0 gets three cases wrong. Two of them give no error:
 - [x] **1. Tasks.** What a task is about, one active task per table, and noticing lost workers.
 - [x] **2. Iceberg.** The four database tables, and the inspection of Iceberg tables, with the API.
 - [x] **3. Delta.** The same for Delta, with totals for the newest 100 versions and older ones on request.
-- [ ] **4. Pages.** Inspect, progress, History, partial results, and inspecting when a table is added.
+- [x] **4. Pages.** Inspect, progress, History, partial results, and inspecting when a table is added.
 
 2 and 3 are tested against Spark's answers for every snapshot and version. The 0.6 code for reading
 history (`iceberg_metadata_service.py`, `formats/`) goes once M4's comparison no longer needs it as a
