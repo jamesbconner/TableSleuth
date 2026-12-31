@@ -71,7 +71,12 @@ async def test_history_and_files_match_spark(client, tables, table_ids, inspect,
     contents = Counter(file["content"] for file in listed)
     by_content = {"0": "data", "2": "equality deletes"}
     by_content["1"] = "deletion vector" if "deletion_vectors" in name else "position deletes"
-    assert contents == {by_content[key]: n for key, n in answer["files_by_content"].items()}
+    spark_contents = {by_content[key]: n for key, n in answer["files_by_content"].items()}
+    if name == "iceberg/v3_upgraded":
+        # Only the file with a new delete got a deletion vector.
+        assert answer["delete_files"] == ["PARQUET", "PUFFIN"]
+        spark_contents = {"data": 2, "position deletes": 1, "deletion vector": 1}
+    assert contents == spark_contents
     assert files == len({file["path"] for file in listed})
     current = page["snapshots"][0]
     assert current["data_files"] == contents["data"]

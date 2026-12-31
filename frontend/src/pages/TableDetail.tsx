@@ -16,6 +16,7 @@ import { Schema } from '@/components/Schema'
 import { Speed } from '@/components/Speed'
 import { TableTabs } from '@/components/TableTabs'
 import { UnusedFiles } from '@/components/UnusedFiles'
+import { Version3 } from '@/components/Version3'
 import { Button } from '@/components/ui/Button'
 import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
@@ -38,6 +39,7 @@ const SECTIONS = [
   'profile',
   'speed',
   'unused',
+  'version-3',
   'compare',
 ]
 const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
@@ -114,6 +116,16 @@ function Report({ table }: { table: LibraryTable }) {
         {FORMATS[report.format]}
         {report.format_version && `, ${report.format === 'iceberg' ? 'version ' : ''}`}
         {report.format_version}
+        {report.format === 'iceberg' && report.format_version && !unreadable && (
+          <>
+            {'. '}
+            <TextLink to={`/tables/${table.id}/version-3`}>
+              {report.format_version === '3'
+                ? 'Which engines can read it'
+                : 'What version 3 would change'}
+            </TextLink>
+          </>
+        )}
       </Fact>
       <Fact name={source.kind === 'catalog' ? 'In the catalog' : 'Path'}>
         <span className={clsx(source.kind === 'path' && 'font-mono')}>{sourceAddress(source)}</span>
@@ -189,6 +201,8 @@ function Section({ table, tasks, last, inspecting }: SectionProps) {
       return <Speed table={table} testing={tasks.testing} />
     case 'unused':
       return <UnusedFiles table={table} task={tasks.unused} />
+    case 'version-3':
+      return <Version3 id={table.id} />
     case 'compare':
       return <Compare table={table} listing={tasks.listing} />
   }

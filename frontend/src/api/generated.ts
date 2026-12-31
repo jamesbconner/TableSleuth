@@ -792,6 +792,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/version-3": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version 3
+         * @description Return what version 3 means for an Iceberg table, or nothing before its inspection.
+         */
+        get: operations["get_version_3_api_tables__table_id__version_3_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1050,6 +1070,41 @@ export interface components {
             changes: components["schemas"]["RecentChangeInfo"][];
             /** Not Checked */
             not_checked: components["schemas"]["NotCheckedInfo"][];
+        };
+        /**
+         * Engine
+         * @description What a program can do with version 3, by its own documentation.
+         */
+        Engine: {
+            /** Name */
+            name: string;
+            /**
+             * Support
+             * @enum {string}
+             */
+            support: "yes" | "partly" | "no";
+            /**
+             * Since
+             * @description From which release on
+             */
+            since: string | null;
+            /** Limits */
+            limits: string[];
+            /**
+             * Here
+             * @description What that means for this table
+             */
+            here: string[];
+            /**
+             * May Have Written
+             * @description Whether it could be one of the table's writers
+             */
+            may_have_written: boolean;
+            /**
+             * Source
+             * @description The address of the documentation
+             */
+            source: string;
         };
         /**
          * EvidenceInfo
@@ -2637,6 +2692,65 @@ export interface components {
              */
             other_values: number | null;
         };
+        /**
+         * Version3
+         * @description What version 3 would change for a table, or what it means now.
+         */
+        Version3: {
+            /** Format Version */
+            format_version: number;
+            /**
+             * Position Deletes
+             * @description Empty when the table doesn't say
+             */
+            position_deletes: number | null;
+            /**
+             * Equality Deletes
+             * @description Empty when the table doesn't say
+             */
+            equality_deletes: number | null;
+            /**
+             * Writers
+             * @description The latest first
+             */
+            writers: components["schemas"]["Writer"][];
+            /** Engines */
+            engines: components["schemas"]["Engine"][];
+            /**
+             * Checked On
+             * Format: date
+             * @description When the documentation was read
+             */
+            checked_on: string;
+            /**
+             * Command
+             * @description Upgrades the table in Spark
+             */
+            command: string | null;
+        };
+        /**
+         * Writer
+         * @description A program that wrote some of a table's versions.
+         */
+        Writer: {
+            /**
+             * Name
+             * @description Empty when the versions don't say
+             */
+            name: string | null;
+            /**
+             * Library
+             * @description The version of Iceberg's own library, if it used that
+             */
+            library: string | null;
+            /** Versions */
+            versions: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4160,6 +4274,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_3_api_tables__table_id__version_3_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version3"] | null;
                 };
             };
             /** @description Validation Error */

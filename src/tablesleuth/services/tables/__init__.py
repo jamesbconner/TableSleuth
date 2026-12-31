@@ -6,6 +6,7 @@ from tablesleuth.services.tables.check import (
     count_delta,
     open_table,
     summary_total,
+    writer_of,
 )
 from tablesleuth.services.tables.delta_log import (
     commits_since_checkpoint,
@@ -24,4 +25,5 @@ __all__ = [
     "read_clustering",
     "read_commit",
     "summary_total",
+    "writer_of",
 ]
