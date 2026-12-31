@@ -1,7 +1,7 @@
 # Tests
 
     uv run pytest                      # everything
-    uv run pytest tests/iceberg -v     # one folder
+    uv run pytest tests/parquet -v     # one folder
 
 | Folder | Contents |
 |---|---|

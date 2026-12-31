@@ -23,6 +23,8 @@ Work towards 1.0, a web application that runs in Docker.
   and each column with its type, limits, nulls, size, compression and encodings
 - Up to 100 rows of any version of a table, without the deleted ones, or of a Parquet file, read by
   DuckDB only when asked for and kept for an hour
+- Speed tests: the same query on two versions of a table, several times each, with the files, data and
+  requests that it needed
 - Profiles of the columns you choose, for any version of a table or a Parquet file: nulls, different
   values, limits, average, quartiles, spread and the most common values, kept for a week
 - Findings for every table: small files, partitions that are too small or uneven, and deleted rows that

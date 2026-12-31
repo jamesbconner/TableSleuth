@@ -1,20 +1,18 @@
 import { useState } from 'react'
 import type { ColumnProfile, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
+import { LargeRead } from '@/components/LargeRead'
 import { ProfileCard } from '@/components/ProfileCard'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { StartProfile } from '@/hooks/useProfile'
 import { isActive } from '@/hooks/useTasks'
-import { formatBytes, formatCount } from '@/utils/format'
+import { isLarge, type Download } from '@/utils/download'
+import { formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
 const AT_ONCE = 20
-const ASK_ABOVE_BYTES = 1_000_000_000
-
-/** The most that has to be downloaded from S3, or null when it is somewhere else. */
-export type Download = number | 'unknown' | null
 
 interface Column {
   name: string
@@ -83,29 +81,9 @@ interface Props {
   download: Download
 }
 
-function LargeRead({ download, onDone }: { download: Download; onDone: (go: boolean) => void }) {
-  return (
-    <div className="card mt-3 flex flex-wrap items-center gap-2 px-4 py-3 text-sm">
-      <p className="flex-1 basis-64 text-gray-900 dark:text-gray-100">
-        {typeof download === 'number'
-          ? `This reads up to ${formatBytes(download)}`
-          : 'This reads a table of unknown size'}{' '}
-        from S3, and parts of it can be read twice. AWS charges for data that leaves its region.
-      </p>
-      <Button autoFocus onClick={() => onDone(true)}>
-        Read it
-      </Button>
-      <Button variant="quiet" onClick={() => onDone(false)}>
-        Don’t read
-      </Button>
-    </div>
-  )
-}
-
 function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 'download'>) {
   const [chosen, setChosen] = useState<string[]>([])
   const [asking, setAsking] = useState(false)
-  const large = download === 'unknown' || (download !== null && download > ASK_ABOVE_BYTES)
 
   function begin() {
     setAsking(false)
@@ -123,12 +101,16 @@ function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 
         }}
       />
       {asking ? (
-        <LargeRead download={download} onDone={(go) => (go ? begin() : setAsking(false))} />
+        <LargeRead
+          download={download}
+          note="Parts of it can be read twice."
+          onDone={(go) => (go ? begin() : setAsking(false))}
+        />
       ) : (
         <Button
           className="mt-3"
           disabled={chosen.length === 0 || start.isPending}
-          onClick={() => (large ? setAsking(true) : begin())}
+          onClick={() => (isLarge(download) ? setAsking(true) : begin())}
         >
           {chosen.length < 2
             ? 'Profile the column'

@@ -13,6 +13,7 @@ import { ResultBadge } from '@/components/ResultBadge'
 import { Profile } from '@/components/Profile'
 import { Sample } from '@/components/Sample'
 import { Schema } from '@/components/Schema'
+import { Speed } from '@/components/Speed'
 import { TableTabs } from '@/components/TableTabs'
 import { Button } from '@/components/ui/Button'
 import { Fact } from '@/components/ui/Fact'
@@ -27,7 +28,7 @@ import { sourceAddress } from '@/utils/source'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
-const SECTIONS = ['findings', 'history', 'files', 'schema', 'sample', 'profile', 'compare']
+const SECTIONS = ['findings', 'history', 'files', 'schema', 'sample', 'profile', 'speed', 'compare']
 const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
 
 function RenameForm({ table, onDone }: { table: LibraryTable; onDone: () => void }) {
@@ -173,6 +174,8 @@ function Section({ table, tasks, last, inspecting }: SectionProps) {
       return <Sample table={table} sampling={tasks.sampling} inspecting={inspecting} />
     case 'profile':
       return <Profile table={table} profiling={tasks.profiling} inspecting={inspecting} />
+    case 'speed':
+      return <Speed table={table} testing={tasks.testing} />
     case 'compare':
       return <Compare table={table} listing={tasks.listing} />
   }

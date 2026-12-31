@@ -48,7 +48,6 @@ a key. It doesn't protect the web app, which adds the key by itself.
 | `src/tablesleuth/workers/` | Background tasks, run by Celery |
 | `src/tablesleuth/db/`, `alembic/` | PostgreSQL tables and migrations |
 | `src/tablesleuth/services/` | Parquet, Iceberg and Delta analysis, file discovery, S3 and local storage |
-| `src/tablesleuth/models/` | The data those services return |
 | `tests/fixtures/tables/` | Iceberg and Delta test tables, with the answers Spark gave for them |
 | `PRODUCT.md`, `DESIGN.md` | What TableSleuth is for, and how it looks |
 | `config/` | Your catalogs. Ignored by Git |

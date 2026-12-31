@@ -12,11 +12,13 @@ import type {
 import { RunningTask } from '@/components/InspectionStatus'
 import { FilePath } from '@/components/FilePath'
 import { SchemaChanges } from '@/components/SchemaChanges'
+import { TwoVersions } from '@/components/TwoVersions'
 import { Badge, type Tone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
 import { CHANGES_PAGE, useComparison, usePrepareComparison } from '@/hooks/useComparison'
 import { isActive } from '@/hooks/useTasks'
+import { speedAddress } from '@/utils/compare'
 import { KINDS, kindName, shortPath } from '@/utils/files'
 import { formatBytes, formatCount } from '@/utils/format'
 
@@ -78,28 +80,6 @@ function Totals({ before, after }: { before: Snapshot; after: Snapshot }) {
         ))}
       </tbody>
     </table>
-  )
-}
-
-function Version({ id, name, snapshot }: { id: number; name: string; snapshot: Snapshot }) {
-  const { snapshot_id: version, committed_at: time } = snapshot
-  return (
-    <div className="min-w-0 px-4 py-3 text-sm sm:flex-1">
-      <dt className="text-xs text-gray-600 dark:text-gray-400">{name}</dt>
-      <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <TextLink
-          to={`/tables/${id}/files?version=${version}`}
-          className="font-mono text-xs break-all"
-        >
-          {version}
-        </TextLink>
-        {snapshot.is_current && <Badge tone="ocean">Current</Badge>}
-        <span className="basis-full text-xs text-gray-600 dark:text-gray-400">
-          {snapshot.operation ?? 'Unknown'},{' '}
-          <time dateTime={time}>{new Date(time).toLocaleString()}</time>
-        </span>
-      </dd>
-    </div>
   )
 }
 
@@ -340,10 +320,12 @@ export function Compare({ table, listing }: Props) {
         <h2 id="compare" className={HEADING}>
           What changed
         </h2>
-        <dl className="card mt-3 divide-y sm:flex sm:divide-x sm:divide-y-0">
-          <Version id={table.id} name="Before" snapshot={data.before} />
-          <Version id={table.id} name="After" snapshot={data.after} />
-        </dl>
+        <TwoVersions id={table.id} before={data.before} after={data.after} />
+        <p className={`mt-3 ${NOTE}`}>
+          <TextLink to={speedAddress(table.id, before, after)}>
+            Test which is faster to read
+          </TextLink>
+        </p>
         <Totals before={data.before} after={data.after} />
       </section>
       <section className="mt-6" aria-labelledby="schema">

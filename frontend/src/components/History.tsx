@@ -7,7 +7,7 @@ import { TextLink } from '@/components/ui/TextLink'
 import { useReadOlder, useSnapshots } from '@/hooks/useInspection'
 import { useDetails } from '@/hooks/useSchema'
 import { isActive } from '@/hooks/useTasks'
-import { compareAddress } from '@/utils/compare'
+import { compareAddress, speedAddress } from '@/utils/compare'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'mt-1 text-sm text-gray-600 dark:text-gray-400'
@@ -135,9 +135,12 @@ function SnapshotTable({ id, snapshots, names }: SnapshotTableProps) {
           className="card sticky top-2 z-10 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-gray-700 dark:text-gray-300"
         >
           {before ? (
-            <TextLink to={compareAddress(id, before, after)}>
-              Compare the two chosen {names}
-            </TextLink>
+            <>
+              <TextLink to={compareAddress(id, before, after)}>
+                Compare the two chosen {names}
+              </TextLink>
+              <TextLink to={speedAddress(id, before, after)}>Test their speed</TextLink>
+            </>
           ) : (
             `Choose another ${names.slice(0, -1)} to compare with.`
           )}

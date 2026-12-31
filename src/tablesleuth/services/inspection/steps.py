@@ -390,10 +390,16 @@ async def read_older(sessions: Sessions, task_id: int, reporter: Reporter) -> di
     return {"versions": await _keep_versions(run, opened.table, versions)}
 
 
-async def open_snapshot(
-    sessions: Sessions, task_id: int, reporter: Reporter
-) -> tuple[TrackedTable, Table | OpenDelta, str]:
-    """Open the table that a task is about, and return it with the snapshot that the task names.
+async def open_snapshots(
+    sessions: Sessions, task_id: int, reporter: Reporter, *names: str
+) -> tuple[TrackedTable, Table | OpenDelta, list[str]]:
+    """Open the table that a task is about, and return it with snapshots that the task names.
+
+    Args:
+        sessions: Opens database sessions.
+        task_id: The task.
+        reporter: Told what is going on.
+        names: The task's arguments that hold the ids.
 
     Raises:
         ConnectionFailedError: The table can't be reached.
@@ -403,10 +409,20 @@ async def open_snapshot(
     if opened.table is None:
         raise NotFoundError(". ".join(opened.report.problems))
     async with sessions() as session:
-        snapshot_id = (await tasks.get_task(session, task_id)).arguments["snapshot_id"]
-        if snapshot_id not in await store.known_snapshots(session, entry):
+        given = (await tasks.get_task(session, task_id)).arguments
+        ids = [given[name] for name in names]
+        known = await store.known_snapshots(session, entry)
+        if any(each not in known for each in ids):
             raise NotFoundError("Another table has this place now, so this snapshot is gone")
-    return entry, opened.table, snapshot_id
+    return entry, opened.table, ids
+
+
+async def open_snapshot(
+    sessions: Sessions, task_id: int, reporter: Reporter
+) -> tuple[TrackedTable, Table | OpenDelta, str]:
+    """Do the same for a task about one snapshot. See ``open_snapshots``."""
+    entry, table, [snapshot_id] = await open_snapshots(sessions, task_id, reporter, "snapshot_id")
+    return entry, table, snapshot_id
 
 
 async def list_files(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:

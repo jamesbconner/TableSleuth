@@ -1,22 +1,33 @@
-"""Reads rows with DuckDB, for samples and profiles."""
+"""Reads rows with DuckDB, for samples, profiles and speed tests."""
 
 from tablesleuth.services.queries.duck import Scan, quote_name, run, shorten
 from tablesleuth.services.queries.subjects import (
+    Report,
     TooLongError,
     open_scan,
     scan_file_of,
     scan_table_of,
+    scan_versions_of,
     start_file,
+    work_on,
 )
+from tablesleuth.services.queries.types import NUMBER, TIME, WHOLE, is_simple
 
 __all__ = [
+    "NUMBER",
+    "TIME",
+    "WHOLE",
+    "Report",
     "Scan",
     "TooLongError",
+    "is_simple",
     "open_scan",
     "quote_name",
     "run",
     "scan_file_of",
     "scan_table_of",
+    "scan_versions_of",
     "shorten",
     "start_file",
+    "work_on",
 ]

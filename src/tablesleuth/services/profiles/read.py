@@ -5,8 +5,7 @@ the most common values are counted for one column at a time, because that needs 
 """
 
 import math
-import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -15,7 +14,16 @@ import duckdb
 
 from tablesleuth.schemas.profiles import Bin, ColumnProfile, ValueCount
 from tablesleuth.services.connections import ConnectionFailedError
-from tablesleuth.services.queries import Scan, quote_name, shorten
+from tablesleuth.services.queries import (
+    NUMBER,
+    TIME,
+    WHOLE,
+    Report,
+    Scan,
+    is_simple,
+    quote_name,
+    shorten,
+)
 
 BINS: Final = 20
 TOP: Final = 10
@@ -23,16 +31,7 @@ TOP: Final = 10
 # later. DuckDB also has an estimate of the most common values, but it named wrong ones.
 COUNTED: Final = 1_000_000
 
-_WHOLE: Final = re.compile(r"U?(TINY|SMALL|BIG|HUGE)INT|U?INTEGER")
-_NUMBER: Final = re.compile(rf"{_WHOLE.pattern}|FLOAT|DOUBLE|DECIMAL\(\d+,\d+\)")
-_TIME: Final = re.compile(r"DATE|TIMESTAMP(_S|_MS|_NS| WITH TIME ZONE| WITHOUT TIME ZONE)?")
-_OTHER: Final = re.compile(
-    r"VARCHAR|BOOLEAN|UUID|BLOB|TIME( WITH TIME ZONE)?|ENUM\(.*\)", re.DOTALL
-)
 _DAY: Final = 86_400.0
-
-# Told how many steps are done, of how many.
-Report = Callable[[int, int], None]
 
 
 @dataclass(frozen=True)
@@ -46,22 +45,22 @@ class _Column:
 
     @property
     def is_number(self) -> bool:
-        return _NUMBER.fullmatch(self.type) is not None
+        return NUMBER.fullmatch(self.type) is not None
 
     @property
     def has_range(self) -> bool:
-        return self.is_number or _TIME.fullmatch(self.type) is not None
+        return self.is_number or TIME.fullmatch(self.type) is not None
 
     @property
     def is_simple(self) -> bool:
-        return self.has_range or _OTHER.fullmatch(self.type) is not None
+        return is_simple(self.type)
 
     @property
     def step(self) -> float:
         """The smallest difference between two values, or 0 if there is none."""
         if self.type == "DATE":
             return _DAY
-        return 1.0 if _WHOLE.fullmatch(self.type) else 0.0
+        return 1.0 if WHOLE.fullmatch(self.type) else 0.0
 
     @property
     def as_number(self) -> str:
