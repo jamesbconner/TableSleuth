@@ -5,17 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TableSleuth</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <script>
-      // Apply a saved dark-mode preference before paint, to avoid a flash of
-      // light mode for returning visitors. Kept in sync with the
-      // 'tablesleuth.colorScheme' key read by ThemeProvider (src/stores/theme.tsx).
-      try {
-        if (JSON.parse(localStorage.getItem('tablesleuth.colorScheme')) === 'dark') {
-          document.documentElement.classList.add('dark')
-          document.documentElement.style.colorScheme = 'dark'
-        }
-      } catch {}
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

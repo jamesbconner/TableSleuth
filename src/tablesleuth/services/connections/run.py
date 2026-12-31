@@ -10,6 +10,7 @@ from tablesleuth.services.connections.errors import (
     ConnectionFailedError,
     NotFoundError,
     explain,
+    on_one_line,
 )
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,5 @@ async def call[T](name: str, function: Callable[[], T], seconds: float | None = 
         raise
     except Exception as exc:
         # Names come from the browser and messages from servers. Neither may fake a log line.
-        text = f"{name} failed: {type(exc).__name__}: {exc}"
-        logger.warning("%s", text.replace("\r", " ").replace("\n", " "))
+        logger.warning("%s", on_one_line(f"{name} failed: {type(exc).__name__}: {exc}"))
         raise ConnectionFailedError(explain(exc)) from None

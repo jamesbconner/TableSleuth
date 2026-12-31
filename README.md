@@ -44,6 +44,17 @@ a key. It doesn't protect the web app, which adds the key by itself.
 
 `docker compose down` stops it and keeps the data.
 
+### Opening it to other computers
+
+Everyone who can open TableSleuth can use all of it, including your AWS profile. So put it behind
+something that asks people to sign in, such as a reverse proxy, and add the name that they open to
+`ALLOWED_HOSTS` in `.env`. TableSleuth then refuses to start with the default database password. If the
+database exists already, change its password before the one in `.env`:
+
+    docker compose exec postgres psql -U tablesleuth -c "ALTER USER tablesleuth PASSWORD 'NEW ONE'"
+
+Use letters and digits only, because the password becomes part of an address.
+
 ### Backup
 
     uv run python make.py backup

@@ -13,6 +13,9 @@ from typing import Self
 
 from tablesleuth.config import settings
 
+# The name of a bucket becomes part of the address that signed requests go to, so nothing that means
+# something in an address is allowed in it. Old buckets can have capitals and underscores.
+_BUCKET = re.compile(r"s3://[a-z0-9][a-z0-9._-]{1,254}(/|$)", re.IGNORECASE | re.ASCII)
 _S3 = re.compile(r"s3[an]?://(?=[^/])", re.IGNORECASE)
 # file:/a, file:///a and file://localhost/a, which are all written by some engine.
 _FILE = re.compile(r"file:(?://(?:localhost)?(?=/))?(?!//)", re.IGNORECASE)
@@ -100,7 +103,10 @@ class LocationRules:
         if any(ord(character) < 32 for character in location):
             raise LocationError("This location contains characters that are not allowed")
         if _S3.match(location):
-            return _S3.sub("s3://", location, count=1)
+            address = _S3.sub("s3://", location, count=1)
+            if not _BUCKET.match(address):
+                raise LocationError("This is not the name of an S3 bucket")
+            return address
 
         path = _SLASH_DRIVE.sub("", _plain(_FILE.sub("", location, count=1)))
         if _SCHEME.match(path):
