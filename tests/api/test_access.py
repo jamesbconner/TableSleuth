@@ -119,7 +119,8 @@ def test_signing_in_and_out(client):
     assert client.get("/api/session").json() == {"signed_in": True}
     assert _is_open(client)
 
-    assert client.delete("/api/session").status_code == 204
+    answer = client.delete("/api/session")
+    assert answer.status_code == 204
     assert client.get("/api/session").json() == {"signed_in": False}
     assert not _is_open(client)
 

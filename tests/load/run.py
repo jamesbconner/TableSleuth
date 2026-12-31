@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tarfile
@@ -27,7 +28,8 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "tablesleuth-load"
 PORT = 3191
-API_KEY = "only-used-by-this-copy"
+# New for every run, and handed to Docker without writing it to a file.
+API_KEY = secrets.token_hex(16)
 TABLES = ("iceberg_large", "delta_large")
 # What a page may take, and the worker with two inspections at once.
 PAGE_SECONDS = 1.0
@@ -47,7 +49,6 @@ class Copy:
         settings = folder / "settings"
         # A file of its own, so that your .env is not used.
         settings.write_text(
-            f"TABLESLEUTH_PASSWORD=only-used-by-this-copy\nTABLESLEUTH_API_KEY={API_KEY}\n"
             f"FRONTEND_PORT={PORT}\nAPI_PORT=8293\nPOSTGRES_PORT=5534\nREDIS_PORT=6481\n"
             f"LOCAL_TABLES_DIR={self.tables.as_posix()}\nAWS_CONFIG_DIR={empty.as_posix()}\n",
             encoding="utf-8",
@@ -57,6 +58,7 @@ class Copy:
     def compose(self, *arguments: str) -> str:
         """Run ``docker compose`` on this copy."""
         environment = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
+        environment |= {"TABLESLEUTH_PASSWORD": API_KEY, "TABLESLEUTH_API_KEY": API_KEY}
         done = subprocess.run(
             [*self._compose, *arguments],
             cwd=ROOT,
