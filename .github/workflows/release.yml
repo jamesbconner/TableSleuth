@@ -47,6 +47,9 @@ jobs:
           grep --fixed-strings "## [$version]" CHANGELOG.md
 
       - name: Build
+        env:
+          # Compose asks for it. The quickstart sets one of its own.
+          TABLESLEUTH_PASSWORD: not-used
         run: docker compose build
 
       - name: Follow the quickstart
@@ -104,6 +107,8 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Download the images
+        env:
+          TABLESLEUTH_PASSWORD: not-used
         run: docker compose pull
 
       - name: Follow the quickstart

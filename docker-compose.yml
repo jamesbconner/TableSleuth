@@ -2,7 +2,7 @@
 #
 # This downloads the images of the version below. With --build it makes them from the source instead.
 #
-# Ports are only open on this computer, because there is no login. They differ from Jidou's,
+# Ports are only open on this computer, because HTTP is not encrypted. They differ from Jidou's,
 # so both can run at the same time.
 
 name: tablesleuth
@@ -83,6 +83,7 @@ services:
     <<: *backend
     environment:
       <<: *backend-environment
+      TABLESLEUTH_PASSWORD: ${TABLESLEUTH_PASSWORD:?Set it in the file .env, with at least 12 characters}
       TABLESLEUTH_API_KEY: ${TABLESLEUTH_API_KEY:-}
     volumes: *sources
     ports:
@@ -136,7 +137,6 @@ services:
       - "127.0.0.1:${FRONTEND_PORT:-3101}:80"
     environment:
       API_URL: http://api:8193
-      TABLESLEUTH_API_KEY: ${TABLESLEUTH_API_KEY:-}
 
 volumes:
   postgres_data:

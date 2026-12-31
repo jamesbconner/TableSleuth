@@ -11,8 +11,9 @@ inspected, reads tables in the background, and turns what it finds into findings
 [README](https://github.com/jamesbconner/TableSleuth/blob/v1.0.0/README.md) has a quickstart.
 
 **Coming from 0.6:** nothing is carried over, because 0.6 kept no history. Your `.pyiceberg.yaml` works as
-it is, in the `config` folder. `tablesleuth.toml` is no longer read. What 1.0 doesn't have is under
-"Removed".
+it is, in the `config` folder. `tablesleuth.toml` is no longer read. 1.0 needs a password,
+`TABLESLEUTH_PASSWORD` in `.env`, and asks for it before it shows anything. What 1.0 doesn't have is
+under "Removed".
 
 ### Added
 
@@ -59,7 +60,9 @@ it is, in the `config` folder. `tablesleuth.toml` is no longer read. What 1.0 do
 - The pages only load what TableSleuth serves itself, and the containers run with fewer rights
 - Opening the app to other computers needs a database password of your own
 - Records of finished tasks are removed after 90 days (`TASKS_KEPT_DAYS`)
-- Optional API key (`TABLESLEUTH_API_KEY`)
+- Signing in with a password (`TABLESLEUTH_PASSWORD`), without which nothing starts. Anywhere but on your
+  own computer, only over HTTPS
+- Optional API key for programs (`TABLESLEUTH_API_KEY`)
 - Background tasks with live progress, a log and cancelling, and a Tasks page
 - Iceberg and Delta test tables written by Spark, with expected answers
 - CodeQL and Socket Security checks

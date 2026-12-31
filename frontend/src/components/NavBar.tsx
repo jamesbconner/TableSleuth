@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { NavLink } from 'react-router'
 import { useConsole } from '@/hooks/useConsole'
+import { useSignOut } from '@/hooks/useSession'
 import { ThemeToggle } from './ui/ThemeToggle'
 
 const LINKS = [
@@ -14,6 +15,7 @@ const LINKS = [
 
 export function NavBar() {
   const { data: sql } = useConsole()
+  const signOut = useSignOut()
   // Off for most, and then there is nothing to see.
   const links = LINKS.filter(({ to }) => to !== '/sql' || sql?.enabled)
   return (
@@ -42,6 +44,13 @@ export function NavBar() {
           </NavLink>
         ))}
       </div>
+      <button
+        type="button"
+        className="text-sm whitespace-nowrap text-gray-400 transition-colors hover:text-white"
+        onClick={() => signOut.mutate()}
+      >
+        {signOut.isError ? 'Not signed out. Try again' : 'Sign out'}
+      </button>
       <ThemeToggle />
     </nav>
   )

@@ -32,7 +32,8 @@ what it finds into ranked findings with the evidence beside them.
 - Runs with Docker Compose on the operator's own computer. Hosting on AWS and then Azure follows 1.0.
 - Reads tables from local folders, S3, AWS Glue and S3 Tables.
 - Inspections run as background tasks with live progress. DuckDB runs inside the worker.
-- There is no login. Ports are only open on the same computer, and an API key is optional.
+- One password for everyone who uses an installation, without accounts or roles. Ports are only open on
+  the same computer. Hosted, it needs HTTPS. Programs use an API key.
 
 ## Capabilities and Constraints
 

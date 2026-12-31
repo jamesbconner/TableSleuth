@@ -11,7 +11,7 @@ LABEL org.opencontainers.image.source="https://github.com/jamesbconner/TableSleu
     org.opencontainers.image.description="TableSleuth, web application"
 # The base image can be weeks behind on security updates.
 RUN apk upgrade --no-cache
-# The nginx image fills in ${API_URL}, ${TABLESLEUTH_API_KEY} and ${NGINX_LOCAL_RESOLVERS} when it starts.
+# The nginx image fills in ${API_URL} and ${NGINX_LOCAL_RESOLVERS} when it starts.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

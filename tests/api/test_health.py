@@ -36,8 +36,8 @@ def services(monkeypatch):
 
 
 @pytest.fixture
-def client():
-    with TestClient(app, base_url="http://localhost") as client:
+def client(with_key):
+    with TestClient(app, base_url="http://localhost", headers=with_key) as client:
         yield client
 
 
@@ -60,12 +60,13 @@ def test_a_failure_is_reported_without_its_details(services, client):
 
     health_response = client.get("/api/health")
     assert health_response.status_code == 503
-    assert _errors(health_response) == {"database": "Not reachable", "redis": None}
-    assert "hunter2" not in health_response.text
+    assert health_response.json() == {"ok": False}
 
     status_response = client.get("/api/status")
     assert status_response.status_code == 200
     assert status_response.json()["ok"] is False
+    assert _errors(status_response)["database"] == "Not reachable"
+    assert "hunter2" not in status_response.text
 
 
 def test_a_missing_worker_does_not_make_the_api_unhealthy(services, client):
@@ -85,4 +86,4 @@ def test_a_service_that_hangs_is_given_up_on(services, client, monkeypatch):
     monkeypatch.setattr(health, "CHECK_TIMEOUT_SECONDS", 0.05)
     services(database=_hangs)
 
-    assert _errors(client.get("/api/health"))["database"] == "Not reachable"
+    assert _errors(client.get("/api/status"))["database"] == "Not reachable"

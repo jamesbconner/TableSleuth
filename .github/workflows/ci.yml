@@ -115,22 +115,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # With a key, so that the steps below also show that nginx passes it on.
-      TABLESLEUTH_API_KEY: only-used-in-this-ci-job
+      TABLESLEUTH_PASSWORD: only-used-in-this-ci-job
+      TABLESLEUTH_API_KEY: another-one-only-used-in-this-ci-job
     steps:
       - uses: actions/checkout@v7
 
       - name: Start every service
         run: docker compose up --build --detach --wait --wait-timeout 180
 
+      # Through nginx, which must not let anyone past, and directly.
+      - name: Nothing can be used without signing in
+        run: |
+          for port in 3101 8193; do
+            for path in status tasks docs openapi.json; do
+              test "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://localhost:$port/api/$path")" = 401
+            done
+          done
+          test "$(curl --silent http://localhost:3101/api/health)" = '{"ok":true}'
+
       - name: Every service is connected
         run: |
-          curl --fail --silent --show-error http://localhost:3101/api/status | tee status.json
+          curl --fail --silent --show-error --cookie-jar jar --json "{\"password\": \"$TABLESLEUTH_PASSWORD\"}" http://localhost:3101/api/session
+          curl --fail --silent --show-error --cookie jar http://localhost:3101/api/status | tee status.json
           jq --exit-status .ok status.json
 
-      - name: The API can't be used directly without the key
+      - name: Programs can use the key
         run: |
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8193/api/status)" = 401
           curl --fail --silent --show-error --header "X-API-Key: $TABLESLEUTH_API_KEY" http://localhost:8193/api/status
 
       - name: The app is served
@@ -141,11 +151,11 @@ jobs:
 
       - name: A task starts again when its worker is restarted
         run: |
-          task=http://localhost:3101/api/tasks/$(curl --fail --silent --show-error --request POST http://localhost:3101/api/tasks/test | jq .id)
+          task=http://localhost:3101/api/tasks/$(curl --fail --silent --show-error --cookie jar --request POST http://localhost:3101/api/tasks/test | jq .id)
           sleep 3
           docker compose restart worker
-          timeout 60 sh -c "until curl --silent $task | jq --exit-status '.status == \"completed\"'; do sleep 2; done"
-          curl --fail --silent --show-error "$task" | jq --exit-status '.event_log[] | select(.message | startswith("Restarted"))'
+          timeout 60 sh -c "until curl --silent --cookie jar $task | jq --exit-status '.status == \"completed\"'; do sleep 2; done"
+          curl --fail --silent --show-error --cookie jar "$task" | jq --exit-status '.event_log[] | select(.message | startswith("Restarted"))'
 
       - name: Tables match the migrations
         run: docker compose exec -T api alembic check
@@ -157,7 +167,7 @@ jobs:
 
       - name: A backup brings back what was lost
         run: |
-          count() { curl --fail --silent --show-error http://localhost:3101/api/tasks | jq length; }
+          count() { curl --fail --silent --show-error --cookie jar http://localhost:3101/api/tasks | jq length; }
           make() { uv run --no-project --python 3.14 --with click python make.py "$@"; }
           before=$(count)
           test "$before" -gt 0

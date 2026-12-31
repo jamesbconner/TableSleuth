@@ -7,31 +7,44 @@ if [ -e .env ]; then
   exit 1
 fi
 cp .env.example .env
-printf 'LOCAL_TABLES_DIR=./tests/fixtures/tables\nPATH_MAPPING=/fixtures=/tables\n' >> .env
+password="quickstart $(openssl rand -hex 12)"
+cat >> .env <<END
+TABLESLEUTH_PASSWORD='$password'
+LOCAL_TABLES_DIR=./tests/fixtures/tables
+PATH_MAPPING=/fixtures=/tables
+END
 docker compose up --no-build --detach --wait --wait-timeout 180
 
 api=http://localhost:${FRONTEND_PORT:-3101}/api
+refused=$(curl --silent --output /dev/null --write-out '%{http_code}' "$api/tables")
+echo "Without signing in: $refused"
+test "$refused" = 401
+cookies=$(mktemp)
+trap 'rm -f "$cookies"' EXIT
+curl --fail --silent --show-error --cookie-jar "$cookies" --json "{\"password\": \"$password\"}" "$api/session"
+
+call() { curl --fail --silent --show-error --cookie "$cookies" "$@"; }
 for table in delta/clustered iceberg/v2_branches delta/partitioned; do
-  id=$(curl --fail --silent --show-error --json "{\"kind\": \"path\", \"path\": \"/tables/$table\"}" \
+  id=$(call --json "{\"kind\": \"path\", \"path\": \"/tables/$table\"}" \
     "$api/tables" | jq .id)
   for _ in $(seq 30); do
-    state=$(curl --fail --silent --show-error "$api/tasks?table_id=$id" | jq --raw-output '.[0].status')
+    state=$(call "$api/tasks?table_id=$id" | jq --raw-output '.[0].status')
     if [ "$state" = completed ]; then break; fi
     sleep 1
   done
   echo "$table: $state"
   test "$state" = completed
   # Reading rows needs DuckDB and its extensions, which differ for each processor.
-  snapshot=$(curl --fail --silent --show-error "$api/tables/$id/snapshots?limit=1" |
+  snapshot=$(call "$api/tables/$id/snapshots?limit=1" |
     jq --raw-output '.snapshots[0].snapshot_id')
-  task=$(curl --fail --silent --show-error --request POST "$api/tables/$id/snapshots/$snapshot/sample" | jq .id)
+  task=$(call --request POST "$api/tables/$id/snapshots/$snapshot/sample" | jq .id)
   for _ in $(seq 30); do
-    state=$(curl --fail --silent --show-error "$api/tasks/$task" | jq --raw-output .status)
+    state=$(call "$api/tasks/$task" | jq --raw-output .status)
     if [ "$state" = completed ]; then break; fi
     sleep 1
   done
-  rows=$(curl --fail --silent --show-error "$api/samples/$task" | jq '.rows | length')
+  rows=$(call "$api/samples/$task" | jq '.rows | length')
   echo "$table: $rows rows"
   test "$rows" -gt 0
 done
-curl --fail --silent --show-error "$api/tables/1/findings" | jq --exit-status '.findings | length > 0'
+call "$api/tables/1/findings" | jq --exit-status '.findings | length > 0'

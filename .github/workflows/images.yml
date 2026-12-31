@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 15
     env:
       TABLESLEUTH_VERSION: scanned
+      # Compose asks for it, and nothing is started here.
+      TABLESLEUTH_PASSWORD: not-used
     steps:
       - uses: actions/checkout@v7
 

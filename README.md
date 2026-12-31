@@ -47,9 +47,11 @@ without a table or an AWS account of your own.
     cd TableSleuth
     cp .env.example .env
 
-Put these two lines in `.env`. They let TableSleuth read the test tables, and translate the paths that
-they were written with:
+Put these lines in `.env`. The first is the password that you will sign in with, so choose your own, with
+at least 12 characters. The others let TableSleuth read the test tables, and translate the paths that they
+were written with:
 
+    TABLESLEUTH_PASSWORD='choose your own'
     LOCAL_TABLES_DIR=./tests/fixtures/tables
     PATH_MAPPING=/fixtures=/tables
 
@@ -57,7 +59,7 @@ Then start it. The first time, this downloads the images, for Intel and ARM proc
 
     docker compose up --detach --wait
 
-1. Open http://localhost:3101, and choose **Add a table**.
+1. Open http://localhost:3101, sign in, and choose **Add a table**.
 2. Under "From a path", enter `/tables/delta/clustered`. It is inspected right away.
 3. Look at its **Findings** and **History**.
 4. Try `/tables/iceberg/v2_branches` and `/tables/delta/partitioned` too.
@@ -72,7 +74,7 @@ TableSleuth takes the newest metadata file as the current one.
 
 | | |
 |---|---|
-| [Setup](docs/setup.md) | Your own tables, AWS, other computers, backups and updates |
+| [Setup](docs/setup.md) | Your own tables, AWS, the password, backups and updates |
 | [Features](docs/features.md) | What each page shows, and how it knows |
 | [Troubleshooting](docs/troubleshooting.md) | What the messages mean |
 | [Architecture](docs/architecture.md) | How it is built, and the API |
@@ -80,8 +82,8 @@ TableSleuth takes the newest metadata file as the current one.
 
 ## Security
 
-There is no login, so TableSleuth only accepts connections from the same computer. Everyone who can
-open it can use all of it, including the AWS profile that you gave it.
-[Setup](docs/setup.md#opening-it-to-other-computers) says what to do before you open it to others.
+TableSleuth asks for a password, and only accepts connections from the same computer. Whoever knows the
+password can use all of it, including the AWS profile that you gave it.
+[Setup](docs/setup.md#the-password) has the details.
 
 Licensed under [Apache 2.0](LICENSE).
