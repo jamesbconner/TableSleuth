@@ -22,26 +22,23 @@ from tablesleuth.services.tables import OpenDelta, count_delta, read_commit
 
 # The last characters of a deletion vector's name are the id of its file.
 _ID_LENGTH: Final = 20
+# What is kept of a commit's own description. The rest can hold table properties, conditions with
+# data in them, or anything a user wrote.
+_KEPT: Final = {
+    "engineInfo",
+    "inCommitTimestamp",
+    "isBlindAppend",
+    "isolationLevel",
+    "operation",
+    "operationMetrics",
+    "readVersion",
+    "timestamp",
+}
 
 
 def _time(info: dict[str, Any], written_at: datetime) -> datetime:
     found = info.get("inCommitTimestamp") or info.get("timestamp")
     return datetime.fromtimestamp(found / 1000, UTC) if isinstance(found, int) else written_at
-
-
-def _without_secrets(info: dict[str, Any]) -> dict[str, Any]:
-    """Return a commit's own description, without secrets in the properties that it set."""
-    parameters = info.get("operationParameters")
-    if not isinstance(parameters, dict) or "properties" not in parameters:
-        return info
-    properties = parameters["properties"]
-    try:
-        # Spark writes them as text with JSON in it.
-        found = json.loads(properties) if isinstance(properties, str) else properties
-        clean: Any = without_secrets(found or {})
-    except ValueError, AttributeError:
-        clean = "Hidden"
-    return {**info, "operationParameters": {**parameters, "properties": clean}}
 
 
 def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
@@ -55,7 +52,7 @@ def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
         operation=str(operation) if operation else None,
         schema_id=None,
         totals="not_read" if version in delta.log.readable else "unavailable",
-        summary=_without_secrets(info),
+        summary={name: value for name, value in info.items() if name in _KEPT},
     )
 
 

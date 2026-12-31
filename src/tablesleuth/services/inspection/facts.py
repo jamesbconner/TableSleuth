@@ -115,13 +115,14 @@ class Details:
 
 
 _SECRET_NAME: Final = re.compile(
-    r"secret|passw|pwd|token|credential|connection.?string|signature|\bsas\b|\bauth(?!or)"
+    r"secret|passw|pwd|token|credential|connection.?string|signature|\bsas\b|\bauth(?!ors?\b)"
     r"|(access|account|shared|api|private|encryption|sse|customer).?key",
     re.IGNORECASE,
 )
 # A password in an address, a signed address, an Azure connection string, or a private key.
 _SECRET_VALUE: Final = re.compile(
-    r"://[^/\s@]+@|AccountKey=|SharedAccess|[?&](sig|X-Amz-Signature)=|-----BEGIN",
+    r"://[^/\s@]+@|AccountKey=|SharedAccess|[?&](sig|X-Amz-Signature)=|-----BEGIN"
+    r"|\b(Bearer|Basic) +[\w.~+/=-]{16}",
     re.IGNORECASE,
 )
 

@@ -38,7 +38,8 @@ def _snapshot(snapshot: Snapshot) -> SnapshotFacts:
         operation=snapshot.summary.operation.value if snapshot.summary else None,
         schema_id=snapshot.schema_id,
         totals="known",
-        summary=summary,
+        # Writers can add entries of their own.
+        summary=without_secrets(summary),
         numbers=Totals(
             data_files=summary_total(summary, "data-files"),
             delete_files=delete_files,

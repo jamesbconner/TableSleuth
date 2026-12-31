@@ -2,8 +2,13 @@
 
 import json
 
+import pyarrow as pa
 import pytest
+from deltalake import CommitProperties, write_deltalake
+from sqlalchemy import select
 from tests.db.test_inspections import EXPECTED, _edit, _newest
+
+from tablesleuth.db import Snapshot
 
 BRANCHES = "iceberg/v2_branches"
 
@@ -135,3 +140,25 @@ async def test_a_default_value_is_shown(tables, inspect, ask):
 async def test_unknown_tables(client):
     for part in ("schema", "details"):
         assert (await client.get(f"/api/tables/0/{part}")).status_code == 404
+
+
+async def test_what_users_wrote_in_a_delta_commit_is_not_kept(sessions, tables, inspect, ask):
+    folder = tables / "delta/secrets"
+    note = CommitProperties(custom_metadata={"note": "abc123"})
+    write_deltalake(folder, pa.table({"id": [1]}), commit_properties=note)
+    # As another writer could have done. delta-rs refuses to write a property that it doesn't know.
+    file = folder / "_delta_log/00000000000000000000.json"
+    actions = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
+    for action in actions:
+        if "metaData" in action:
+            action["metaData"]["configuration"] = {"adls.account-key": "abc123"}
+        if "commitInfo" in action:
+            assert action["commitInfo"]["note"] == "abc123"
+            action["commitInfo"]["operationParameters"]["metadata"] = "abc123"
+    file.write_text("\n".join(json.dumps(action) for action in actions), encoding="utf-8")
+    await inspect("/fixtures/delta/secrets")
+    assert (await ask("details"))["properties"] == {"adls.account-key": "Hidden"}
+    async with sessions() as session:
+        [summary] = await session.scalars(select(Snapshot.summary))
+    assert summary["operation"]
+    assert "abc123" not in json.dumps(summary)
