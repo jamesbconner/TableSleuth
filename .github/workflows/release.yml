@@ -95,7 +95,7 @@ jobs:
 
   # A clean machine that isn't signed in. So this also fails when the images aren't public.
   quickstart:
-    name: quickstart (${{ matrix.runner }})
+    # Without a name: GitHub adds the runner to it, but would show the variable when this is skipped.
     if: github.ref_type == 'tag'
     needs: publish
     strategy:
