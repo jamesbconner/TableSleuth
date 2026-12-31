@@ -114,13 +114,24 @@ class Details:
     sorted_by: list[str]
 
 
-_SECRET: Final = re.compile(r"secret|password|token|credential|access.?key", re.IGNORECASE)
+_SECRET_NAME: Final = re.compile(
+    r"secret|passw|pwd|token|credential|connection.?string|signature|\bsas\b|\bauth(?!or)"
+    r"|(access|account|shared|api|private|encryption|sse|customer).?key",
+    re.IGNORECASE,
+)
+# A password in an address, a signed address, an Azure connection string, or a private key.
+_SECRET_VALUE: Final = re.compile(
+    r"://[^/\s@]+@|AccountKey=|SharedAccess|[?&](sig|X-Amz-Signature)=|-----BEGIN",
+    re.IGNORECASE,
+)
 
 
 def without_secrets(properties: Mapping[str, str | None]) -> dict[str, str]:
     """Return a table's properties, with a note in place of anything that looks like a secret."""
     return {
-        name: "Hidden" if _SECRET.search(name) else str(value)
+        name: "Hidden"
+        if _SECRET_NAME.search(name) or _SECRET_VALUE.search(str(value))
+        else str(value)
         for name, value in sorted(properties.items())
     }
 

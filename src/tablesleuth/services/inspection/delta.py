@@ -29,6 +29,21 @@ def _time(info: dict[str, Any], written_at: datetime) -> datetime:
     return datetime.fromtimestamp(found / 1000, UTC) if isinstance(found, int) else written_at
 
 
+def _without_secrets(info: dict[str, Any]) -> dict[str, Any]:
+    """Return a commit's own description, without secrets in the properties that it set."""
+    parameters = info.get("operationParameters")
+    if not isinstance(parameters, dict) or "properties" not in parameters:
+        return info
+    properties = parameters["properties"]
+    try:
+        # Spark writes them as text with JSON in it.
+        found = json.loads(properties) if isinstance(properties, str) else properties
+        clean: Any = without_secrets(found or {})
+    except ValueError, AttributeError:
+        clean = "Hidden"
+    return {**info, "operationParameters": {**parameters, "properties": clean}}
+
+
 def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
     """Return what the log says about a version, without its totals."""
     info = read_commit(delta.log, version)
@@ -40,7 +55,7 @@ def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
         operation=str(operation) if operation else None,
         schema_id=None,
         totals="not_read" if version in delta.log.readable else "unavailable",
-        summary=info,
+        summary=_without_secrets(info),
     )
 
 
