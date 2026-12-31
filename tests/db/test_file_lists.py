@@ -53,7 +53,8 @@ async def test_the_files_of_every_version(
         snapshot_id = snapshot["snapshot_id"]
         if not snapshot["is_current"]:
             assert (await pages(snapshot_id)).json()["stored"] is False
-            assert (await list_files(snapshot_id)).status is TaskStatus.COMPLETED
+            task = await list_files(snapshot_id)
+            assert task.status is TaskStatus.COMPLETED
         page = (await pages(snapshot_id)).json()
         assert page["snapshot"] == snapshot
         contents = page["contents"]
@@ -91,7 +92,8 @@ async def test_versions_that_cannot_be_listed(
     for unknown in ("current", "1"):
         assert (await pages(unknown)).status_code == 404
     path = f"/api/tables/{table_ids[0]}/snapshots"
-    assert (await client.post(f"{path}/1/files")).status_code == 404
+    started = await client.post(f"{path}/1/files")
+    assert started.status_code == 404
     assert (await pages("x'y")).status_code == 422
 
     await inspect(ICEBERG)
