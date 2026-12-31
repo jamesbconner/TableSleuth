@@ -12,11 +12,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+import redis.asyncio as aioredis
 from sqlalchemy import ColumnElement, cast, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
+from tablesleuth.config import settings
 from tablesleuth.db import ACTIVE_STATUSES, BackgroundTask, TaskStatus
 from tablesleuth.schemas.task import LogLevel, TaskEvent
 from tablesleuth.services import task_updates
@@ -55,7 +57,7 @@ async def _change(
     await session.commit()
     if changed is None:
         return False
-    await task_updates.publish(task_id)
+    await task_updates.publish(task_id, important="completed_at" in values)
     return True
 
 
@@ -163,6 +165,14 @@ async def enqueue(
     return await get_task(session, task.id)
 
 
+async def queued() -> str:
+    """Return everything that Redis keeps about tasks that wait or are handed out, as text."""
+    async with aioredis.from_url(settings.redis_url, decode_responses=True) as client:
+        waiting = await client.lrange(celery_app.conf.task_default_queue, 0, -1)
+        handed_out = await client.hvals("unacked")
+    return "\n".join(str(each) for each in [*waiting, *handed_out])
+
+
 async def start(session: AsyncSession, task_id: int) -> bool:
     """Mark a task as running.
 
@@ -194,13 +204,19 @@ async def send_heartbeat(session: AsyncSession, task_id: int) -> None:
     await session.commit()
 
 
-async def fail_lost(session: AsyncSession, task_id: int, last_sign: datetime | None) -> bool:
-    """Mark a running task as failed, unless its worker has given a new sign of life."""
-    message = "The worker stopped before the task was done"
+async def fail_lost(
+    session: AsyncSession, task_id: int, status: TaskStatus, last_sign: datetime | None
+) -> bool:
+    """Mark a task as failed, unless it has started or its worker has given a new sign of life."""
+    message = (
+        "The worker stopped before the task was done"
+        if status is TaskStatus.RUNNING
+        else "The queue was lost before the task started. Start it again"
+    )
     return await _change(
         session,
         task_id,
-        BackgroundTask.status == TaskStatus.RUNNING,
+        BackgroundTask.status == status,
         BackgroundTask.heartbeat_at.is_not_distinct_from(last_sign),
         status=TaskStatus.FAILED,
         progress_message=message,

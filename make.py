@@ -154,6 +154,18 @@ def test_db() -> None:
     )
 
 
+@cli.command("load-test")
+def load_test() -> None:
+    """Try a second copy of the application with 100,000 files in a table. Takes minutes."""
+    _run(sys.executable, "tests/load/run.py", "load")
+
+
+@cli.command("failure-test")
+def failure_test() -> None:
+    """Stop parts of a second copy of the application while tasks run. Takes minutes."""
+    _run(sys.executable, "tests/load/run.py", "failures")
+
+
 @cli.command()
 @click.argument("message")
 def migration(message: str) -> None:

@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Final
 
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from tablesleuth.config import settings
@@ -28,6 +29,18 @@ class TaskFailedError(Exception):
 
 
 UNEXPECTED: Final = "Failed for an unexpected reason. The worker's log has the details"
+DISK_FULL: Final = "The disk with TableSleuth's database is full"
+# PostgreSQL's code for it.
+_DISK_FULL_STATE: Final = "53100"
+
+
+def _explain(error: BaseException) -> str:
+    """Return what the user may see of an error."""
+    if isinstance(error, TaskFailedError):
+        return str(error)
+    if isinstance(error, DBAPIError) and getattr(error.orig, "sqlstate", None) == _DISK_FULL_STATE:
+        return DISK_FULL
+    return UNEXPECTED
 
 
 class TaskRun:
@@ -117,7 +130,7 @@ async def _run(task_id: int, work: Work) -> None:
                 await tasks.finish(session, task_id, TaskStatus.FAILED, message)
             elif error := working.exception():
                 logger.error("Task %d failed", task_id, exc_info=error)
-                message = str(error) if isinstance(error, TaskFailedError) else UNEXPECTED
+                message = _explain(error)
                 await tasks.add_log(session, task_id, "error", message)
                 await tasks.finish(session, task_id, TaskStatus.FAILED, message)
             else:

@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from sqlalchemy import text
 
 from tablesleuth.db import BackgroundTask, TaskStatus
 from tablesleuth.services import library, tasks
@@ -66,6 +67,18 @@ async def test_the_text_of_an_unexpected_error_is_not_shown(sessions):
     task = await _get(sessions, task_id)
     assert task.status is TaskStatus.FAILED
     assert "secret" not in task.progress_message + str(task.event_log)
+
+
+async def test_a_full_disk_is_named(sessions):
+    async def work(run):
+        async with run.sessions() as session:
+            await session.execute(
+                text("DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '53100'; END $$")
+            )
+
+    task_id = await _new_task(sessions)
+    await harness._run(task_id, work)
+    assert (await _get(sessions, task_id)).progress_message == harness.DISK_FULL
 
 
 async def test_cancelling_stops_the_work(sessions, monkeypatch):
@@ -197,7 +210,39 @@ async def test_a_task_whose_worker_disappeared_is_marked_failed(sessions, publis
     assert (task.status, task.completed_at is None) == (TaskStatus.FAILED, False)
     assert task.event_log[-1]["message"] == "The worker stopped before the task was done"
     assert published == [task_id]
-    # No worker has it yet, so it can't be lost.
+    # It is still in the queue.
+    assert (await _get(sessions, waiting)).status is TaskStatus.PENDING
+
+
+async def test_a_waiting_task_that_the_queue_no_longer_has_is_lost(sessions, monkeypatch):
+    kept, lost = await _new_task(sessions), await _new_task(sessions)
+    kept_id = (await _get(sessions, kept)).celery_task_id
+
+    async def queued():
+        return f'{{"headers": {{"id": "{kept_id}"}}}}'
+
+    monkeypatch.setattr(tasks, "queued", queued)
+    watch = LostTaskWatch(sessions)
+    for _ in range(SAME_ALLOWED):
+        await watch.look()
+    assert (await _get(sessions, lost)).status is TaskStatus.PENDING
+    await watch.look()
+    task = await _get(sessions, lost)
+    assert task.status is TaskStatus.FAILED
+    assert task.progress_message.startswith("The queue was lost")
+    assert (await _get(sessions, kept)).status is TaskStatus.PENDING
+
+
+async def test_waiting_tasks_are_not_lost_while_the_queue_can_not_be_asked(sessions, monkeypatch):
+    waiting = await _new_task(sessions)
+
+    async def queued():
+        raise ConnectionError
+
+    monkeypatch.setattr(tasks, "queued", queued)
+    watch = LostTaskWatch(sessions)
+    for _ in range(3 * SAME_ALLOWED):
+        await watch.look()
     assert (await _get(sessions, waiting)).status is TaskStatus.PENDING
 
 
@@ -220,7 +265,7 @@ async def test_a_sign_that_arrives_just_in_time_counts(sessions):
         await tasks.start(session, task_id)
         old_sign = (await tasks.get_task(session, task_id)).heartbeat_at
         await tasks.send_heartbeat(session, task_id)
-        assert not await tasks.fail_lost(session, task_id, old_sign)
+        assert not await tasks.fail_lost(session, task_id, TaskStatus.RUNNING, old_sign)
     assert (await _get(sessions, task_id)).status is TaskStatus.RUNNING
 
 

@@ -66,7 +66,7 @@ def published(monkeypatch):
     """Collect the announced task ids instead of sending them to Redis."""
     task_ids = []
 
-    async def publish(task_id):
+    async def publish(task_id, important=False):
         task_ids.append(task_id)
 
     monkeypatch.setattr(task_updates, "publish", publish)
@@ -96,10 +96,17 @@ async def table_ids(sessions):
 @pytest.fixture(autouse=True)
 def queue(monkeypatch):
     """Collect queued tasks instead of sending them to Redis."""
-    sent = []
-    monkeypatch.setattr(
-        tasks.celery_app, "send_task", lambda name, args, task_id: sent.append((name, args))
-    )
+    sent, ids = [], []
+
+    def send(name, args, task_id):
+        sent.append((name, args))
+        ids.append(task_id)
+
+    async def queued():
+        return " ".join(ids)
+
+    monkeypatch.setattr(tasks.celery_app, "send_task", send)
+    monkeypatch.setattr(tasks, "queued", queued)
     return sent
 
 
