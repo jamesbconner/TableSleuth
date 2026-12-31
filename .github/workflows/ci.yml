@@ -150,6 +150,23 @@ jobs:
       - name: Tables match the migrations
         run: docker compose exec -T api alembic check
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: A backup brings back what was lost
+        run: |
+          count() { curl --fail --silent --show-error http://localhost:3101/api/tasks | jq length; }
+          make() { uv run --no-project --python 3.14 --with click python make.py "$@"; }
+          before=$(count)
+          test "$before" -gt 0
+          make backup
+          docker compose exec -T postgres psql -U tablesleuth -c 'TRUNCATE background_tasks CASCADE'
+          test "$(count)" = 0
+          make restore backups/*.dump --yes
+          test "$(count)" = "$before"
+
       - name: Show logs
         if: failure()
         run: docker compose logs

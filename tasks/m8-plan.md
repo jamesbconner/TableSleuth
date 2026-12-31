@@ -23,7 +23,7 @@ So the design holds at this size. Not covered by this: S3, where Iceberg needs a
 
 | Other question | Result |
 |---|---|
-| How much does the app keep? | About 45 bytes for each file in a list, so 4.5 MB for each version of a table with 100,000 files. Inspected daily, that is 1.6 GB a year. Nothing old is ever removed |
+| How much does the app keep? | About 45 bytes for each file in a list, so 4.5 MB for each version of a table with 100,000 files. Each table keeps its 10 newest lists. Records of tasks are never removed. (An earlier version of this plan overlooked the 10 lists) |
 | Known vulnerabilities in the libraries? | None in Python (`pip-audit`) or in the frontend's (`npm audit`). The system packages in the images were not scanned |
 | Can another website start tasks here? | No, such a request is refused |
 | Do the containers run without root? | The worker does. nginx starts as root, and answers requests as its own user |
@@ -50,8 +50,8 @@ In the real application, with S3's delays imitated:
    - Lower the memory for Delta if the cause is ours.
    - Stop the worker, Redis and PostgreSQL in the middle of a task, fill the disk, and let credentials
      expire. Each must end in a clear message, and nothing may be stuck afterwards.
-2. [ ] **Cleanup and backup**
-   - Old tasks and file lists are removed by themselves, within limits that you can change (decision 1).
+2. [x] **Cleanup and backup**
+   - Old tasks are removed by themselves, after a time that you can change (decision 1).
    - `make.py backup` and `make.py restore`, tried with a real restore into an empty database, also from an
      older version of the app.
 3. [ ] **Security review**
@@ -79,9 +79,9 @@ The release itself is a tag, which I only create when you say so.
 
 ## Decisions
 
-1. **What is removed by itself?** Tasks after 90 days, and file lists after 90 days except the newest of
-   each table. History, trends and findings stay forever. A removed list can be read again while the
-   table still has that version. After that, that version's files can no longer be compared.
+1. **What is removed by itself?** Tasks after 90 days, except the newest result of each kind for every
+   table. History, trends and findings stay forever. File lists were to go after 90 days too, but that rested
+   on a wrong number: a table keeps only its 10 newest lists already, so they don't pile up. Left as it is.
 2. **Where do the images go?** GitHub's own registry, public like the repository.
 3. **A read-only AWS profile?** The user can create the policy, but doesn't develop with it. So it stays a
    recommendation, and nothing may depend on it. `docs/aws-permissions.md` says whether it was tried.

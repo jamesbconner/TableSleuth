@@ -12,12 +12,15 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import click
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / "frontend"
+BACKUPS = ROOT / "backups"
 API_TYPES = FRONTEND / "src" / "api" / "generated.ts"
 
 PYTHON = (sys.executable, "-m")
@@ -152,6 +155,98 @@ def test_db() -> None:
         *("docker", "compose", "exec", "postgres"),
         *("createdb", "-U", "tablesleuth", "tablesleuth_test"),
     )
+
+
+def _in_postgres(script: str, **pipes: Any) -> int:
+    """Run a script in the database's container, where the login is known. Returns its exit code."""
+    command = _program(("docker", "compose", "exec", "-T", "postgres", "sh", "-c", script))
+    return subprocess.run(command, cwd=ROOT, check=False, **pipes).returncode
+
+
+def _back_up() -> Path:
+    """Write a copy of the database, and return its file once it is known to be whole."""
+    BACKUPS.mkdir(exist_ok=True)
+    file = BACKUPS / f"tablesleuth-{datetime.now():%Y-%m-%d-%H%M%S}.dump"
+    unfinished = file.with_suffix(".unfinished")
+    dump = 'pg_dump --format=custom --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"'
+    with unfinished.open("wb") as output:
+        failed = _in_postgres(dump, stdout=output)
+    if failed or not _is_backup(unfinished):
+        unfinished.unlink()
+        raise click.ClickException("The database could not be copied. Is the application running?")
+    unfinished.rename(file)
+    return file
+
+
+def _is_backup(file: Path) -> bool:
+    with file.open("rb") as stream:
+        return not _in_postgres("pg_restore --list", stdin=stream, stdout=subprocess.DEVNULL)
+
+
+@cli.command()
+def backup() -> None:
+    """Copy the running application's database to a file in backups/."""
+    file = _back_up()
+    click.echo(f"Saved {file.relative_to(ROOT)} ({file.stat().st_size / 1_000_000:.1f} MB)")
+    click.echo("Your .env and config/ are not in it. Keep a copy of those yourself.")
+
+
+@cli.command()
+@click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--yes", is_flag=True, help="Don't ask.")
+def restore(file: Path, yes: bool) -> None:
+    """Replace the application's database by one from a backup.
+
+    Until the backup has been read and brought up to date, the current one stays as it is.
+    """
+    if not _is_backup(file):
+        raise click.ClickException("This is not a backup, or the application isn't running")
+    if not yes:
+        click.confirm("Everything in the application is replaced. Go on?", abort=True)
+    click.echo(f"The current database is saved as {_back_up().relative_to(ROOT)}")
+    compose = ("docker", "compose")
+    # They would write to the old one, and nobody can rename a database that is in use.
+    _run(*compose, "stop", "api", "worker")
+    try:
+        _restore_into_new(file)
+        if _in_postgres(_SWAP):
+            raise click.ClickException("The databases could not be exchanged")
+        # What it holds belongs to tasks of the old database.
+        _run(*compose, "exec", "-T", "redis", "redis-cli", "FLUSHALL")
+    finally:
+        _run(*compose, "up", "--detach", "--wait")
+    click.echo("Restored")
+
+
+# PostgreSQL can't be connected to a database that it renames or drops, so this uses another one.
+_ADMIN = 'psql --quiet -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres'
+_NEW = "${POSTGRES_DB}_restored"
+_SWAP = f"""{_ADMIN} <<END
+BEGIN;
+ALTER DATABASE "$POSTGRES_DB" RENAME TO "${{POSTGRES_DB}}_replaced";
+ALTER DATABASE "{_NEW}" RENAME TO "$POSTGRES_DB";
+COMMIT;
+DROP DATABASE "${{POSTGRES_DB}}_replaced";
+END"""
+
+
+def _restore_into_new(file: Path) -> None:
+    """Read a backup into a database of its own, and bring that up to date."""
+    # Without the backup as input, which only the last one may read.
+    drop = f'{_ADMIN} </dev/null -c "DROP DATABASE IF EXISTS \\"{_NEW}\\""'
+    create = f'{_ADMIN} </dev/null -c "CREATE DATABASE \\"{_NEW}\\""'
+    read = f'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "{_NEW}"'
+    with file.open("rb") as stream:
+        failed = _in_postgres(f"{drop} && {create} && {read}", stdin=stream)
+    # Fails for a backup from a newer version, whose changes this one doesn't know.
+    upgrade = 'DATABASE_URL="${DATABASE_URL}_restored" alembic upgrade head'
+    migrate = ("docker", "compose", "run", "--rm", "--no-deps", "migrate", "sh", "-c", upgrade)
+    if failed or subprocess.run(_program(migrate), cwd=ROOT, check=False).returncode:
+        _in_postgres(drop)
+        raise click.ClickException(
+            "The backup can't be used. It may be damaged, or from a newer version. The database "
+            "was not changed"
+        )
 
 
 @cli.command("load-test")

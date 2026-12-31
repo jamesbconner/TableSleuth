@@ -29,6 +29,9 @@ node_modules/
 *.tsbuildinfo
 frontend/coverage/
 
+# Copies of the database, made by make.py
+/backups/
+
 # Virtual environments
 venv/
 env/
