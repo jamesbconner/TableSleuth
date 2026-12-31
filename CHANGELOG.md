@@ -50,7 +50,9 @@ Work towards 1.0, a web application that runs in Docker.
 - The pages only load what TableSleuth serves itself, and the containers run with fewer rights
 - Opening the app to other computers needs a database password of your own
 - Records of finished tasks are removed after 90 days (`TASKS_KEPT_DAYS`)
-- Optional API key (`TABLESLEUTH_API_KEY`)
+- Signing in with a password (`TABLESLEUTH_PASSWORD`), without which nothing starts. Anywhere but on your
+  own computer, only over HTTPS
+- Optional API key for programs (`TABLESLEUTH_API_KEY`)
 - Background tasks with live progress, a log and cancelling, and a Tasks page
 - Iceberg and Delta test tables written by Spark, with expected answers
 - CodeQL and Socket Security checks

@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tarfile
@@ -27,6 +28,8 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "tablesleuth-load"
 PORT = 3191
+# New for every run, and handed to Docker without writing it to a file.
+API_KEY = secrets.token_hex(16)
 TABLES = ("iceberg_large", "delta_large")
 # What a page may take, and the worker with two inspections at once.
 PAGE_SECONDS = 1.0
@@ -55,6 +58,7 @@ class Copy:
     def compose(self, *arguments: str) -> str:
         """Run ``docker compose`` on this copy."""
         environment = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
+        environment |= {"TABLESLEUTH_PASSWORD": API_KEY, "TABLESLEUTH_API_KEY": API_KEY}
         done = subprocess.run(
             [*self._compose, *arguments],
             cwd=ROOT,
@@ -75,7 +79,7 @@ class Copy:
             f"http://127.0.0.1:{PORT}/api{path}",
             method=method,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "X-API-Key": API_KEY},
         )
         with urlopen(request, timeout=60) as response:
             text = response.read()

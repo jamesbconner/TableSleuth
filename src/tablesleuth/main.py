@@ -9,7 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tablesleuth import __version__
 from tablesleuth.api import docs, invalid, websocket
-from tablesleuth.api.api_key import ApiKeyMiddleware
+from tablesleuth.api.access import AccessMiddleware
 from tablesleuth.api.origin import SameOriginMiddleware
 from tablesleuth.api.routes import (
     connections,
@@ -20,6 +20,7 @@ from tablesleuth.api.routes import (
     parquet,
     profiles,
     samples,
+    session,
     skipping,
     speed,
     tables,
@@ -31,11 +32,14 @@ from tablesleuth.config import settings
 from tablesleuth.db.session import engine, session_factory
 from tablesleuth.services.cleanup import keep_clean
 from tablesleuth.services.lost_tasks import LostTaskWatch
+from tablesleuth.services.sign_in import SignIn
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Look after tasks while the API runs, and close the database connections after it."""
+    # Stops here when there is no password.
+    app.state.sign_in.prepare()
     running = [
         asyncio.create_task(LostTaskWatch(session_factory).run()),
         asyncio.create_task(keep_clean(session_factory)),
@@ -61,8 +65,12 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
-    if key := settings.tablesleuth_api_key.get_secret_value():
-        app.add_middleware(ApiKeyMiddleware, key=key)
+    app.state.sign_in = SignIn(settings.tablesleuth_password.get_secret_value())
+    app.add_middleware(
+        AccessMiddleware,
+        sign_in=app.state.sign_in,
+        key=settings.tablesleuth_api_key.get_secret_value(),
+    )
     app.add_middleware(SameOriginMiddleware)
     # Added last, so it runs first: the origin check relies on the host name being trusted.
     app.add_middleware(
@@ -82,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(skipping.router, prefix="/api")
     app.include_router(speed.router, prefix="/api")
     app.include_router(samples.router, prefix="/api")
+    app.include_router(session.router, prefix="/api")
     app.include_router(tables.router, prefix="/api")
     app.include_router(tasks.router, prefix="/api")
     app.include_router(unused.router, prefix="/api")

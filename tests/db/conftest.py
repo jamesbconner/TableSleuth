@@ -111,7 +111,7 @@ def queue(monkeypatch):
 
 
 @pytest_asyncio.fixture
-async def client(sessions):
+async def client(sessions, with_key):
     """Call the API against the test database."""
 
     async def session():
@@ -120,7 +120,9 @@ async def client(sessions):
 
     app.dependency_overrides[get_session] = session
     transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://localhost") as client:
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="http://localhost", headers=with_key
+    ) as client:
         yield client
     app.dependency_overrides.clear()
 

@@ -39,14 +39,23 @@ class Settings(BaseSettings):
     # What each DuckDB query may use, such as "1GB". A worker runs CELERY_CONCURRENCY at once.
     duckdb_memory_limit: str = "1GB"
     duckdb_threads: int = Field(default=4, ge=1)
-    # Whether people may run SQL of their own. Off, because the app has no login.
+    # Whether whoever signed in may run SQL of their own.
     sql_console: bool = False
     # How long the records of tasks that have ended are kept. 0 keeps them forever.
     tasks_kept_days: int = Field(default=90, ge=0)
     # Where DuckDB's extensions are, or empty for its own place in the user's folder.
     duckdb_extensions_dir: str = ""
-    # When set, the API needs this key in an X-API-Key header. nginx adds it for the browser.
+    # What people sign in with. The API doesn't start without it. The worker doesn't need it.
+    tablesleuth_password: SecretStr = SecretStr("")
+    # Lets programs use the API, in an X-API-Key header. Without one, only the password does.
     tablesleuth_api_key: SecretStr = SecretStr("")
+
+    @field_validator("tablesleuth_password")
+    @classmethod
+    def _hard_to_guess(cls, password: SecretStr) -> SecretStr:
+        if 0 < len(password.get_secret_value()) < 12:
+            raise ValueError("use at least 12 characters")
+        return password
 
     @field_validator("tablesleuth_api_key")
     @classmethod
@@ -61,7 +70,7 @@ class Settings(BaseSettings):
         if names - _THIS_COMPUTER and _KNOWN_PASSWORD in self.database_url:
             raise ValueError(
                 "ALLOWED_HOSTS opens the app to other computers, so POSTGRES_PASSWORD must not be "
-                "the default one. The README says how to change it"
+                "the default one. docs/setup.md says how to change it"
             )
         return self
 

@@ -19,7 +19,7 @@ settings only come from environment variables, and containers share no folders.
 
 | Part | Does |
 |---|---|
-| nginx (`frontend/`) | Serves the React application, and passes `/api` on. Adds the API key |
+| nginx (`frontend/`) | Serves the React application, and passes `/api` on |
 | FastAPI (`src/tablesleuth/api/`) | Answers from PostgreSQL. Reads tables only for small things, such as listing a catalog |
 | Celery worker (`src/tablesleuth/workers/`) | Everything slow: inspections, samples, profiles, speed tests, SQL |
 | Services (`src/tablesleuth/services/`) | All the logic. They know nothing about HTTP or Celery |
@@ -81,6 +81,9 @@ Files belong to a snapshot that never changes, so one that was read is not read 
 
 ## Protection
 
+- **Everything needs signing in,** except the page's own code and the health check. `api/access.py` checks
+  that in front of all routes. It takes a signed cookie or the API key, and refuses HTTP from other
+  computers. [The decision](decisions/0003-one-password.md) says why it works like this.
 - **Nothing is written.** Tables are opened by a reader that refuses to write or delete
   (`services/storage/iceberg_io.py`), and local folders are mounted read-only.
 - **Every location is checked** by `services/storage/paths.py`, also those inside of a table's metadata,
@@ -93,7 +96,7 @@ Files belong to a snapshot that never changes, so one that was read is not read 
 
 ## The API
 
-http://localhost:3101/api/docs describes it, and `/api/openapi.json` is the same for programs. The
+http://localhost:3101/api/docs describes it once you have signed in, and `/api/openapi.json` is the same for programs. The
 frontend's types are generated from it. Starting a task returns its record, and `GET /api/tasks/{id}`
 says when it is done. Snapshot ids are text, because they are too large for numbers in JavaScript.
 

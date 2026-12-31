@@ -35,8 +35,8 @@ class _Page(HTMLParser):
             self.inside.append(data)
 
 
-def test_the_page_allows_only_its_own_scripts():
-    answer = TestClient(app, base_url="http://localhost").get("/api/docs")
+def test_the_page_allows_only_its_own_scripts(with_key):
+    answer = TestClient(app, base_url="http://localhost", headers=with_key).get("/api/docs")
     assert answer.status_code == 200
     policy = answer.headers["content-security-policy"]
     page = _Page(answer.text)

@@ -18,6 +18,8 @@ Python.
     uv run pre-commit install
     uv run python make.py check
 
+To run the application, also follow the [quickstart](README.md#quickstart).
+
 The third command also installs the uv version that this project uses. If yours is another one, activate
 `.venv` to use it.
 

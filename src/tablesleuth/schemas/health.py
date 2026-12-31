@@ -7,6 +7,12 @@ from pydantic import BaseModel
 ServiceName = Literal["database", "redis", "worker"]
 
 
+class Health(BaseModel):
+    """Whether the API can work. Everyone may see this, so it says nothing else."""
+
+    ok: bool
+
+
 class ServiceStatus(BaseModel):
     """Whether one service can be used, and what is wrong when it can't."""
 

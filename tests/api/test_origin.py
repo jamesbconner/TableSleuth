@@ -20,7 +20,7 @@ REBOUND_SITE = {"origin": "http://evil.example", "host": "evil.example"}
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, with_key):
     @asynccontextmanager
     async def subscribe():
         async def task_ids():
@@ -30,7 +30,7 @@ def client(monkeypatch):
 
     monkeypatch.setattr(task_updates, "subscribe", subscribe)
     app.dependency_overrides[get_session] = lambda: None
-    yield TestClient(app, base_url="http://localhost")
+    yield TestClient(app, base_url="http://localhost", headers=with_key)
     app.dependency_overrides.clear()
 
 

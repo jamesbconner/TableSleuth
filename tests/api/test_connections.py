@@ -8,8 +8,8 @@ from tablesleuth.services import connections
 
 
 @pytest.fixture
-def client():
-    with TestClient(app, base_url="http://localhost") as client:
+def client(with_key):
+    with TestClient(app, base_url="http://localhost", headers=with_key) as client:
         yield client
 
 

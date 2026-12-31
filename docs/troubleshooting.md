@@ -9,9 +9,13 @@ out what a library said, because that can contain paths or account numbers. The 
 
 | What you see | What to do |
 |---|---|
+| "required variable TABLESLEUTH_PASSWORD is missing a value" | Put [a password](setup.md#the-password) in `.env`. Compose needs it for every command, also for `down` |
+| `api` stops with "use at least 12 characters" | The password is too short |
+| "This is not the password", but you are sure | If it has `$` or `#` in it, it needs single quotes in `.env` |
+| "This connection is not encrypted" | Open http://localhost:3101. Anywhere else, TableSleuth needs HTTPS |
 | "port is already allocated" | Another program uses that port. Change `FRONTEND_PORT`, `API_PORT`, `POSTGRES_PORT` or `REDIS_PORT` in `.env` |
-| `migrate` fails with "password authentication failed" | `POSTGRES_PASSWORD` was changed after the database was created. Use the old one, or [change it in the database](setup.md#opening-it-to-other-computers) |
-| `migrate` fails with "ALLOWED_HOSTS opens the app to other computers" | The application is open to a network and needs [a password of its own](setup.md#opening-it-to-other-computers) |
+| `migrate` fails with "password authentication failed" | `POSTGRES_PASSWORD` was changed after the database was created. Use the old one, or [change it in the database](setup.md#the-databases-password) |
+| `migrate` fails with "ALLOWED_HOSTS opens the app to other computers" | The database then needs [a password of its own](setup.md#the-databases-password) |
 | "Invalid host header" | Add the name in the browser's address to `ALLOWED_HOSTS` |
 
 ## AWS and catalogs

@@ -1,8 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Layout } from '@/components/Layout'
+import { SignedIn } from '@/components/SignedIn'
+import { forgetIfSignedOut } from '@/hooks/useSession'
 import { ThemeProvider } from '@/stores/theme'
 
 // Loaded per route, so each page ships in its own chunk.
@@ -16,7 +18,9 @@ const ParquetFiles = lazy(() => import('@/pages/ParquetFiles'))
 const Sql = lazy(() => import('@/pages/Sql'))
 const Tasks = lazy(() => import('@/pages/Tasks'))
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (error) => forgetIfSignedOut(queryClient, error) }),
+  mutationCache: new MutationCache({ onError: (error) => forgetIfSignedOut(queryClient, error) }),
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
 })
 
@@ -27,7 +31,13 @@ export default function App() {
         <BrowserRouter>
           <ErrorBoundary>
             <Routes>
-              <Route element={<Layout />}>
+              <Route
+                element={
+                  <SignedIn>
+                    <Layout />
+                  </SignedIn>
+                }
+              >
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/limits" element={<Limits />} />
                 <Route path="/tables" element={<Tables />} />

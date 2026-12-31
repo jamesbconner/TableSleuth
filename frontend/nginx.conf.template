@@ -5,6 +5,20 @@ map $request_uri $page_policy {
     default "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 }
 
+# How the browser came here. With a load balancer in front, only that knows.
+map $http_x_forwarded_proto $browser_scheme {
+    "" $scheme;
+    default $http_x_forwarded_proto;
+}
+
+# Browsers then never use HTTP for this name again. Not on this computer, where it would also stop
+# every other program that is opened as localhost.
+map $browser_scheme:$host $always_https {
+    default "";
+    ~^https:(localhost|127\.0\.0\.1)$ "";
+    ~^https: "max-age=31536000";
+}
+
 server {
     listen 80;
     server_tokens off;
@@ -18,19 +32,18 @@ server {
     add_header Referrer-Policy "no-referrer" always;
     add_header X-Frame-Options "DENY" always;
     add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security $always_https always;
 
     # The address is in a variable so nginx looks it up again when the API container is replaced,
     # and can start before the API does.
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
     set $api_url ${API_URL};
 
-    # The browser never sees the API key. Without one the header is empty, and nginx leaves it out.
     location /api/ {
         proxy_pass $api_url;
         proxy_set_header Host $http_host;
-        proxy_set_header X-API-Key "${TABLESLEUTH_API_KEY}";
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $browser_scheme;
     }
 
     location /api/ws/ {
@@ -39,7 +52,7 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $http_host;
-        proxy_set_header X-API-Key "${TABLESLEUTH_API_KEY}";
+        proxy_set_header X-Forwarded-Proto $browser_scheme;
     }
 
     # File names here change with their content.

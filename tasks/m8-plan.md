@@ -69,6 +69,8 @@ In the real application, with S3's delays imitated:
    - Screenshots only show test tables, never yours.
    - `CONTRIBUTING.md` still describes 0.6 in places. What is left of 0.6, such as `tablesleuth.toml`,
      goes (decision 5).
+   Added on 2026-12-31: [x] **Sign-in** with one password, before the release. Plan and progress:
+   `tasks/sign-in-plan.md`
 6. [ ] **Release**
    - Images for Intel and ARM, built by GitHub for each version tag (decision 2), and Compose using them, so
      that installing needs no build.

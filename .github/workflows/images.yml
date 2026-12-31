@@ -15,6 +15,9 @@ jobs:
     name: scan images
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Compose asks for it, and nothing is started here.
+      TABLESLEUTH_PASSWORD: not-used
     steps:
       - uses: actions/checkout@v7
 
