@@ -26,6 +26,7 @@ const FILE = {
   format_version: '2.6',
   footer_bytes: 200,
   names: ['id', 'city'],
+  variants: [],
   row_groups: [],
   columns: [],
 }

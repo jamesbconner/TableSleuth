@@ -17,6 +17,35 @@ class RowGroup(BaseModel):
     sorted_by: list[str] = Field(description="Empty when the writer didn't say")
 
 
+class ParquetShapes(BaseModel):
+    """Where the shapes in a column are, as the writer noted it."""
+
+    kinds: list[str] = Field(description="Such as point. Empty when the writer didn't say")
+    x: tuple[float, float] = Field(description="Or longitude. Can go over the 180th meridian")
+    y: tuple[float, float] = Field(description="Or latitude")
+    z: tuple[float, float] | None
+
+
+class VariantField(BaseModel):
+    """A field of a variant that is stored as a column of its own."""
+
+    name: str = Field(description="Empty for the value itself. [] stands for a list's elements")
+    type: str
+    bytes: int
+    values: int | None = Field(description="How many are in this column. Without nulls")
+    other_values: int | None = Field(
+        description="How many are kept elsewhere, because they have another type"
+    )
+
+
+class ParquetVariant(BaseModel):
+    """A column whose values can each have other fields."""
+
+    path: str
+    bytes: int = Field(description="Of all its parts")
+    fields: list[VariantField] = Field(description="The others are only found by reading it all")
+
+
 class ParquetColumn(BaseModel):
     """What the footer says about one column."""
 
@@ -31,6 +60,9 @@ class ParquetColumn(BaseModel):
     unpacked_bytes: int = Field(description="Before compression")
     compression: list[str]
     encodings: list[str]
+    page_index: int = Field(description="In how many row groups it has one")
+    bloom_filter: int = Field(description="In how many row groups it has one")
+    shapes: ParquetShapes | None = Field(description="Only for geometry and geography")
 
 
 class ParquetFile(BaseModel):
@@ -46,6 +78,7 @@ class ParquetFile(BaseModel):
     names: list[str] = Field(description="Of the columns, without the fields inside them")
     row_groups: list[RowGroup]
     columns: list[ParquetColumn] = Field(description="Of one row group, if that was asked for")
+    variants: list[ParquetVariant]
 
 
 class FolderEntry(BaseModel):

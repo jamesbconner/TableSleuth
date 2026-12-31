@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { FileDetails } from '@/components/ParquetFile'
 import { FileProfile } from '@/components/FileProfile'
 import { FileSample } from '@/components/FileSample'
+import { FileSkipping } from '@/components/FileSkipping'
 import { FolderList } from '@/components/ParquetFolder'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -67,6 +68,7 @@ function Found() {
       {!error && found?.kind === 'file' && (
         <>
           <FileDetails file={found} group={group} onChooseGroup={chooseGroup} />
+          {found.rows > 0 && <FileSkipping key={`skip ${path}`} file={found} owner={owner} />}
           <FileProfile key={`profile ${path}`} file={found} owner={owner} />
           <FileSample key={path} path={path} owner={owner} />
         </>

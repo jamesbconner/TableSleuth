@@ -21,6 +21,9 @@ function column(path: string, changes: Partial<ParquetColumn> = {}): ParquetColu
     unpacked_bytes: 500,
     compression: ['ZSTD'],
     encodings: ['PLAIN'],
+    page_index: 0,
+    bloom_filter: 0,
+    shapes: null,
     ...changes,
   }
 }
@@ -34,6 +37,7 @@ const FILE: ParquetFile = {
   format_version: '2.6',
   footer_bytes: 200,
   names: ['id'],
+  variants: [],
   row_groups: [
     { rows: 20, bytes: 600, unpacked_bytes: 1200, sorted_by: ['id ascending'] },
     { rows: 10, bytes: 400, unpacked_bytes: 800, sorted_by: [] },
