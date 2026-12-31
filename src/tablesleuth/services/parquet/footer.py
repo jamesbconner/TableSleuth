@@ -22,6 +22,8 @@ _END: Final = 8
 # Most footers are smaller, and then one request to S3 is enough.
 _FIRST_READ: Final = 64 * 1024
 
+_LARGEST: Final = 100_000_000
+
 _ENCRYPTED: Final = "This Parquet file is encrypted, which TableSleuth can't read"
 
 
@@ -53,6 +55,8 @@ def read_footer(file: pa.NativeFile, size: int) -> bytes:
     length = int.from_bytes(end[-_END:-4], "little")
     if magic != _MAGIC or length + _END > size:
         raise UnreadableError("This is not a whole Parquet file")
+    if length > _LARGEST:
+        raise UnreadableError("The footer of this Parquet file is larger than 100 MB")
     if length + _END > len(end):
         end = _read_end(file, size, length + _END)
     return end[-length - _END : -_END]

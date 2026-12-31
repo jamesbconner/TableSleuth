@@ -12,7 +12,9 @@ from typing import Final
 
 from tablesleuth.services.parquet.footer import Description, UnreadableError, describe
 
-SECONDS: Final = 20.0
+# Together less than what a connection may take, because its thread waits here.
+WAIT_SECONDS: Final = 10.0
+SECONDS: Final = 15.0
 
 
 class _Helper:
@@ -26,7 +28,9 @@ class _Helper:
         self._pool: ProcessPoolExecutor | None = None
 
     def describe(self, footer: bytes, group: int | None) -> Description:
-        with self._lock:
+        if not self._lock.acquire(timeout=WAIT_SECONDS):
+            raise UnreadableError("Other Parquet files are being read. Try again in a moment")
+        try:
             if self._pool is None:
                 # Not a fork: the API has threads, and a copy of it could hang.
                 context = multiprocessing.get_context("spawn")
@@ -38,6 +42,8 @@ class _Helper:
                 self._pool = None
                 pool.kill_workers()
                 raise UnreadableError("The footer of this Parquet file can't be read") from None
+        finally:
+            self._lock.release()
 
 
 _helper = _Helper()

@@ -7,10 +7,10 @@ from itertools import pairwise
 
 import pytest
 from sqlalchemy import select, update
-from tests.db.test_file_lists import DELTA, ICEBERG, list_files
-from tests.db.test_inspections import _newest
 
 from tablesleuth.db import FileList, Snapshot
+from tests.db.test_file_lists import DELTA, ICEBERG, list_files
+from tests.db.test_inspections import _newest
 
 __all__ = ["list_files"]
 

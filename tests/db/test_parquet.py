@@ -2,13 +2,13 @@
 
 import pytest
 from sqlalchemy import update
-from tests.db.test_file_lists import list_files, pages
 
 from tablesleuth.db import TrackedTable
 from tablesleuth.services import inspection
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.parquet import places
 from tablesleuth.services.storage import LocationRules
+from tests.db.test_file_lists import list_files, pages
 
 __all__ = ["list_files", "pages"]
 

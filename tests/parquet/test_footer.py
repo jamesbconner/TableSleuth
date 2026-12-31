@@ -16,6 +16,7 @@ import pyarrow.parquet as pq
 import pyarrow.parquet.encryption as pe
 import pytest
 
+from tablesleuth.services.parquet import footer as footer_module
 from tablesleuth.services.parquet import isolated
 from tablesleuth.services.parquet.footer import UnreadableError, describe, read_footer
 from tablesleuth.services.parquet.isolated import describe_safely
@@ -213,6 +214,20 @@ def test_a_file_that_ends_the_process_only_ends_the_helper():
     # What the helper refuses by itself still says why.
     with pytest.raises(UnreadableError, match="is encrypted"):
         describe_safely(good + b"x" * 28, None)
+
+
+def test_nobody_waits_long_for_the_helper(monkeypatch):
+    good = _read(_write(pa.table({"a": [1, 2]})))
+    monkeypatch.setattr(isolated, "WAIT_SECONDS", 0.05)
+    with isolated._helper._lock, pytest.raises(UnreadableError, match="Try again"):
+        describe_safely(good, None)
+    assert describe_safely(good, None).rows == 2
+
+
+def test_a_huge_footer_is_not_read(monkeypatch):
+    monkeypatch.setattr(footer_module, "_LARGEST", 10)
+    with pytest.raises(UnreadableError, match="larger than"):
+        _read(_write(pa.table({"a": [1]})))
 
 
 def test_the_helper_starts_without_the_rest_of_the_application():
