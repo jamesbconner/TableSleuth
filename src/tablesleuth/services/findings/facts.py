@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -70,6 +70,15 @@ class Commands:
     compact_deletes: str | None = None
     expire: str | None = None
     statistics: str | None = None
+    vacuum: str | None = None
+    deletion_vectors: str | None = None
+
+    def z_order(self, columns: Sequence[str]) -> str | None:
+        """Return the command that puts files in Z-order."""
+        if self.compact is None or not all(name.isprintable() for name in columns):
+            return None
+        names = ", ".join(".".join(_name(part) for part in each.split(".")) for each in columns)
+        return f"{self.compact} ZORDER BY ({names})"
 
 
 @dataclass(frozen=True)
@@ -81,6 +90,18 @@ class Partition:
     bytes: int
     small_files: int
     small_bytes: int
+
+
+class Change(Protocol):
+    """One version of a Delta table, as it was read or stored."""
+
+    @property
+    def operation(self) -> str | None:
+        """What made it, such as UPDATE."""
+
+    @property
+    def summary(self) -> dict[str, Any]:
+        """What the log says about it."""
 
 
 @dataclass(frozen=True)
@@ -95,6 +116,39 @@ class IcebergFacts:
 
 
 @dataclass(frozen=True)
+class Unused:
+    """Files that nothing needs any more."""
+
+    files: int
+    bytes: int
+
+
+@dataclass(frozen=True)
+class Layout:
+    """The order that a table's files should have, and what they have."""
+
+    # Or else Z-ordered.
+    clustered: bool
+    columns: list[str]
+    # One entry for each file, here and below.
+    partitions: list[str]
+    bytes: list[int]
+    # For each column, the smallest and largest value in each file.
+    ranges: dict[str, list[tuple[Any, Any]]]
+
+
+@dataclass(frozen=True)
+class DeltaFacts:
+    """What the log of a Delta table says. Text in place of a fact says why it is not known."""
+
+    commits_since_checkpoint: int
+    unused: Unused | str
+    layout: Layout | str | None
+    # Updates, deletes and merges, among others.
+    changes: Sequence[Change]
+
+
+@dataclass(frozen=True)
 class TableFacts:
     """What is known about the current version of a table."""
 
@@ -105,6 +159,8 @@ class TableFacts:
     properties: Mapping[str, str] = field(default_factory=dict)
     # None for a Delta table.
     iceberg: IcebergFacts | None = None
+    # None for an Iceberg table.
+    delta: DeltaFacts | None = None
     # AWS looks after these by itself, and nobody else has to.
     in_s3_tables: bool = False
     # How AWS's work goes, or why that is not known.
@@ -174,7 +230,14 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
         if table_format != "delta":
             return Commands()
         table = "delta.`" + source.path.replace("`", "``") + "`"
-        return Commands(f"OPTIMIZE {table}", f"REORG TABLE {table} APPLY (PURGE)")
+        return Commands(
+            compact=f"OPTIMIZE {table}",
+            compact_deletes=f"REORG TABLE {table} APPLY (PURGE)",
+            vacuum=f"VACUUM {table}",
+            deletion_vectors=(
+                f"ALTER TABLE {table} SET TBLPROPERTIES ('delta.enableDeletionVectors' = true)"
+            ),
+        )
     name = _text(".".join(_name(part) for part in parts[1:]))
 
     def procedure(procedure: str, options: str = "") -> str:

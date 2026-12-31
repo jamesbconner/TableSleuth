@@ -13,6 +13,7 @@ from tablesleuth.services.findings import (
     commands_for,
     judge,
 )
+from tablesleuth.services.findings.rules import RULES
 from tablesleuth.services.findings.snapshots import Retention, old_snapshots
 from tablesleuth.services.inspection.facts import (
     Ref,
@@ -271,9 +272,5 @@ def test_without_an_answer_from_aws_nothing_is_said_about_it():
 
 def test_delta_tables_are_not_asked_about_iceberg():
     verdict = judge(TableFacts(format="delta", files=None, partitioned=False), Limits())
-    assert set(verdict.unchecked) == {
-        "small_files",
-        "small_partitions",
-        "uneven_partitions",
-        "deleted_rows",
-    }
+    titles = {name for name, rule in RULES.items() if rule.format != "iceberg"}
+    assert set(verdict.unchecked) == titles

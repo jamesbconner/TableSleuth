@@ -28,6 +28,9 @@ Reading only, on the nine library tables, one Delta table on S3 and the Delta te
 | Is "no statistics files" worth a warning? | No. None of the nine has any, so each would get the same warning |
 | Can delta-rs list files that a cleanup would remove? | Yes, in 0.1 seconds on S3 and without writing. On the table with deletion vectors, where 0.6 called live files waste, it rightly finds none |
 | Does Iceberg's compaction merge every small file by default? | **No.** It skips groups of fewer than five files. In Spark, 4 partitions with 3 files each stayed at 12 files. With `min-input-files` at 2, 4 were left |
+| Does delta-rs stop listing unused files once `VACUUM` has deleted them? | **No.** It goes by the log, so the list is compared with what is in storage |
+| Can worn-off order be judged by counting files? | **No.** New files are often few and large. After as much unsorted data was added as there was, 13% of the files overlapped, but half of the data. So it counts by size |
+| Does Z-order put every column in order? | **No.** Spark leaves a column with few different values spread out, so the best column decides |
 | Can Z-order or clustering be judged without reading rows? | Yes, from each file's smallest and largest values. For most columns of the Delta table, nearly every file could hold a middle value, so a filter skips nothing |
 
 ## The findings
@@ -82,7 +85,7 @@ A table without statistics files gets a line in the Overview, not a finding.
 
 1. [x] **Findings.** The tab, the states, and the four rules for every table.
 2. [x] **Iceberg rules,** with S3 Tables and statistics files.
-3. [ ] **Delta rules.** Removes the 0.6 findings code and what is left of `formats/`.
+3. [x] **Delta rules.** Removes the 0.6 findings code and what is left of `formats/`.
 4. [ ] **Dashboard and limits.**
 
 ## Decisions

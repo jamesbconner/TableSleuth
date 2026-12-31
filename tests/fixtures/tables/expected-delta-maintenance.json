@@ -1,0 +1,24 @@
+{
+  "delta/z_ordered": {
+    "rows": 3999,
+    "sum_id": 7997994,
+    "live_files": 41,
+    "versions": {
+      "8": {
+        "rows": 3999,
+        "sum_id": 7997994
+      }
+    }
+  },
+  "delta/clustered": {
+    "rows": 3999,
+    "sum_id": 7997994,
+    "live_files": 38,
+    "versions": {
+      "8": {
+        "rows": 3999,
+        "sum_id": 7997994
+      }
+    }
+  }
+}

@@ -39,6 +39,12 @@ async def known_snapshots(session: AsyncSession, table: TrackedTable) -> set[str
     return set(await session.scalars(select(Snapshot.snapshot_id).where(*_of(table))))
 
 
+async def snapshots_in_table(session: AsyncSession, table: TrackedTable) -> Sequence[Snapshot]:
+    """Return the snapshots that the table still has, in no order."""
+    found = await session.scalars(select(Snapshot).where(*_of(table), Snapshot.in_table))
+    return found.all()
+
+
 async def save_history(session: AsyncSession, table: TrackedTable, history: History) -> int:
     """Add the snapshots and schemas that are new, and mark the snapshots that are gone.
 
