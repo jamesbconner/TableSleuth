@@ -49,6 +49,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - Plan and progress: `tasks/m4-plan.md`
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
+  - Plan and progress: `tasks/m5-plan.md`
   - S3 Tables: a compaction that AWS calls successful can still leave many small files. Seen on a real table with files far below the target size. Compare the file sizes with the target instead of trusting the state
 - [ ] M6 Profiling and performance (terminal parity), with Parquet indexes and bloom filters
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks

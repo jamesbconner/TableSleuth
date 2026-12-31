@@ -339,12 +339,41 @@ def make_iceberg_branches() -> None:
     ]
 
 
+def make_iceberg_compaction() -> None:
+    """Many small files with deletes, then the command that TableSleuth suggests."""
+    t = iceberg("v2_compacted", 2, "," + MOR + ",'write.delete.granularity'='file'")
+    sql(f"INSERT INTO {t} SELECT /*+ REPARTITION(24, id) */ * FROM ({rows(0, 2400)})")
+    sql(f"DELETE FROM {t} WHERE id % 5 = 0")
+    sql(
+        "CALL ice.system.rewrite_data_files(table => 'iceberg.v2_compacted', "
+        "options => map('delete-file-threshold', '1', 'remove-dangling-deletes', 'true'))"
+    )
+    record_iceberg("v2_compacted")
+
+
+def make_delta_compaction() -> None:
+    """Many small files with deletes, then the commands that TableSleuth suggests."""
+    t = f"delta.`{ROOT}/delta/compacted`"
+    sql(
+        f"CREATE TABLE {t} (id BIGINT, category STRING, amount DOUBLE) USING delta "
+        "TBLPROPERTIES ('delta.enableDeletionVectors'='true')"
+    )
+    sql(f"INSERT INTO {t} SELECT /*+ REPARTITION(24, id) */ * FROM ({rows(0, 2400)})")
+    sql(f"DELETE FROM {t} WHERE id % 5 = 0")
+    # OPTIMIZE has nothing left to do after this, because it merges the files too.
+    sql(f"REORG TABLE {t} APPLY (PURGE)")
+    sql(f"OPTIMIZE {t}")
+    record_delta("compacted", [1, 2, 3])
+
+
 GROUP = sys.argv[1]
 {
     "iceberg": make_iceberg,
     "delta": make_delta,
     "iceberg-features": make_iceberg_features,
     "iceberg-branches": make_iceberg_branches,
+    "iceberg-compaction": make_iceberg_compaction,
+    "delta-compaction": make_delta_compaction,
     "delta-features": make_delta_features,
     "delta-partitions": make_delta_partitions,
 }[GROUP]()

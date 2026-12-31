@@ -5,6 +5,7 @@ import type { Inspection, LibraryTable } from '@/api/types'
 import { Compare } from '@/components/Compare'
 import { Details } from '@/components/Details'
 import { Files } from '@/components/Files'
+import { Findings } from '@/components/Findings'
 import { History } from '@/components/History'
 import { InspectionStatus } from '@/components/InspectionStatus'
 import { Maintenance } from '@/components/Maintenance'
@@ -25,6 +26,7 @@ import { sourceAddress } from '@/utils/source'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
+const SECTIONS = ['findings', 'history', 'files', 'schema', 'sample', 'compare']
 const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
 
 function RenameForm({ table, onDone }: { table: LibraryTable; onDone: () => void }) {
@@ -158,6 +160,8 @@ function Section({ table, tasks, last, inspecting }: SectionProps) {
   const { section } = useParams()
   const { source } = table
   switch (section) {
+    case 'findings':
+      return <Findings table={table} inspecting={inspecting} />
     case 'history':
       return <History table={table} older={tasks.older} inspecting={inspecting} />
     case 'files':
@@ -231,7 +235,7 @@ export default function TableDetail() {
   const { id: idInAddress, section } = useParams()
   const id = Number(idInAddress)
   const { data: table, error } = useTable(id)
-  if (section && !['history', 'files', 'schema', 'sample', 'compare'].includes(section)) {
+  if (section && !SECTIONS.includes(section)) {
     return <Navigate to={`/tables/${id}`} replace />
   }
 

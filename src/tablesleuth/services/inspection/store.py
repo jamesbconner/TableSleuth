@@ -24,11 +24,6 @@ from tablesleuth.services.inspection.schemas import (
 LISTS_KEPT: Final = 10
 
 
-def uuid_of(table: TrackedTable) -> str:
-    """Return the id of the table that is now behind this entry in the library."""
-    return table.report.get("table_id") or ""
-
-
 def _columns(facts: SnapshotFacts) -> dict[str, Any]:
     columns = {**asdict(facts), **asdict(facts.numbers)}
     del columns["numbers"]
@@ -36,7 +31,7 @@ def _columns(facts: SnapshotFacts) -> dict[str, Any]:
 
 
 def _of(table: TrackedTable) -> tuple[ColumnElement[bool], ...]:
-    return (Snapshot.table_id == table.id, Snapshot.table_uuid == uuid_of(table))
+    return (Snapshot.table_id == table.id, Snapshot.table_uuid == library.uuid_of(table))
 
 
 async def known_snapshots(session: AsyncSession, table: TrackedTable) -> set[str]:
@@ -50,7 +45,7 @@ async def save_history(session: AsyncSession, table: TrackedTable, history: Hist
     Returns:
         The number of new snapshots.
     """
-    owner = {"table_id": table.id, "table_uuid": uuid_of(table)}
+    owner = {"table_id": table.id, "table_uuid": library.uuid_of(table)}
     known = await known_snapshots(session, table)
     new = [each for each in history.snapshots if each.snapshot_id not in known]
     if new:
@@ -110,7 +105,7 @@ async def _schema_id(
     session: AsyncSession, table: TrackedTable, fields: list[dict[str, Any]]
 ) -> int:
     """Return the number of a schema. Delta has none, so each new one gets the next."""
-    mine = (SchemaVersion.table_id == table.id, SchemaVersion.table_uuid == uuid_of(table))
+    mine = (SchemaVersion.table_id == table.id, SchemaVersion.table_uuid == library.uuid_of(table))
     query = select(SchemaVersion.schema_id).where(*mine)
     # Two tasks can read versions of the same table, and must not give out the same number.
     await session.execute(
@@ -122,7 +117,9 @@ async def _schema_id(
     last = await session.scalar(select(func.max(SchemaVersion.schema_id)).where(*mine))
     number = 0 if last is None else last + 1
     session.add(
-        SchemaVersion(table_id=table.id, table_uuid=uuid_of(table), schema_id=number, fields=fields)
+        SchemaVersion(
+            table_id=table.id, table_uuid=library.uuid_of(table), schema_id=number, fields=fields
+        )
     )
     await session.flush()
     return number
@@ -284,7 +281,7 @@ async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
         NotFoundError: The table is not in the library.
     """
     table = await library.get_table(session, table_id)
-    mine = (SchemaVersion.table_id == table.id, SchemaVersion.table_uuid == uuid_of(table))
+    mine = (SchemaVersion.table_id == table.id, SchemaVersion.table_uuid == library.uuid_of(table))
     found = await session.scalars(select(SchemaVersion).where(*mine))
     schemas = {each.schema_id: each.fields for each in found}
     latest = (table.details or {}).get("schema_id")

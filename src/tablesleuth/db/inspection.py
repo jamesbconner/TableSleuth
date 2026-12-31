@@ -40,6 +40,8 @@ class Inspection(Base):
     result: Mapped[str] = mapped_column(String(20))
     # What could not be read, in words for the user.
     missing: Mapped[list[str]] = mapped_column(JSONB)
+    # The rules that could not run, with the reason. None when no rule was tried.
+    unchecked: Mapped[list[dict[str, str]] | None] = mapped_column(JSONB(none_as_null=True))
     # The table's current snapshot at that moment. Empty when nothing was ever written.
     snapshot_id: Mapped[str | None] = mapped_column(String(20))
     new_snapshots: Mapped[int]

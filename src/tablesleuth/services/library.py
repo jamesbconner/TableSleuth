@@ -37,6 +37,11 @@ def _key(source: CatalogSource | PathSource) -> str:
     return hashlib.sha256(json.dumps([source.kind, *parts]).encode()).hexdigest()
 
 
+def uuid_of(table: TrackedTable) -> str:
+    """Return the id of the table that is now behind this entry."""
+    return table.report.get("table_id") or ""
+
+
 def _default_name(source: CatalogSource | PathSource) -> str:
     if isinstance(source, CatalogSource):
         name = ".".join([*source.namespace, source.table])
