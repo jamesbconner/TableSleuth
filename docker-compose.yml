@@ -15,6 +15,8 @@ x-backend: &backend
     ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
     LOCAL_FOLDERS: ${LOCAL_TABLES_DIR:-./config/tables}=/tables;${PATH_MAPPING:-}
     PYICEBERG_HOME: /config
+    DUCKDB_MEMORY_LIMIT: ${DUCKDB_MEMORY_LIMIT:-1GB}
+    DUCKDB_THREADS: ${DUCKDB_THREADS:-4}
     # Without a value, these are only set when .env or the shell sets them.
     AWS_PROFILE:
     AWS_REGION:

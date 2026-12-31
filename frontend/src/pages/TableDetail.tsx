@@ -9,6 +9,7 @@ import { History } from '@/components/History'
 import { InspectionStatus } from '@/components/InspectionStatus'
 import { Maintenance } from '@/components/Maintenance'
 import { ResultBadge } from '@/components/ResultBadge'
+import { Sample } from '@/components/Sample'
 import { Schema } from '@/components/Schema'
 import { TableTabs } from '@/components/TableTabs'
 import { Button } from '@/components/ui/Button'
@@ -163,6 +164,8 @@ function Section({ table, tasks, last, inspecting }: SectionProps) {
       return <Files table={table} listing={tasks.listing} inspecting={inspecting} />
     case 'schema':
       return <Schema table={table} inspecting={inspecting} />
+    case 'sample':
+      return <Sample table={table} sampling={tasks.sampling} inspecting={inspecting} />
     case 'compare':
       return <Compare table={table} listing={tasks.listing} />
   }
@@ -228,7 +231,7 @@ export default function TableDetail() {
   const { id: idInAddress, section } = useParams()
   const id = Number(idInAddress)
   const { data: table, error } = useTable(id)
-  if (section && !['history', 'files', 'schema', 'compare'].includes(section)) {
+  if (section && !['history', 'files', 'schema', 'sample', 'compare'].includes(section)) {
     return <Navigate to={`/tables/${id}`} replace />
   }
 

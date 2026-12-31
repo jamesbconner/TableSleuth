@@ -284,8 +284,10 @@ async def read_older(sessions: Sessions, task_id: int, reporter: Reporter) -> di
     return {"versions": await _keep_versions(run, opened.table, versions)}
 
 
-async def list_files(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
-    """Keep the file list of the snapshot that a task names.
+async def open_snapshot(
+    sessions: Sessions, task_id: int, reporter: Reporter
+) -> tuple[TrackedTable, Table | OpenDelta, str]:
+    """Open the table that a task is about, and return it with the snapshot that the task names.
 
     Raises:
         ConnectionFailedError: The table can't be reached.
@@ -298,5 +300,16 @@ async def list_files(sessions: Sessions, task_id: int, reporter: Reporter) -> di
         snapshot_id = (await tasks.get_task(session, task_id)).arguments["snapshot_id"]
         if snapshot_id not in await store.known_snapshots(session, entry):
             raise NotFoundError("Another table has this place now, so this snapshot is gone")
-    await _keep_files(_Run(sessions, entry, reporter), opened.table, snapshot_id)
+    return entry, opened.table, snapshot_id
+
+
+async def list_files(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
+    """Keep the file list of the snapshot that a task names.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached.
+        NotFoundError: The table is gone, can't be read, or no longer has this snapshot.
+    """
+    entry, table, snapshot_id = await open_snapshot(sessions, task_id, reporter)
+    await _keep_files(_Run(sessions, entry, reporter), table, snapshot_id)
     return {"snapshot_id": snapshot_id}

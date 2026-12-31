@@ -320,7 +320,10 @@ export function Files({ table, listing, inspecting }: Props) {
       </h2>
       <p className={`mt-1 ${NOTE}`}>
         Written {new Date(snapshot.committed_at).toLocaleString()} ·{' '}
-        <TextLink to={`/tables/${table.id}/history`}>Choose another</TextLink>
+        <TextLink to={`/tables/${table.id}/history`}>Choose another</TextLink> ·{' '}
+        <TextLink to={`/tables/${table.id}/sample?version=${snapshot.snapshot_id}`}>
+          Sample rows
+        </TextLink>
       </p>
       {found.stored ? (
         <FileTable found={found} table={table} search={search} />

@@ -45,7 +45,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - Plan and progress: `tasks/m2-plan.md`
 - [x] M3 Inspection pipeline
   - Plan and progress: `tasks/m3-plan.md`
-- [ ] M4 Explorer, with branches and tags, deletion vectors and newer types
+- [x] M4 Explorer, with branches and tags, deletion vectors and newer types
   - Plan and progress: `tasks/m4-plan.md`
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering

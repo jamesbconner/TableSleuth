@@ -10,7 +10,7 @@ from pyiceberg.serializers import FromInputFile
 from pyiceberg.table import StaticTable
 from pyiceberg.typedef import EMPTY_DICT, Properties
 
-from tablesleuth.services.storage.aws import s3_defaults
+from tablesleuth.services.storage.aws import s3_defaults, without_empty
 from tablesleuth.services.storage.paths import rules
 
 
@@ -22,7 +22,7 @@ class ReadOnlyFileIO(PyArrowFileIO):
     """
 
     def _initialize_s3_fs(self, netloc: str | None) -> FileSystem:
-        self.properties = {**s3_defaults(self.properties), **self.properties}
+        self.properties = {**s3_defaults(self.properties), **without_empty(self.properties)}
         return super()._initialize_s3_fs(netloc)
 
     def new_input(self, location: str) -> PyArrowFile:

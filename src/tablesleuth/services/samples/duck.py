@@ -1,0 +1,209 @@
+"""Runs DuckDB with only what a query needs: no other files, no downloads, no free SQL."""
+
+import asyncio
+import logging
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Final
+from urllib.parse import urlsplit
+
+import duckdb
+from pyiceberg.typedef import Properties
+
+from tablesleuth.config import settings
+from tablesleuth.services.connections import ConnectionFailedError
+from tablesleuth.services.connections.errors import NO_PERMISSION, explain
+from tablesleuth.services.storage import LocationRules
+from tablesleuth.services.storage.aws import bucket_region, s3_defaults, without_empty
+
+logger = logging.getLogger(__name__)
+
+EXTENSIONS: Final = ("httpfs", "avro", "iceberg", "delta")
+SECONDS: Final = 120.0
+INTERRUPT_AGAIN_SECONDS: Final = 0.2
+
+# Which addresses on S3 may be read is decided by AWS's permissions, as everywhere in the app.
+# DuckDB needs the certificates to connect.
+_ON_S3: Final = ("s3://", "s3a://", "s3n://", "/etc/ssl/certs/")
+
+_ELSEWHERE: Final = (
+    "A file that it needs is missing or not in the table's own folder, where DuckDB looks"
+)
+
+# Parts of what DuckDB says. The first match counts.
+_BY_TEXT: Final = [
+    ("403", NO_PERMISSION),
+    ("Forbidden", NO_PERMISSION),
+    ("AccessDenied", NO_PERMISSION),
+    ("404", "A file that it needs doesn't exist"),
+    ("No files found", "A file that it needs doesn't exist"),
+    ("Cannot open file", _ELSEWHERE),
+    ("incompatible paths", _ELSEWHERE),
+]
+
+
+@dataclass(frozen=True)
+class Scan:
+    """What to read: a table function with its arguments, and where it may look."""
+
+    function: str
+    arguments: list[Any]
+    # On S3 or in a local folder, after checking that it may be read.
+    location: str
+    # The settings for S3 of its catalog. They can have the credentials.
+    properties: Properties = field(default_factory=dict, repr=False)
+
+    @property
+    def on_s3(self) -> bool:
+        """Whether it is on S3."""
+        return self.location.startswith("s3://")
+
+
+def quote(text: str) -> str:
+    """Write a text for SQL, where it can't be passed as an argument."""
+    return "'" + text.replace("'", "''") + "'"
+
+
+def quote_name(name: str) -> str:
+    """Write a column's name for SQL."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _first(properties: Properties, *names: str) -> str | None:
+    return next((str(properties[name]) for name in names if properties.get(name)), None)
+
+
+def _secret(scan: Scan) -> str:
+    """Return the SQL that lets DuckDB sign in to S3 as PyIceberg does."""
+    properties = {**s3_defaults(scan.properties), **without_empty(scan.properties)}
+    if _first(properties, "s3.role-arn", "client.role-arn"):
+        raise ConnectionFailedError("Rows can't be read from a catalog that uses its own AWS role")
+    options = {
+        "KEY_ID": _first(properties, "s3.access-key-id", "client.access-key-id"),
+        "SECRET": _first(properties, "s3.secret-access-key", "client.secret-access-key"),
+        "SESSION_TOKEN": _first(properties, "s3.session-token", "client.session-token"),
+        "REGION": _first(properties, "s3.region", "client.region"),
+    }
+    if endpoint := _first(properties, "s3.endpoint"):
+        address = urlsplit(endpoint)
+        options |= {
+            "ENDPOINT": address.netloc,
+            "URL_STYLE": "path",
+            "USE_SSL": "false" if address.scheme == "http" else "true",
+        }
+    else:
+        options["REGION"] = bucket_region(scan.location.removeprefix("s3://").split("/")[0])
+    given = ", ".join(f"{name} {quote(value)}" for name, value in options.items() if value)
+    return f"CREATE SECRET (TYPE s3, {given})"
+
+
+def _sign_in(connection: duckdb.DuckDBPyConnection, scan: Scan) -> None:
+    statement = _secret(scan)
+    try:
+        connection.execute(statement)
+    except duckdb.Error:
+        # Its message can repeat the statement, and with it the keys. So not even the log gets it.
+        raise ConnectionFailedError("DuckDB can't use the S3 settings of this catalog") from None
+
+
+def _connect() -> duckdb.DuckDBPyConnection:
+    config: dict[str, str | bool | int | float | list[str]] = {
+        "memory_limit": settings.duckdb_memory_limit,
+        "threads": settings.duckdb_threads,
+        # Nothing here needs more than the memory, so no rows are written to disk.
+        "temp_directory": "",
+        "autoinstall_known_extensions": False,
+        "autoload_known_extensions": False,
+    }
+    if settings.duckdb_extensions_dir:
+        config["extension_directory"] = settings.duckdb_extensions_dir
+    return duckdb.connect(config=config)
+
+
+def open_for(scan: Scan, rules: LocationRules) -> duckdb.DuckDBPyConnection:
+    """Open a connection that can only read, and only where it has to.
+
+    Raises:
+        ConnectionFailedError: There is no way to sign in.
+    """
+    connection = _connect()
+    try:
+        for name in EXTENSIONS:
+            connection.load_extension(name)
+        # A table can have files in any folder that may be read.
+        places = _ON_S3 if scan.on_s3 else [f"{path}/" for path in rules.actual_folders]
+        if scan.on_s3:
+            _sign_in(connection, scan)
+        connection.execute("SET TimeZone = 'UTC'")
+        allowed = ", ".join(quote(place) for place in places)
+        connection.execute(f"SET allowed_directories = [{allowed}]")
+        connection.execute("SET enable_external_access = false")
+        connection.execute("SET lock_configuration = true")
+    except BaseException:
+        connection.close()
+        raise
+    return connection
+
+
+def _explain(error: Exception) -> str:
+    """Return what the user should know about an error, without DuckDB's own words."""
+    if not isinstance(error, duckdb.Error):
+        return explain(error)
+    if isinstance(error, duckdb.OutOfMemoryException):
+        return "This needs more memory than DUCKDB_MEMORY_LIMIT allows"
+    if isinstance(error, duckdb.PermissionException):
+        return "It has files outside the places that TableSleuth may read"
+    text = str(error)
+    return next(
+        (known for part, known in _BY_TEXT if part in text),
+        "DuckDB can't read these rows",
+    )
+
+
+def _for_log(error: Exception) -> str:
+    """Describe an error for the log, without values from the user's rows."""
+    kind = type(error).__name__
+    # These are about files. Others can repeat a value that could not be read.
+    if isinstance(error, (duckdb.IOException, duckdb.PermissionException)):
+        return " ".join(f"{kind}: {error}".split())
+    return kind
+
+
+async def run[T](
+    connection: duckdb.DuckDBPyConnection, work: Callable[[duckdb.DuckDBPyConnection], T]
+) -> T:
+    """Run queries in a thread, and stop them on a cancel or when they take too long.
+
+    Raises:
+        ConnectionFailedError: They failed or took too long.
+    """
+    running = asyncio.get_running_loop().run_in_executor(None, work, connection)
+    try:
+        async with asyncio.timeout(SECONDS):
+            return await asyncio.shield(running)
+    except TimeoutError:
+        raise ConnectionFailedError(f"Stopped after {SECONDS:.0f} seconds") from None
+    except Exception as exc:
+        logger.warning("DuckDB failed: %s", _for_log(exc))
+        raise ConnectionFailedError(_explain(exc)) from None
+    finally:
+        while not running.done():
+            # More than once, because it does nothing between two queries.
+            connection.interrupt()
+            await asyncio.wait([running], timeout=INTERRUPT_AGAIN_SECONDS)
+        # Read, or Python would complain that nobody did.
+        running.exception()
+        connection.close()
+
+
+def install_extensions() -> None:
+    """Download the extensions, if they are missing. For building the image and for tests."""
+    with _connect() as connection:
+        for name in EXTENSIONS:
+            connection.install_extension(name)
+
+
+if __name__ == "__main__":
+    install_extensions()
+    sys.stdout.write("The DuckDB extensions are installed\n")

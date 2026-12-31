@@ -7,7 +7,11 @@ from tablesleuth.config import settings
 celery_app = Celery(
     "tablesleuth",
     broker=settings.redis_url,
-    include=["tablesleuth.workers.diagnostics", "tablesleuth.workers.inspection"],
+    include=[
+        "tablesleuth.workers.diagnostics",
+        "tablesleuth.workers.inspection",
+        "tablesleuth.workers.samples",
+    ],
 )
 
 celery_app.conf.update(

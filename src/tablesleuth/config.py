@@ -2,7 +2,7 @@
 
 import re
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # Local folders that may be read, as "recorded=actual" pairs separated by semicolons. Tables
     # record the paths of the machine that wrote them, and those are translated.
     local_folders: str = ""
+    # What each DuckDB query may use, such as "1GB". A worker runs CELERY_CONCURRENCY at once.
+    duckdb_memory_limit: str = "1GB"
+    duckdb_threads: int = Field(default=4, ge=1)
+    # Where DuckDB's extensions are, or empty for its own place in the user's folder.
+    duckdb_extensions_dir: str = ""
     # When set, the API needs this key in an X-API-Key header. nginx adds it for the browser.
     tablesleuth_api_key: SecretStr = SecretStr("")
 

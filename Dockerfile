@@ -10,15 +10,18 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev
+# Built in, because a worker never downloads code while it runs.
+RUN DUCKDB_EXTENSIONS_DIR=/app/duckdb .venv/bin/python -m tablesleuth.services.samples.duck
 
 FROM python:3.14-slim
 RUN useradd --create-home appuser
 WORKDIR /app
 COPY --from=builder /app/.venv ./.venv
+COPY --from=builder /app/duckdb ./duckdb
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY src ./src
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 DUCKDB_EXTENSIONS_DIR=/app/duckdb
 USER appuser
 EXPOSE 8193
 CMD ["uvicorn", "tablesleuth.main:app", "--host", "0.0.0.0", "--port", "8193"]
