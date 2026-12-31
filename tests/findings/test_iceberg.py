@@ -148,6 +148,31 @@ def test_the_table_says_how_long_snapshots_stay():
     assert set(unchecked) == {"old_snapshots"}
 
 
+LARGEST = 2**63 - 1
+
+
+def test_the_largest_number_means_for_good():
+    metadata = _metadata(_line([30] * 20 + [0]))
+    for name in ("history.expire.max-snapshot-age-ms", "history.expire.min-snapshots-to-keep"):
+        assert _judge(metadata, properties={name: str(LARGEST)}) == ([], {})
+    ref_age = {"history.expire.max-ref-age-ms": str(LARGEST)}
+    assert [name for name, _ in _judge(metadata, properties=ref_age)[0]] == ["old_snapshots"]
+    refs = [_ref("main", 20, snapshot_age=LARGEST), _ref("release", 0, "tag", age=LARGEST)]
+    assert _judge(_metadata(metadata.snapshots, refs)) == ([], {})
+    aws = _aws({"maxSnapshotAgeHours": 2**31 - 1, "minSnapshotsToKeep": 1})
+    assert _judge(metadata, **aws) == ([], {})
+
+
+def test_a_number_that_makes_no_sense_only_stops_its_rule():
+    problems, unchecked = _judge(
+        _metadata(_line([0])),
+        files=_equality(1),
+        properties={"history.expire.max-snapshot-age-ms": "9" * 5000},
+    )
+    assert [name for name, _ in problems] == ["equality_deletes"]
+    assert set(unchecked) == {"old_snapshots"}
+
+
 def _changed(*newer, made_for="0", kind="columns"):
     """Return the finding about statistics of the first snapshot, after some changes."""
     line = [_snapshot(0)]

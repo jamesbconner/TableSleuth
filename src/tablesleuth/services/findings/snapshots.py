@@ -3,12 +3,15 @@
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from tablesleuth.services.findings.facts import IcebergFacts, NotKnownError
 
 if TYPE_CHECKING:
     from tablesleuth.services.inspection.facts import SnapshotFacts
+
+# A century. Dates can't go back as far as some tables ask for.
+_LONGEST_MS: Final = 100 * 365 * 86_400_000
 
 
 @dataclass(frozen=True)
@@ -31,8 +34,13 @@ def _line(facts: IcebergFacts, newest: str) -> Iterator[SnapshotFacts]:
         found = left.pop(found.parent_id, None) if found.parent_id else None
 
 
+def age_of(milliseconds: int) -> timedelta:
+    """Return an age. Tables often have the largest number there is, to keep things for good."""
+    return timedelta(milliseconds=min(max(milliseconds, 0), _LONGEST_MS))
+
+
 def _time[T: timedelta | None](milliseconds: int | None, default: T) -> timedelta | T:
-    return default if milliseconds is None else timedelta(milliseconds=milliseconds)
+    return default if milliseconds is None else age_of(milliseconds)
 
 
 def old_snapshots(facts: IcebergFacts, defaults: Retention) -> list[SnapshotFacts]:

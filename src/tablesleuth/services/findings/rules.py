@@ -1,5 +1,6 @@
 """Runs every rule on a table."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
@@ -8,6 +9,8 @@ from tablesleuth.schemas.tables import TableFormat
 from tablesleuth.services.findings import files, iceberg
 from tablesleuth.services.findings.facts import NotKnownError, Problem, TableFacts
 from tablesleuth.services.findings.limits import Limits
+
+logger = logging.getLogger(__name__)
 
 type Check = Callable[[TableFacts, Limits], Problem | list[Problem] | None]
 
@@ -64,6 +67,11 @@ def judge(facts: TableFacts, limits: Limits) -> Verdict:
             found = rule.check(facts, limits)
         except NotKnownError as exc:
             verdict.unchecked[name] = str(exc)
+            continue
+        except (ArithmeticError, ValueError) as exc:
+            # The numbers come from the table, and one that makes no sense must not stop the rest.
+            logger.warning("The rule %s failed: %s", name, type(exc).__name__)
+            verdict.unchecked[name] = "The table's metadata has a number that can't be right"
             continue
         verdict.checked.append(name)
         problems = found if isinstance(found, list) else [found]

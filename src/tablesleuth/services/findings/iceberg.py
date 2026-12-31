@@ -14,7 +14,7 @@ from tablesleuth.services.findings.facts import (
     level_of,
 )
 from tablesleuth.services.findings.limits import Limits
-from tablesleuth.services.findings.snapshots import Retention, changed_rows, old_snapshots
+from tablesleuth.services.findings.snapshots import Retention, age_of, changed_rows, old_snapshots
 
 _JOBS = {"compaction": "Compaction", "snapshots": "Snapshot expiry", "files": "File cleanup"}
 _WITHOUT = {
@@ -73,16 +73,16 @@ def _retention(facts: TableFacts) -> Retention:
         hours, count = (job.settings.get(n) for n in ("maxSnapshotAgeHours", "minSnapshotsToKeep"))
         if not isinstance(hours, int) or not isinstance(count, int):
             raise NotKnownError("AWS's settings for snapshots could not be read")
-        return Retention(timedelta(hours=hours), count)
+        return Retention(age_of(hours * 3_600_000), count)
     if facts.in_s3_tables:
         raise NotKnownError(facts.maintenance_error)
     day = 86_400_000
     ref_age = "history.expire.max-ref-age-ms"
     return Retention(
         # Iceberg's own defaults.
-        timedelta(milliseconds=_number(facts, "history.expire.max-snapshot-age-ms", 5 * day)),
+        age_of(_number(facts, "history.expire.max-snapshot-age-ms", 5 * day)),
         _number(facts, "history.expire.min-snapshots-to-keep", 1),
-        timedelta(milliseconds=_number(facts, ref_age, 0)) if ref_age in facts.properties else None,
+        age_of(_number(facts, ref_age, 0)) if ref_age in facts.properties else None,
     )
 
 
