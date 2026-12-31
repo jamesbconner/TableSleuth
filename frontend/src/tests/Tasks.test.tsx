@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
+import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Task } from '@/api/types'
 import Tasks from '@/pages/Tasks'
@@ -82,7 +83,9 @@ function show() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <Tasks />
+      <MemoryRouter>
+        <Tasks />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -119,6 +122,13 @@ test('a test task can be started from an empty list', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Run a test task' }))
   expect(await screen.findByText('Waiting')).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+})
+
+test('a task about a table links to it', async () => {
+  tasks = [task({ task_type: 'inspect', table_id: 7, table_name: 'sales.orders' })]
+  show()
+  const card = within(await screen.findByRole('listitem', { name: 'Inspection 1' }))
+  expect(card.getByRole('link', { name: 'sales.orders' })).toHaveAttribute('href', '/tables/7')
 })
 
 test('the log opens on request', async () => {

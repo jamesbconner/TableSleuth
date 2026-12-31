@@ -4,7 +4,7 @@ import pytest
 
 from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import TableReport
-from tablesleuth.services import library
+from tablesleuth.services import library, tasks
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.storage import LocationRules
 
@@ -56,9 +56,8 @@ async def test_an_unknown_table_is_a_404(client):
         await client.get(path),
         await client.delete(path),
         await client.patch(path, json={"name": "x"}),
-        await client.post(f"{path}/check"),
     ]
-    assert [answer.status_code for answer in answers] == [404] * 4
+    assert [answer.status_code for answer in answers] == [404] * 3
 
 
 @pytest.mark.parametrize(
@@ -97,38 +96,51 @@ async def test_a_table_that_cannot_be_opened_is_not_added(client, check):
     assert (await client.get("/api/tables")).json() == []
 
 
-async def test_a_failed_check_keeps_the_earlier_report(client, check):
+async def test_a_failed_check_keeps_the_earlier_report(client, sessions):
     added = await _add(client)
-    path = f"/api/tables/{added['id']}/check"
-    working, check["next"] = check["next"], ConnectionFailedError("expired")
-    assert (await client.post(path)).json() == {**added, "check_error": "expired"}
+    path = f"/api/tables/{added['id']}"
+    async with sessions() as session:
+        await library.save_check(session, added["id"], "expired")
+    assert (await client.get(path)).json() == {**added, "check_error": "expired"}
 
-    check["next"] = working
-    after = (await client.post(path)).json()
+    async with sessions() as session:
+        await library.save_check(session, added["id"], TableReport(**added["report"]))
+    after = (await client.get(path)).json()
     assert (after["check_error"], after["recreated_at"]) == (None, None)
     assert after["reported_at"] > added["reported_at"]
 
 
-async def test_a_recreated_table_is_noticed_even_after_it_was_unreadable(client, check):
+async def test_a_recreated_table_is_noticed_even_after_it_was_unreadable(client, sessions):
     added = await _add(client)
-    path = f"/api/tables/{added['id']}/check"
+    unreadable = TableReport(result="unreadable", format="iceberg", problems=["variant"])
+    other = TableReport(result="readable", format="iceberg", table_id="two")
+    async with sessions() as session:
+        table = await library.save_check(session, added["id"], unreadable)
+        assert (table.report["result"], table.recreated_at) == ("unreadable", None)
+        table = await library.save_check(session, added["id"], other)
+        assert table.recreated_at is not None
+
+
+async def test_adding_a_table_starts_its_inspection(client, check, queue, monkeypatch):
+    added = await _add(client)
+    [task] = (await client.get(f"/api/tasks?table_id={added['id']}")).json()
+    assert (task["task_type"], task["table_name"]) == ("inspect", "sales.orders")
+    assert queue == [("tablesleuth.inspect", [task["id"]])]
+
     check["next"] = TableReport(result="unreadable", format="iceberg", problems=["variant"])
-    unreadable = (await client.post(path)).json()
-    assert (unreadable["report"]["result"], unreadable["recreated_at"]) == ("unreadable", None)
-    check["next"] = TableReport(result="readable", format="iceberg", table_id="two")
-    assert (await client.post(path)).json()["recreated_at"] is not None
+    await _add(client, {**ORDERS, "table": "items"})
+    assert len(queue) == 1
 
+    def unreachable(*args, **kwargs):
+        raise ConnectionError
 
-async def test_a_table_removed_during_its_check(client, sessions, monkeypatch):
-    added = await _add(client)
-
-    async def remove_meanwhile(_source):
-        async with sessions() as session:
-            await library.remove_table(session, added["id"])
-        return TableReport(result="readable", format="iceberg")
-
-    monkeypatch.setattr(library.tables, "check_table", remove_meanwhile)
-    assert (await client.post(f"/api/tables/{added['id']}/check")).status_code == 404
+    # The table is added all the same.
+    monkeypatch.setattr(tasks.celery_app, "send_task", unreachable)
+    check["next"] = TableReport(result="readable", format="iceberg")
+    third = await _add(client, {**ORDERS, "table": "third"})
+    [failed] = (await client.get(f"/api/tasks?table_id={third['id']}")).json()
+    assert failed["status"] == "failed"
+    assert len((await client.get("/api/tasks")).json()) == 2
 
 
 async def test_maintenance_is_asked_for_the_table_in_the_library(client, monkeypatch):

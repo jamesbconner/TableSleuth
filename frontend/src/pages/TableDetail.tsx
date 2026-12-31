@@ -2,13 +2,18 @@ import clsx from 'clsx'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import type { LibraryTable } from '@/api/types'
+import { History } from '@/components/History'
+import { InspectionStatus } from '@/components/InspectionStatus'
 import { Maintenance } from '@/components/Maintenance'
 import { ResultBadge } from '@/components/ResultBadge'
 import { Button } from '@/components/ui/Button'
 import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
+import { Notice } from '@/components/ui/Notice'
 import { TextLink } from '@/components/ui/TextLink'
-import { useCheckTable, useRemoveTable, useRenameTable, useTable } from '@/hooks/useLibrary'
+import { useInspect, useLastInspection, useTableTasks } from '@/hooks/useInspection'
+import { useRemoveTable, useRenameTable, useTable } from '@/hooks/useLibrary'
+import { isActive } from '@/hooks/useTasks'
 import { formatBytes, formatCount } from '@/utils/format'
 import { sourceAddress } from '@/utils/source'
 
@@ -114,35 +119,33 @@ function Report({ table }: { table: LibraryTable }) {
 
 function Notices({ table }: { table: LibraryTable }) {
   const { report, check_error: checkError, recreated_at: recreatedAt } = table
-  const notices = [
-    ...(checkError
-      ? [`The latest check failed: ${checkError}. What you see here is from the one before.`]
-      : []),
-    ...report.problems.map((problem) => `${problem}.`),
-    ...(recreatedAt
-      ? [
-          `Another table has this place now. The first one was replaced before ${new Date(recreatedAt).toLocaleString()}.`,
-        ]
-      : []),
-  ]
-  if (notices.length === 0) return null
   return (
-    <ul className="mt-4 space-y-2" aria-label="Notices">
-      {notices.map((notice) => (
-        <li
-          key={notice}
-          className="rounded bg-[var(--color-ember-50)] px-4 py-2 text-sm text-[var(--color-ember-900)] dark:bg-[var(--color-ember-950)] dark:text-[var(--color-ember-100)]"
-        >
-          {notice}
-        </li>
+    <>
+      {checkError && (
+        <Notice>
+          The table could not be opened: {checkError}. What you see here is from the last time that
+          it could.
+        </Notice>
+      )}
+      {report.problems.map((problem) => (
+        <Notice key={problem}>{problem}.</Notice>
       ))}
-    </ul>
+      {recreatedAt && (
+        <Notice>
+          Another table has this place now. The first one was replaced before{' '}
+          {new Date(recreatedAt).toLocaleString()}.
+        </Notice>
+      )}
+    </>
   )
 }
 
 function Detail({ table }: { table: LibraryTable }) {
   const [open, setOpen] = useState<'rename' | 'remove' | null>(null)
-  const check = useCheckTable(table.id)
+  const tasks = useTableTasks(table.id)
+  const { data: last } = useLastInspection(table.id)
+  const inspect = useInspect(table.id)
+  const inspecting = inspect.isPending || (!!tasks.inspection && isActive(tasks.inspection))
   const { source } = table
   const close = () => setOpen(null)
 
@@ -163,22 +166,27 @@ function Detail({ table }: { table: LibraryTable }) {
             <Button variant="quiet" onClick={() => setOpen('remove')}>
               Remove
             </Button>
-            <Button disabled={check.isPending} onClick={() => check.mutate(undefined)}>
-              {check.isPending ? 'Checking…' : 'Check again'}
+            <Button disabled={inspecting} onClick={() => inspect.mutate()}>
+              {inspecting ? 'Inspecting…' : 'Inspect'}
             </Button>
           </div>
         </div>
       )}
-      <p className={`mt-1 ${NOTE}`}>Checked {new Date(table.reported_at).toLocaleString()}</p>
-      {check.error && (
+      <p className={`mt-1 ${NOTE}`}>
+        {last && `Last inspected ${new Date(last.finished_at).toLocaleString()}`}
+        {last === null && 'Not inspected yet'}
+      </p>
+      {inspect.error && (
         <p role="alert" className={ERROR}>
-          The check could not run ({check.error.message}).
+          The inspection could not be started: {inspect.error.message}.
         </p>
       )}
       {open === 'remove' && <RemoveQuestion id={table.id} onDone={close} />}
+      <InspectionStatus table={table} task={tasks.inspection} last={last} />
       <Notices table={table} />
       <Report table={table} />
       {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
+      <History table={table} older={tasks.older} inspecting={inspecting} />
     </>
   )
 }

@@ -5,8 +5,12 @@ import { listenForTaskUpdates } from '@/api/taskUpdates'
 import type { Task, TaskDetail } from '@/api/types'
 
 export const TASK_LIMIT = 50
-const TASKS_KEY = ['tasks']
+export const TASKS_KEY = ['tasks']
 const REFRESH_INTERVAL_MS = 250
+
+export function isActive(task: Task): boolean {
+  return task.status === 'pending' || task.status === 'running'
+}
 
 /**
  * Keeps every task query up to date. An update only says that something changed, so the state always
@@ -65,7 +69,7 @@ function useTaskChange(change: (id: number) => Promise<unknown>) {
   return useMutation({
     mutationFn: change,
     // Also after an error: a task that can't be cancelled has usually just finished.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [...TASKS_KEY, 'list'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
   })
 }
 

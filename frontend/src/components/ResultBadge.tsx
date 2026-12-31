@@ -7,10 +7,10 @@ const RESULTS: Record<LibraryTable['report']['result'], [Tone, string]> = {
   unreadable: ['ember', 'Not readable'],
 }
 
-/** What the latest check said about a table. */
+/** Whether a table could be read the last time. */
 export function ResultBadge({ table }: { table: LibraryTable }) {
   const [tone, label] = table.check_error
-    ? (['ember', 'Check failed'] as const)
+    ? (['ember', 'Can’t be opened'] as const)
     : RESULTS[table.report.result]
   return <Badge tone={tone}>{label}</Badge>
 }

@@ -1,6 +1,7 @@
 """Endpoints for the library of tables."""
 
 from collections.abc import Sequence
+from contextlib import suppress
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -28,13 +29,18 @@ async def list_tables(session: Session) -> Sequence[TrackedTable]:
 
 @router.post("", response_model=LibraryTable, status_code=status.HTTP_201_CREATED)
 async def add_table(session: Session, source: TableSource) -> TrackedTable:
-    """Check a table and add it to the library. The table itself is only read."""
+    """Check a table, add it to the library and start its first inspection."""
     try:
-        return await library.add_table(session, source)
+        table = await library.add_table(session, source)
     except AlreadyAddedError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     except (ConnectionFailedError, NotFoundError) as exc:
         raise http_error(exc) from None
+    if table.report["result"] != "unreadable":
+        # The table is added either way, and the failed task says what happened.
+        with suppress(QueueUnavailableError):
+            await inspection.start(session, table.id)
+    return table
 
 
 @router.get("/{table_id}", response_model=LibraryTable)
@@ -42,15 +48,6 @@ async def get_table(session: Session, table_id: int) -> TrackedTable:
     """Return one table with the report of its last check."""
     try:
         return await library.get_table(session, table_id)
-    except NotFoundError as exc:
-        raise http_error(exc) from None
-
-
-@router.post("/{table_id}/check", response_model=LibraryTable)
-async def check_table(session: Session, table_id: int) -> TrackedTable:
-    """Check a table again. When it can't be opened, the answer says why in ``check_error``."""
-    try:
-        return await library.check_again(session, table_id)
     except NotFoundError as exc:
         raise http_error(exc) from None
 

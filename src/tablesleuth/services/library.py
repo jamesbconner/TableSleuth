@@ -111,21 +111,6 @@ def _was_recreated(old: dict[str, Any], new: TableReport) -> bool:
     return bool(before and new.table_id and before != new.table_id)
 
 
-async def check_again(session: AsyncSession, table_id: int) -> TrackedTable:
-    """Check a table and keep the result. A check that can't open it keeps the earlier report.
-
-    Raises:
-        NotFoundError: The table is not in the library.
-    """
-    source = read_source((await get_table(session, table_id)).source)
-    await session.rollback()
-    try:
-        report = await tables.check_table(source)
-    except (ConnectionFailedError, NotFoundError) as exc:
-        return await save_check(session, table_id, str(exc))
-    return await save_check(session, table_id, report)
-
-
 async def save_check(
     session: AsyncSession, table_id: int, outcome: TableReport | str
 ) -> TrackedTable:

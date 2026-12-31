@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * Add Table
-         * @description Check a table and add it to the library. The table itself is only read.
+         * @description Check a table, add it to the library and start its first inspection.
          */
         post: operations["add_table_api_tables_post"];
         delete?: never;
@@ -174,26 +174,6 @@ export interface paths {
          * @description Change the name a table has in the library.
          */
         patch: operations["rename_table_api_tables__table_id__patch"];
-        trace?: never;
-    };
-    "/api/tables/{table_id}/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check Table
-         * @description Check a table again. When it can't be opened, the answer says why in ``check_error``.
-         */
-        post: operations["check_table_api_tables__table_id__check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/tables/{table_id}/inspections": {
@@ -1146,37 +1126,6 @@ export interface operations {
             };
         };
     };
-    check_table_api_tables__table_id__check_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                table_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryTable"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_inspections_api_tables__table_id__inspections_get: {
         parameters: {
             query?: {
@@ -1341,6 +1290,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Only the tasks of this table */
+                table_id?: number | null;
             };
             header?: never;
             path?: never;

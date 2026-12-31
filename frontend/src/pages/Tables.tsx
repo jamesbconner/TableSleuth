@@ -87,7 +87,7 @@ export default function Tables() {
                   <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Rows</th>
                   <th className="hidden px-4 py-2 text-right font-medium md:table-cell">Files</th>
                   <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Size</th>
-                  <th className="px-4 py-2 text-left font-medium">Last check</th>
+                  <th className="px-4 py-2 text-left font-medium">State</th>
                 </tr>
               </thead>
               <tbody className="divide-y">

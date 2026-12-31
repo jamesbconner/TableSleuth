@@ -43,9 +43,8 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 
 - [x] M2 Connect to tables, compatibility report, S3 Tables status (to M5)
   - Plan and progress: `tasks/m2-plan.md`
-- [ ] M3 Inspection pipeline
+- [x] M3 Inspection pipeline
   - Plan and progress: `tasks/m3-plan.md`
-  - A worker that is killed outright (power loss, Docker crash) leaves its task "running" until Redis hands it out again after 2 hours. Detect this sooner, for example with a heartbeat
 - [ ] M4 Explorer, with branches and tags, deletion vectors and newer types
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
