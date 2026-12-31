@@ -1,4 +1,1 @@
-from .base import TableFormatAdapter
-from .iceberg import IcebergAdapter
-
-__all__ = ["IcebergAdapter", "TableFormatAdapter"]
+"""Reads Delta logs for the storage analysis, until that is rebuilt."""

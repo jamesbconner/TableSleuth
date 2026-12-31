@@ -3,12 +3,9 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Any
 
 from tablesleuth.models.file_ref import FileRef
-
-if TYPE_CHECKING:
-    from tablesleuth.services.formats.iceberg import IcebergAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +56,7 @@ class FileDiscoveryService:
 
     def __init__(
         self,
-        iceberg_adapter: IcebergAdapter | None = None,
+        iceberg_adapter: Any | None = None,
         region: str | None = None,
     ) -> None:
         """Initialize the file discovery service.
@@ -134,7 +131,10 @@ class FileDiscoveryService:
 
         try:
             # Use the Iceberg adapter to get data files
-            return self._iceberg_adapter.get_data_files(table_identifier, catalog_name)
+            found: list[FileRef] = self._iceberg_adapter.get_data_files(
+                table_identifier, catalog_name
+            )
+            return found
         except Exception as e:
             logger.error(f"Error discovering files from table {table_identifier}: {e}")
             raise

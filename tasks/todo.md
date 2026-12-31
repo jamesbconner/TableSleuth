@@ -59,11 +59,11 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [ ] M10 Host on Azure, including Azure storage (after 1.0)
 
 ## Bugs found while planning (both reproduced on 0.6.1)
-- [ ] `DeltaAdapter.list_snapshots` replays JSON commits from version 0 and ignores checkpoints, so file counts are too low once old commits are cleaned up
-- [ ] `IcebergMetadataService.load_table` rejects every `s3://` metadata path because it uses a local `exists()` check
+- [x] (code removed in M4) `DeltaAdapter.list_snapshots` replays JSON commits from version 0 and ignores checkpoints, so file counts are too low once old commits are cleaned up
+- [x] (code removed in M4) `IcebergMetadataService.load_table` rejects every `s3://` metadata path because it uses a local `exists()` check
 - [x] `resources/examples/delta_forensics.py` read `SnapshotInfo.version`, which does not exist
 - [ ] `DeltaForensics.analyze_storage_waste` calls live files waste when the table has deletion vectors, so it recommends `VACUUM` with 100% waste. A delete removes and re-adds the same file. Seen with `tests/fixtures/tables/delta/deletion_vectors`. Goes away when M5 replaces this code
-- [ ] `resources/examples/inspect_s3_tables.py` fails on a Windows console when it prints a tick
+- [x] (script removed in M4) `resources/examples/inspect_s3_tables.py` fails on a Windows console when it prints a tick
 
 ## CodeQL baseline (2026-12-30, before the removal)
 151 alerts, 81 of them in files that stay. The path and log injection ones should start from the 0.6 API,

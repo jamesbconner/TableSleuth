@@ -108,4 +108,5 @@ class FileList(Base):
     files: Mapped[int]
     # Parquet, which is far smaller than one database row for each file.
     data: Mapped[bytes] = mapped_column(LargeBinary)
+    # When it was stored, or last wanted for a comparison. The oldest are dropped first.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

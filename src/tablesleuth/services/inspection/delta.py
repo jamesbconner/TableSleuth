@@ -1,6 +1,7 @@
 """Reads the history and files of a Delta table through delta-rs."""
 
 import base64
+import hashlib
 import json
 import uuid
 from datetime import UTC, datetime
@@ -115,6 +116,13 @@ def _vector_path(vector: dict[str, Any]) -> str | None:
     return f"{folder}/{file}" if folder else file
 
 
+def _inline_id(vector: dict[str, Any]) -> str | None:
+    """Return text that stands for a deletion vector that the log itself holds."""
+    if vector["storageType"] != "i":
+        return None
+    return hashlib.sha256(str(vector["pathOrInlineDv"]).encode()).hexdigest()
+
+
 def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
     """Return the files of a version, as rows of ``facts.FILES``.
 
@@ -138,6 +146,7 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
             {
                 "content": "data",
                 "path": file["path"],
+                "inline_id": None,
                 "applies_to": None,
                 "format": "PARQUET",
                 "rows": file.get("num_records"),
@@ -150,6 +159,7 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
                 {
                     "content": "deletion vector",
                     "path": _vector_path(vector),
+                    "inline_id": _inline_id(vector),
                     "applies_to": file["path"],
                     "format": None,
                     "rows": vector["cardinality"],

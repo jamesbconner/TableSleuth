@@ -70,13 +70,6 @@ def test_files_without_a_number_come_last_either_way():
         assert _paths(sort="rows", descending=descending)[-1] is None
 
 
-def test_a_file_with_several_deletion_vectors_counts_once():
-    vector = {"content": "deletion vector", "format": "PUFFIN"}
-    _, data = pack([_file("one"), _file("two", 70, **vector), _file("two", 70, **vector)])
-    page = search(data, FileQuery())
-    assert (page.total, page.bytes) == (3, 170)
-
-
 def test_an_empty_list():
     _, data = pack([])
     page = search(data, FileQuery(search="x", content="data"))

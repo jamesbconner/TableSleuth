@@ -10,16 +10,21 @@ from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import QUEUE_UNAVAILABLE, http_error
-from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
+from tablesleuth.db import BackgroundTask, Inspection, Snapshot, TrackedTable
 from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.inspections import (
+    SNAPSHOT_ID,
     ColumnInfo,
+    ComparisonSearch,
+    FileComparison,
     FileSearch,
     FilesOfSnapshot,
     InspectionInfo,
+    SchemaChange,
     SchemaStep,
     SnapshotInfo,
     SnapshotPage,
+    TableComparison,
     TableDetails,
     TableSchema,
 )
@@ -32,7 +37,8 @@ from tablesleuth.services.tasks import QueueUnavailableError
 
 router = APIRouter(prefix="/tables", tags=["tables"])
 
-SnapshotId = Annotated[str, Path(pattern=r"^(current|\d{1,20})$")]
+SnapshotId = Annotated[str, Path(pattern=SNAPSHOT_ID)]
+SnapshotQuery = Annotated[str, Query(pattern=SNAPSHOT_ID)]
 
 
 @router.get("", response_model=list[LibraryTable])
@@ -180,6 +186,62 @@ async def start_listing_files(
         return await inspection.start(
             session, table_id, inspection.LIST_FILES, snapshot_id=snapshot.snapshot_id
         )
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    except QueueUnavailableError:
+        raise QUEUE_UNAVAILABLE from None
+
+
+async def _two_snapshots(session: Session, table_id: int, *ids: str) -> list[Snapshot]:
+    try:
+        return [await inspection.get_snapshot(session, table_id, each) for each in ids]
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+
+
+@router.get("/{table_id}/comparison")
+async def compare(
+    session: Session, table_id: int, query: Annotated[ComparisonSearch, Query()]
+) -> TableComparison:
+    """Compare two snapshots, and their files if those of both are stored."""
+    before, after = await _two_snapshots(session, table_id, query.before, query.after)
+    changes = await inspection.get_schema_changes(session, before, after)
+    old, new = [await inspection.get_files(session, each) for each in (before, after)]
+    files = None
+    if old is not None and new is not None:
+        files = await asyncio.to_thread(
+            inspection.compare_files, old, new, query.change, query.limit, query.offset
+        )
+    return TableComparison(
+        before=SnapshotInfo.model_validate(before),
+        after=SnapshotInfo.model_validate(after),
+        not_listed=[
+            each.snapshot_id for each, data in ((before, old), (after, new)) if data is None
+        ],
+        files=None if files is None else FileComparison.model_validate(files),
+        schema_changes=None
+        if changes is None
+        else [SchemaChange.model_validate(each) for each in changes],
+    )
+
+
+@router.post(
+    "/{table_id}/comparison",
+    response_model=list[TaskSummary],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def prepare_comparison(
+    session: Session, table_id: int, before: SnapshotQuery, after: SnapshotQuery
+) -> list[BackgroundTask]:
+    """List the files that a comparison needs in the background, where they are not stored."""
+    found = await _two_snapshots(session, table_id, before, after)
+    # Ids, because each task that is started ends the session's transaction.
+    missing = [each.snapshot_id for each in await inspection.keep_files(session, found)]
+    try:
+        return [
+            await inspection.start(session, table_id, inspection.LIST_FILES, snapshot_id=each)
+            for each in dict.fromkeys(missing)
+        ]
     except NotFoundError as exc:
         raise http_error(exc) from None
     except QueueUnavailableError:

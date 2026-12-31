@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { LibraryTable, SchemaChange, SchemaStep, TableColumn } from '@/api/types'
+import type { LibraryTable, SchemaStep, TableColumn } from '@/api/types'
+import { SchemaChanges } from '@/components/SchemaChanges'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
@@ -70,19 +71,6 @@ function Columns({ columns }: { columns: TableColumn[] }) {
   )
 }
 
-/** Says what a change did, after the name of the column. */
-const CHANGES: Record<SchemaChange['kind'], (change: SchemaChange) => string> = {
-  added: ({ after }) => `added as ${after}`,
-  dropped: ({ before }) => `dropped, was ${before}`,
-  renamed: ({ before }) => `renamed from ${before}`,
-  type: ({ before, after }) => `changed from ${before} to ${after}`,
-  required: () => 'now required',
-  optional: () => 'no longer required',
-  comment: ({ after }) => (after ? `comment is now “${after}”` : 'comment removed'),
-  default: ({ after }) => (after === null ? 'default removed' : `default is now ${after}`),
-  reordered: () => 'Columns were put in another order',
-}
-
 const WHEN: Record<SchemaStep['when'], string> = {
   first: 'First version',
   oldest: 'Oldest known version',
@@ -119,16 +107,7 @@ function Step({ id, step }: { id: number; step: SchemaStep }) {
       {EXPLAINED[when] && (
         <p className="text-xs text-gray-600 dark:text-gray-400">{EXPLAINED[when]}</p>
       )}
-      {changes.length > 0 && (
-        <ul className="mt-1.5 space-y-1">
-          {changes.map((change) => (
-            <li key={`${change.kind} ${change.column}`} className="break-words">
-              {change.column && <span className={MONO}>{change.column}</span>}{' '}
-              {CHANGES[change.kind](change)}
-            </li>
-          ))}
-        </ul>
-      )}
+      {changes.length > 0 && <SchemaChanges changes={changes} />}
       {changes.length === 0 && when !== 'first' && when !== 'oldest' && (
         <p className="mt-1.5">Changed in a way that TableSleuth doesn’t describe.</p>
       )}

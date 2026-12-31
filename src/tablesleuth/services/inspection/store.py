@@ -12,7 +12,14 @@ from tablesleuth.db import FileList, Inspection, SchemaVersion, Snapshot, Tracke
 from tablesleuth.services import library
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.inspection.facts import Details, History, SnapshotFacts, VersionFacts
-from tablesleuth.services.inspection.schemas import Step, Version, trace
+from tablesleuth.services.inspection.schemas import (
+    Change,
+    Step,
+    Version,
+    compare,
+    list_columns,
+    trace,
+)
 
 LISTS_KEPT: Final = 10
 
@@ -282,3 +289,42 @@ async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
     schemas = {each.schema_id: each.fields for each in found}
     latest = (table.details or {}).get("schema_id")
     return trace(await _line(session, table), schemas, latest)
+
+
+async def keep_files(session: AsyncSession, snapshots: Sequence[Snapshot]) -> list[Snapshot]:
+    """Make the stored lists of some snapshots the last to be dropped.
+
+    Returns:
+        The snapshots that have no stored list.
+    """
+    kept = await session.scalars(
+        update(FileList)
+        .where(FileList.snapshot_row.in_([each.id for each in snapshots]))
+        .values(created_at=func.now())
+        .returning(FileList.snapshot_row)
+        .execution_options(synchronize_session=False)
+    )
+    stored = set(kept)
+    await session.commit()
+    return [each for each in snapshots if each.id not in stored]
+
+
+async def get_schema_changes(
+    session: AsyncSession, before: Snapshot, after: Snapshot
+) -> list[Change] | None:
+    """Return how the schema of one snapshot differs from another's, or None if unknown."""
+    if before.schema_id is None or after.schema_id is None:
+        return None
+    if before.schema_id == after.schema_id:
+        return []
+    found = await session.scalars(
+        select(SchemaVersion).where(
+            SchemaVersion.table_id == after.table_id,
+            SchemaVersion.table_uuid == after.table_uuid,
+            SchemaVersion.schema_id.in_([before.schema_id, after.schema_id]),
+        )
+    )
+    columns = {each.schema_id: list_columns(each.fields) for each in found}
+    if len(columns) < 2:
+        return None
+    return compare(columns[before.schema_id], columns[after.schema_id])

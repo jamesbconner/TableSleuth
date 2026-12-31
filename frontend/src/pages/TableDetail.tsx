@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
-import type { LibraryTable } from '@/api/types'
+import type { Inspection, LibraryTable } from '@/api/types'
+import { Compare } from '@/components/Compare'
 import { Details } from '@/components/Details'
 import { Files } from '@/components/Files'
 import { History } from '@/components/History'
@@ -144,14 +145,43 @@ function Notices({ table }: { table: LibraryTable }) {
   )
 }
 
+interface SectionProps {
+  table: LibraryTable
+  tasks: ReturnType<typeof useTableTasks>
+  last: Inspection | null | undefined
+  inspecting: boolean
+}
+
+/** The part of the page that the address names. */
+function Section({ table, tasks, last, inspecting }: SectionProps) {
+  const { section } = useParams()
+  const { source } = table
+  switch (section) {
+    case 'history':
+      return <History table={table} older={tasks.older} inspecting={inspecting} />
+    case 'files':
+      return <Files table={table} listing={tasks.listing} inspecting={inspecting} />
+    case 'schema':
+      return <Schema table={table} inspecting={inspecting} />
+    case 'compare':
+      return <Compare table={table} listing={tasks.listing} />
+  }
+  return (
+    <>
+      <Notices table={table} />
+      <Report table={table} />
+      <Details id={table.id} inspected={!!last && table.report.result !== 'unreadable'} />
+      {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
+    </>
+  )
+}
+
 function Detail({ table }: { table: LibraryTable }) {
   const [open, setOpen] = useState<'rename' | 'remove' | null>(null)
   const tasks = useTableTasks(table.id)
   const { data: last } = useLastInspection(table.id)
   const inspect = useInspect(table.id)
   const inspecting = inspect.isPending || (!!tasks.inspection && isActive(tasks.inspection))
-  const { source } = table
-  const { section } = useParams()
   const close = () => setOpen(null)
 
   return (
@@ -189,21 +219,7 @@ function Detail({ table }: { table: LibraryTable }) {
       {open === 'remove' && <RemoveQuestion id={table.id} onDone={close} />}
       <InspectionStatus table={table} task={tasks.inspection} last={last} />
       <TableTabs id={table.id} />
-      {section === undefined && (
-        <>
-          <Notices table={table} />
-          <Report table={table} />
-          <Details id={table.id} inspected={!!last && table.report.result !== 'unreadable'} />
-          {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
-        </>
-      )}
-      {section === 'history' && (
-        <History table={table} older={tasks.older} inspecting={inspecting} />
-      )}
-      {section === 'files' && (
-        <Files table={table} listing={tasks.listing} inspecting={inspecting} />
-      )}
-      {section === 'schema' && <Schema table={table} inspecting={inspecting} />}
+      <Section table={table} tasks={tasks} last={last} inspecting={inspecting} />
     </>
   )
 }
@@ -212,7 +228,7 @@ export default function TableDetail() {
   const { id: idInAddress, section } = useParams()
   const id = Number(idInAddress)
   const { data: table, error } = useTable(id)
-  if (section && !['history', 'files', 'schema'].includes(section)) {
+  if (section && !['history', 'files', 'schema', 'compare'].includes(section)) {
     return <Navigate to={`/tables/${id}`} replace />
   }
 

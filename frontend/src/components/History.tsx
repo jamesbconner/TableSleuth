@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { LibraryTable, Snapshot, TableRef, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { Badge } from '@/components/ui/Badge'
@@ -6,6 +7,7 @@ import { TextLink } from '@/components/ui/TextLink'
 import { useReadOlder, useSnapshots } from '@/hooks/useInspection'
 import { useDetails } from '@/hooks/useSchema'
 import { isActive } from '@/hooks/useTasks'
+import { compareAddress } from '@/utils/compare'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'mt-1 text-sm text-gray-600 dark:text-gray-400'
@@ -29,7 +31,16 @@ function Rows({ snapshot }: { snapshot: Snapshot }) {
   return formatCount(rows)
 }
 
-function Row({ id, snapshot, refs }: { id: number; snapshot: Snapshot; refs: TableRef[] }) {
+interface RowProps {
+  id: number
+  snapshot: Snapshot
+  refs: TableRef[]
+  chosen: boolean
+  /** Missing when two others are chosen already. */
+  onChoose?: () => void
+}
+
+function Row({ id, snapshot, refs, chosen, onChoose }: RowProps) {
   const { totals, in_table: inTable, is_current: isCurrent } = snapshot
   const time = snapshot.committed_at
   return (
@@ -50,13 +61,32 @@ function Row({ id, snapshot, refs }: { id: number; snapshot: Snapshot; refs: Tab
         <span className="block font-mono text-xs break-all text-gray-600 dark:text-gray-400">
           {snapshot.snapshot_id}
         </span>
-        <TextLink
-          to={`/tables/${id}/files?version=${snapshot.snapshot_id}`}
-          className="text-xs"
-          aria-label={`Files of ${snapshot.snapshot_id}`}
-        >
-          Files
-        </TextLink>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
+          <TextLink
+            to={`/tables/${id}/files?version=${snapshot.snapshot_id}`}
+            aria-label={`Files of ${snapshot.snapshot_id}`}
+          >
+            Files
+          </TextLink>
+          {snapshot.parent_id && (
+            <TextLink
+              to={compareAddress(id, snapshot.parent_id, snapshot.snapshot_id)}
+              aria-label={`Changes in ${snapshot.snapshot_id}`}
+            >
+              Changes
+            </TextLink>
+          )}
+          <label className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
+            <input
+              type="checkbox"
+              checked={chosen}
+              disabled={!onChoose}
+              onChange={onChoose}
+              aria-label={`Compare ${snapshot.snapshot_id}`}
+            />
+            Compare
+          </label>
+        </span>
       </th>
       <td className="px-4 py-2.5 break-words">{snapshot.operation ?? 'Unknown'}</td>
       {totals === 'known' ? (
@@ -77,31 +107,74 @@ function Row({ id, snapshot, refs }: { id: number; snapshot: Snapshot; refs: Tab
   )
 }
 
-function SnapshotTable({ id, snapshots }: { id: number; snapshots: Snapshot[] }) {
+interface SnapshotTableProps {
+  id: number
+  snapshots: Snapshot[]
+  names: 'versions' | 'snapshots'
+}
+
+function SnapshotTable({ id, snapshots, names }: SnapshotTableProps) {
   const { data: details } = useDetails(id)
+  const [chosen, setChosen] = useState<string[]>([])
+  // As in the list, which has the newest first.
+  const [after, before] = snapshots
+    .map((each) => each.snapshot_id)
+    .filter((each) => chosen.includes(each))
+
+  function toggle(snapshot: string) {
+    setChosen((now) =>
+      now.includes(snapshot) ? now.filter((each) => each !== snapshot) : [...now, snapshot],
+    )
+  }
+
   return (
-    <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
-      <thead className="border-b text-xs text-gray-600 dark:text-gray-400">
-        <tr>
-          <th className={`${HEAD} text-left`}>Written</th>
-          <th className={`${HEAD} text-left`}>Operation</th>
-          <th className={`${HEAD} hidden text-right sm:table-cell`}>Data files</th>
-          <th className={`${HEAD} hidden text-right md:table-cell`}>Deletes</th>
-          <th className={`${HEAD} text-right`}>Rows</th>
-          <th className={`${HEAD} hidden text-right sm:table-cell`}>Size</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y">
-        {snapshots.map((snapshot) => (
-          <Row
-            key={snapshot.snapshot_id}
-            id={id}
-            snapshot={snapshot}
-            refs={(details?.refs ?? []).filter((ref) => ref.snapshot_id === snapshot.snapshot_id)}
-          />
-        ))}
-      </tbody>
-    </table>
+    <>
+      {chosen.length > 0 && (
+        <p
+          role="status"
+          className="card sticky top-2 z-10 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm text-gray-700 dark:text-gray-300"
+        >
+          {before ? (
+            <TextLink to={compareAddress(id, before, after)}>
+              Compare the two chosen {names}
+            </TextLink>
+          ) : (
+            `Choose another ${names.slice(0, -1)} to compare with.`
+          )}
+          <Button variant="quiet" onClick={() => setChosen([])}>
+            Clear
+          </Button>
+        </p>
+      )}
+      <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
+        <thead className="border-b text-xs text-gray-600 dark:text-gray-400">
+          <tr>
+            <th className={`${HEAD} text-left`}>Written</th>
+            <th className={`${HEAD} text-left`}>Operation</th>
+            <th className={`${HEAD} hidden text-right sm:table-cell`}>Data files</th>
+            <th className={`${HEAD} hidden text-right md:table-cell`}>Deletes</th>
+            <th className={`${HEAD} text-right`}>Rows</th>
+            <th className={`${HEAD} hidden text-right sm:table-cell`}>Size</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {snapshots.map((snapshot) => (
+            <Row
+              key={snapshot.snapshot_id}
+              id={id}
+              snapshot={snapshot}
+              refs={(details?.refs ?? []).filter((ref) => ref.snapshot_id === snapshot.snapshot_id)}
+              chosen={chosen.includes(snapshot.snapshot_id)}
+              onChoose={
+                chosen.length < 2 || chosen.includes(snapshot.snapshot_id)
+                  ? () => toggle(snapshot.snapshot_id)
+                  : undefined
+              }
+            />
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }
 
@@ -186,7 +259,7 @@ export function History({ table, older, inspecting }: Props) {
             {formatCount(first.total)} {first.total === 1 ? names.slice(0, -1) : names}
           </p>
           <OlderVersions id={table.id} unread={first.unread} task={older} />
-          <SnapshotTable id={table.id} snapshots={snapshots} />
+          <SnapshotTable id={table.id} snapshots={snapshots} names={names} />
           <ShowMore history={history} left={first.total - snapshots.length} />
         </>
       )}

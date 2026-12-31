@@ -1,9 +1,20 @@
 """Reads the history and files of an Iceberg table through PyIceberg."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
-from pyiceberg.manifest import DataFile, DataFileContent, FileFormat, ManifestFile
+from pyiceberg.avro.file import AvroFile
+from pyiceberg.manifest import (
+    DATA_FILE_TYPE,
+    MANIFEST_ENTRY_SCHEMAS,
+    DataFile,
+    DataFileContent,
+    FileFormat,
+    ManifestEntry,
+    ManifestEntryStatus,
+    ManifestFile,
+)
 from pyiceberg.partitioning import PartitionField, PartitionSpec
 from pyiceberg.schema import Schema
 from pyiceberg.table import Table
@@ -24,6 +35,8 @@ from tablesleuth.services.inspection.facts import (
     without_secrets,
 )
 from tablesleuth.services.tables import summary_total
+
+_V3_FIELDS: Final = [field.name for field in DATA_FILE_TYPE[3].fields]
 
 
 def _snapshot(snapshot: Snapshot) -> SnapshotFacts:
@@ -141,6 +154,28 @@ def _partition(
     return found
 
 
+def _value(file: DataFile, name: str) -> Any:
+    """Return a field that only v3 has. PyIceberg has no property for these."""
+    return file[_V3_FIELDS.index(name)]
+
+
+def _live_files(table: Table, manifest: ManifestFile) -> Iterator[DataFile]:
+    """Read a manifest with every field that v3 has.
+
+    PyIceberg's own ``fetch_manifest_entry`` leaves out what v2 doesn't have. The fields that both
+    have are in the same places, and are empty in older manifests that lack them.
+    """
+    with AvroFile[ManifestEntry](
+        table.io.new_input(manifest.manifest_path),
+        MANIFEST_ENTRY_SCHEMAS[3],
+        read_types={-1: ManifestEntry, 2: DataFile},
+        read_enums={0: ManifestEntryStatus, 101: FileFormat, 134: DataFileContent},
+    ) as entries:
+        for entry in entries:
+            if entry.status != ManifestEntryStatus.DELETED:
+                yield entry.data_file
+
+
 def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
     """Return the live files that one manifest lists, as rows of ``facts.FILES``."""
     spec = table.specs()[manifest.partition_spec_id]
@@ -154,12 +189,14 @@ def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
         {
             "content": _content(file),
             "path": file.file_path,
-            "applies_to": None,
+            "inline_id": None,
+            "applies_to": _value(file, "referenced_data_file"),
             "format": file.file_format.value,
             "partition": _partition(file, spec, types),
             "spec_id": manifest.partition_spec_id,
             "rows": file.record_count,
-            "bytes": file.file_size_in_bytes,
+            # A deletion vector can share its file with others.
+            "bytes": _value(file, "content_size_in_bytes") or file.file_size_in_bytes,
         }
-        for file in (entry.data_file for entry in manifest.fetch_manifest_entry(table.io))
+        for file in _live_files(table, manifest)
     ]

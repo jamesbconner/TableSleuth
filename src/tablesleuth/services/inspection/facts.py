@@ -16,6 +16,8 @@ FILES: Final = pa.schema(
     [
         ("content", pa.string()),
         ("path", pa.string()),
+        # Tells deletion vectors apart that are inside Delta's log, and so have no path.
+        ("inline_id", pa.string()),
         # The data file that a deletion vector is for, if the table's metadata names it.
         ("applies_to", pa.string()),
         ("format", pa.string()),

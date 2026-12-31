@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # The largest number that JavaScript holds exactly.
 MAX_BYTES: Final = 2**53 - 1
+# A number, or "current".
+SNAPSHOT_ID: Final = r"^(current|\d{1,20})$"
 
 
 class InspectionInfo(BaseModel):
@@ -81,9 +83,7 @@ class FileInfo(BaseModel):
     partition: list[tuple[str, str | None]] = Field(description="Names with values, in order")
     partition_label: str = Field(description="The partition as text, to search with")
     rows: int | None = Field(description="Rows it has, or deletes")
-    bytes: int = Field(
-        description="Its size. For a deletion vector of Iceberg, that of the whole file it is in"
-    )
+    bytes: int = Field(description="Its size. A deletion vector can be a part of a larger file")
 
 
 class FilesOfSnapshot(BaseModel):
@@ -95,6 +95,49 @@ class FilesOfSnapshot(BaseModel):
     total: int = Field(description="Entries that the search found")
     bytes: int = Field(description="Their size")
     files: list[FileInfo]
+
+
+class ComparisonSearch(BaseModel):
+    """Which snapshots to compare, and which changed files to return."""
+
+    before: str = Field(pattern=SNAPSHOT_ID)
+    after: str = Field(pattern=SNAPSHOT_ID)
+    change: Literal["added", "removed", "deletes changed"] | None = None
+    limit: int = Field(50, ge=1, le=500)
+    offset: int = Field(0, ge=0, le=MAX_BYTES)
+
+
+class ChangedFile(FileInfo):
+    """A file, or deletion vector, that is not the same in two snapshots."""
+
+    change: Literal["added", "removed", "deletes changed"]
+    deleted_before: int | None = Field(
+        description="Rows its deletion vector removed. Only for a data file whose deletes changed"
+    )
+    deleted_after: int | None
+
+
+class ChangeGroup(BaseModel):
+    """What the entries of one kind with the same change add up to."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    change: Literal["added", "removed", "deletes changed"]
+    content: Literal["data", "position deletes", "equality deletes", "deletion vector"]
+    files: int
+    rows: int | None
+    bytes: int
+
+
+class FileComparison(BaseModel):
+    """How the files of two snapshots differ."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    groups: list[ChangeGroup]
+    unchanged: int = Field(description="Entries that are the same in both")
+    total: int = Field(description="Changed entries, of the wanted kind")
+    files: list[ChangedFile]
 
 
 class RefInfo(BaseModel):
@@ -170,3 +213,13 @@ class TableSchema(BaseModel):
 
     columns: list[ColumnInfo]
     steps: list[SchemaStep] = Field(description="Newest first")
+
+
+class TableComparison(BaseModel):
+    """How two snapshots of a table differ."""
+
+    before: SnapshotInfo
+    after: SnapshotInfo
+    not_listed: list[str] = Field(description="Those of the two whose files are not stored")
+    files: FileComparison | None = Field(description="Empty until the files of both are stored")
+    schema_changes: list[SchemaChange] | None = Field(description="Empty when it isn't known")
