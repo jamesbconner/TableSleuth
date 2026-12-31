@@ -25,7 +25,7 @@ def tries(monkeypatch):
 
     monkeypatch.setattr(task_updates.aioredis, "from_url", lambda url: Silent())
     monkeypatch.setattr(task_updates, "PUBLISH_SECONDS", 0.01)
-    monkeypatch.setattr(task_updates, "_paused_until", float("-inf"))
+    monkeypatch.setattr(task_updates, "_pause", task_updates._Pause())
     return found
 
 
