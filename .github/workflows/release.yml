@@ -89,7 +89,7 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           for image in tablesleuth-backend tablesleuth-frontend; do
             name="$REGISTRY/$image"
-            docker buildx imagetools create --tag "$name:$version" --tag "$name:latest" \
+            docker buildx imagetools create --tag "$name:$version" \
               "$name:$version-amd64" "$name:$version-arm64"
           done
 
@@ -126,8 +126,20 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      packages: write
     steps:
       - uses: actions/checkout@v7
+
+      # Only now, so that "latest" never names images that a new user couldn't start.
+      - name: Make this version the latest
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for image in tablesleuth-backend tablesleuth-frontend; do
+            docker buildx imagetools create --tag "$REGISTRY/$image:latest" "$REGISTRY/$image:$version"
+          done
 
       - name: Create the release from the changelog
         env:

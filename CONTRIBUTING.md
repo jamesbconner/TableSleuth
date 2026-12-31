@@ -93,5 +93,5 @@ Version numbers follow [Semantic Versioning](https://semver.org/). For a release
 2. gives the changes in `CHANGELOG.md` a heading with the version, which become the release notes;
 3. merges that, and pushes a tag such as `v1.0.0`.
 
-GitHub then builds the images for Intel and ARM, tries them, publishes them, follows the quickstart with
-them, and creates the release. `.github/workflows/release.yml` has the steps.
+GitHub then builds the images for Intel and ARM, tries them, publishes them, and follows the quickstart
+with them. Only when that worked, it makes them `latest` and creates the release. `.github/workflows/release.yml` has the steps.
