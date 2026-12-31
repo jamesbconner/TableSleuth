@@ -556,6 +556,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trend
+         * @description Return how a table's size, rows and files changed, without its other branches.
+         */
+        get: operations["get_trend_api_tables__table_id__trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/details": {
         parameters: {
             query?: never;
@@ -2425,6 +2445,51 @@ export interface components {
             completed_at: string | null;
         };
         /**
+         * Trend
+         * @description How a table changed, along the versions that lead to the current one.
+         */
+        Trend: {
+            /**
+             * Total
+             * @description Versions in that line. Only the newest are listed
+             */
+            total: number;
+            /**
+             * Points
+             * @description Oldest first
+             */
+            points: components["schemas"]["TrendPoint"][];
+        };
+        /**
+         * TrendPoint
+         * @description The totals of one version. One is empty when it was not read or the table doesn't say.
+         */
+        TrendPoint: {
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Committed At
+             * Format: date-time
+             */
+            committed_at: string;
+            /** Data Files */
+            data_files: number | null;
+            /** Delete Files */
+            delete_files: number | null;
+            /** Bytes */
+            bytes: number | null;
+            /**
+             * Stored Rows
+             * @description Rows in the data files, before deletes
+             */
+            stored_rows: number | null;
+            /**
+             * Rows
+             * @description Rows that are left after deletes
+             */
+            rows: number | null;
+        };
+        /**
          * UncheckedRule
          * @description A rule that could not run.
          */
@@ -3526,6 +3591,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trend_api_tables__table_id__trend_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trend"];
                 };
             };
             /** @description Validation Error */

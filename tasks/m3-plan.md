@@ -122,4 +122,4 @@ reference.
 
 - Browsing files, comparing versions, schema changes as a timeline (M4)
 - Stopping DuckDB queries (M4, with the first query)
-- Inspecting on a schedule (M7)
+- Inspecting on a schedule (later left out of 1.0, see `tasks/m7-plan.md`)

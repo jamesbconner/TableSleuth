@@ -57,6 +57,27 @@ class SnapshotPage(BaseModel):
     snapshots: list[SnapshotInfo]
 
 
+class TrendPoint(BaseModel):
+    """The totals of one version. One is empty when it was not read or the table doesn't say."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    snapshot_id: str
+    committed_at: datetime
+    data_files: int | None
+    delete_files: int | None
+    bytes: int | None
+    stored_rows: int | None = Field(description="Rows in the data files, before deletes")
+    rows: int | None = Field(description="Rows that are left after deletes")
+
+
+class Trend(BaseModel):
+    """How a table changed, along the versions that lead to the current one."""
+
+    total: int = Field(description="Versions in that line. Only the newest are listed")
+    points: list[TrendPoint] = Field(description="Oldest first")
+
+
 class FileSearch(BaseModel):
     """Which files of a snapshot to return."""
 

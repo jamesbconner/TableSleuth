@@ -4,9 +4,10 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, delete, func, select, update
+from sqlalchemy import ColumnElement, Row, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from tablesleuth.db import FileList, Inspection, SchemaVersion, Snapshot, TrackedTable
 from tablesleuth.services import library
@@ -23,6 +24,8 @@ from tablesleuth.services.inspection.schemas import (
 )
 
 LISTS_KEPT: Final = 10
+# More than a chart can show, and still quick to send.
+TREND_LIMIT: Final = 2000
 
 
 def _columns(facts: SnapshotFacts) -> dict[str, Any]:
@@ -255,30 +258,44 @@ async def get_files(session: AsyncSession, snapshot: Snapshot) -> bytes | None:
     return await session.scalar(select(FileList.data).where(FileList.snapshot_row == snapshot.id))
 
 
-async def _line(session: AsyncSession, table: TrackedTable) -> list[Version]:
-    """Return the snapshots that lead to the current one, oldest first.
+async def _line(
+    session: AsyncSession, table: TrackedTable, *columns: InstrumentedAttribute[Any]
+) -> list[Row[Any]]:
+    """Return some columns of the snapshots that lead to the current one, oldest first.
 
     Other branches are left out, and so are snapshots that were rolled back.
     """
-    columns = (
-        Snapshot.snapshot_id,
-        Snapshot.parent_id,
-        Snapshot.committed_at,
-        Snapshot.schema_id,
-        Snapshot.is_current,
-    )
-    rows = (await session.execute(select(*columns).where(*_of(table)))).all()
+    needed = (Snapshot.snapshot_id, Snapshot.parent_id, Snapshot.is_current)
+    rows = (await session.execute(select(*needed, *columns).where(*_of(table)))).all()
     left = {row.snapshot_id: row for row in rows}
     row = next((each for each in rows if each.is_current), None)
     found = []
     while row is not None:
-        found.append(
-            Version(row.snapshot_id, row.committed_at, row.schema_id, row.parent_id is None)
-        )
+        found.append(row)
         # Taken out, so that damaged metadata can't lead in a circle.
         del left[row.snapshot_id]
         row = left.get(row.parent_id)
     return found[::-1]
+
+
+async def get_trend(session: AsyncSession, table_id: int) -> tuple[int, Sequence[Row[Any]]]:
+    """Return how many versions lead to the current one, and the totals of the newest, oldest first.
+
+    Raises:
+        NotFoundError: The table is not in the library.
+    """
+    table = await library.get_table(session, table_id)
+    line = await _line(
+        session,
+        table,
+        Snapshot.committed_at,
+        Snapshot.data_files,
+        Snapshot.delete_files,
+        Snapshot.bytes,
+        Snapshot.stored_rows,
+        Snapshot.rows,
+    )
+    return len(line), line[-TREND_LIMIT:]
 
 
 async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
@@ -292,7 +309,12 @@ async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
     found = await session.scalars(select(SchemaVersion).where(*mine))
     schemas = {each.schema_id: each.fields for each in found}
     latest = (table.details or {}).get("schema_id")
-    return trace(await _line(session, table), schemas, latest)
+    line = await _line(session, table, Snapshot.committed_at, Snapshot.schema_id)
+    versions = [
+        Version(row.snapshot_id, row.committed_at, row.schema_id, row.parent_id is None)
+        for row in line
+    ]
+    return trace(versions, schemas, latest)
 
 
 async def get_columns(session: AsyncSession, snapshot: Snapshot) -> list[Column]:
