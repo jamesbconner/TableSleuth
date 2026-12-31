@@ -2,9 +2,17 @@
 
 [![CI](https://github.com/jamesbconner/TableSleuth/actions/workflows/ci.yml/badge.svg)](https://github.com/jamesbconner/TableSleuth/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/jamesbconner/TableSleuth/actions/workflows/codeql.yml/badge.svg)](https://github.com/jamesbconner/TableSleuth/actions/workflows/codeql.yml)
+[![Images](https://github.com/jamesbconner/TableSleuth/actions/workflows/images.yml/badge.svg)](https://github.com/jamesbconner/TableSleuth/actions/workflows/images.yml)
 [![codecov](https://codecov.io/gh/jamesbconner/TableSleuth/graph/badge.svg?token=SXREVJC93E)](https://codecov.io/gh/jamesbconner/TableSleuth)
 [![Socket: Active](https://img.shields.io/badge/Socket-Active-brightgreen)](https://socket.dev)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
+[![Version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjamesbconner%2FTableSleuth%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version)](CHANGELOG.md)
+[![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fjamesbconner%2FTableSleuth%2Fmain%2Fpyproject.toml)](https://www.python.org/)
+[![React](https://img.shields.io/github/package-json/dependency-version/jamesbconner/TableSleuth/react?filename=frontend%2Fpackage.json)](https://react.dev/)
+[![TypeScript](https://img.shields.io/github/package-json/dependency-version/jamesbconner/TableSleuth/dev/typescript?filename=frontend%2Fpackage.json)](https://www.typescriptlang.org/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 
 Forensics for Apache Iceberg tables, Delta Lake tables and Parquet files: what a table is made of,
 how it changed, what is slowing it down, and what to do about it.
