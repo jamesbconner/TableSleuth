@@ -25,7 +25,7 @@ function Rows({ result, id }: { result: ConsoleResult; id: number }) {
           Save as CSV
         </Button>
         <p className={`basis-full text-xs ${QUIET}`}>
-          In the CSV, text that a spreadsheet would run as a formula starts with an apostrophe.
+          In the CSV, an apostrophe stands before text that a spreadsheet would run as a formula.
         </p>
       </div>
       <RowTable sample={result} label="Result of the query" />

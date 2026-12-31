@@ -37,6 +37,16 @@ test('CSV has no formulas, and keeps numbers', () => {
   ])
 })
 
+test('CSV has no formulas inside of a text either', () => {
+  const column = { name: 'a', type: 'VARCHAR', can_show: true }
+  const written = (value: string) => toCsv({ columns: [column], rows: [[value]] }).slice(3, -2)
+  expect(written('x;=1+1')).toBe(`"x;'=1+1"`)
+  expect(written('x\t=1+1')).toBe(`"x\t'=1+1"`)
+  expect(written('x\n @a')).toBe(`"x\n' @a"`)
+  expect(written('  =1+1')).toBe(`"'  =1+1"`)
+  expect(written('cold, -5; a=b')).toBe('"cold, -5; a=b"')
+})
+
 test('names of tables', () => {
   const named = (name: string) => ({ name }) as LibraryTable
   expect(nameFor(named('sales.orders'), [])).toBe('orders')

@@ -1,20 +1,20 @@
 import type { Sample } from '@/api/types'
 
-const FORMULA = /^[=+\-@\t\r]/
+// Where a cell can start. In some countries a spreadsheet splits at semicolons, also inside of what
+// is quoted here. Commas only split where the quotes count.
+const FORMULA = /(^|[;\t\r\n])(?=\s*[=+\-@])/g
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
 
-/** Whether a spreadsheet would run this text as a formula. Anyone can have written it. */
-function isFormula(value: string): boolean {
-  return FORMULA.test(value) && !NUMBER.test(value)
+/** Keeps a spreadsheet from running a text as a formula. Anyone can have written it. */
+function withoutFormulas(value: string): string {
+  return NUMBER.test(value) ? value : value.replace(FORMULA, "$1'")
 }
 
 /** Quoted when it has to be, and also when it is empty, so that it differs from null. */
 function cell(value: string | null): string {
   if (value === null) return ''
-  const safe = isFormula(value) ? `'${value}` : value
-  return safe === '' || safe !== value || /[",\r\n]/.test(safe)
-    ? `"${safe.replace(/"/g, '""')}"`
-    : safe
+  const safe = withoutFormulas(value)
+  return safe === '' || /[",;'\t\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
 /** Rows as CSV, with the names of the columns first. */
