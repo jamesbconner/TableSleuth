@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 from urllib.parse import quote
 
 from botocore.exceptions import NoCredentialsError, NoRegionError
@@ -17,7 +17,7 @@ from pyiceberg.catalog import BOTOCORE_SESSION, Catalog
 from pyiceberg.catalog.glue import GlueCatalog
 from pyiceberg.catalog.rest import NAMESPACE_SEPARATOR_PROPERTY, PREFIX, RestCatalog
 from pyiceberg.catalog.sql import SqlCatalog
-from pyiceberg.exceptions import NoSuchNamespaceError
+from pyiceberg.exceptions import NoSuchNamespaceError, NoSuchTableError
 from pyiceberg.io import FileIO
 from pyiceberg.typedef import EMPTY_DICT
 from pyiceberg.utils.config import Config
@@ -25,7 +25,8 @@ from requests import Session
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
-from tablesleuth.schemas.connections import CatalogInfo, CatalogKind
+from tablesleuth.schemas.connections import CatalogInfo, CatalogKind, HiveTable
+from tablesleuth.schemas.tables import CatalogSource
 from tablesleuth.services.connections.errors import ConnectionFailedError, NotFoundError
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.storage import ReadOnlyFileIO, rules
@@ -222,5 +223,64 @@ async def list_tables(name: str, namespace: Sequence[str]) -> list[str]:
                 return sorted(each[-1] for each in catalog.list_tables(tuple(namespace)))
             except NoSuchNamespaceError:
                 raise NotFoundError("There is no such namespace") from None
+
+    return await call(f"Catalog {name}", work)
+
+
+def open_reader(name: str | None, table: CatalogSource | None = None) -> ReadOnlyFileIO:
+    """Return what reads files with a catalog's settings, or with none.
+
+    Args:
+        name: The catalog.
+        table: A table to read the files of, instead of a catalog.
+
+    Raises:
+        NotFoundError: There is no such catalog or table.
+        ConnectionFailedError: This type of catalog is not supported.
+    """
+    if table is not None:
+        name = table.catalog
+    if name is None:
+        return ReadOnlyFileIO()
+    kind, properties = properties_of(name)
+    if table is None or kind not in ("rest", "s3tables"):
+        return ReadOnlyFileIO(properties)
+    # These servers can hand out credentials for one table only.
+    with open_catalog(name) as catalog:
+        try:
+            # Every catalog is opened with this reader.
+            return cast(ReadOnlyFileIO, catalog.load_table((*table.namespace, table.table)).io)
+        except NoSuchTableError:
+            raise NotFoundError("The catalog no longer has this table") from None
+
+
+def _hive_table(found: dict[str, Any]) -> HiveTable | None:
+    """Return a table from Glue, unless it is of another kind or not stored as Parquet."""
+    parameters = found.get("Parameters", {})
+    storage = found.get("StorageDescriptor", {})
+    location = storage.get("Location")
+    described = f"{parameters.get('classification', '')} {storage.get('InputFormat', '')}".lower()
+    # Iceberg, Delta and Hudi also have Parquet files, but not every one of them counts.
+    provider = parameters.get("spark.sql.sources.provider", "parquet").lower()
+    other = "table_type" in parameters or provider != "parquet" or "hoodie" in described
+    if other or not location or "parquet" not in described:
+        return None
+    keys = [str(key["Name"]) for key in found.get("PartitionKeys", [])]
+    return HiveTable(name=found["Name"], location=location, partitioned_by=keys)
+
+
+async def list_hive_tables(name: str, namespace: Sequence[str]) -> list[HiveTable]:
+    """List the tables in a namespace that are folders of Parquet files. Only Glue has them."""
+
+    def work() -> list[HiveTable]:
+        with open_catalog(name) as catalog:
+            if not isinstance(catalog, GlueCatalog):
+                return []
+            pages = catalog.glue.get_paginator("get_tables").paginate(DatabaseName=namespace[0])
+            try:
+                tables = [_hive_table(dict(each)) for page in pages for each in page["TableList"]]
+            except catalog.glue.exceptions.EntityNotFoundException:
+                raise NotFoundError("There is no such namespace") from None
+        return sorted((each for each in tables if each), key=lambda each: each.name)
 
     return await call(f"Catalog {name}", work)

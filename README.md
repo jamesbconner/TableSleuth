@@ -53,7 +53,6 @@ a key. It doesn't protect the web app, which adds the key by itself.
 | `PRODUCT.md`, `DESIGN.md` | What TableSleuth is for, and how it looks |
 | `config/` | Your catalogs. Ignored by Git |
 | `docs/decisions/` | Design decisions and the evidence behind them |
-| `resources/examples/` | Scripts that call the analysis code directly |
 | `make.py` | Development commands |
 | `tasks/todo.md` | Progress on 1.0 |
 

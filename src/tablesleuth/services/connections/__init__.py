@@ -3,6 +3,7 @@
 from tablesleuth.services.connections.aws import check_aws
 from tablesleuth.services.connections.catalogs import (
     list_catalogs,
+    list_hive_tables,
     list_namespaces,
     list_tables,
 )
@@ -15,6 +16,7 @@ __all__ = [
     "check_aws",
     "get_maintenance",
     "list_catalogs",
+    "list_hive_tables",
     "list_namespaces",
     "list_tables",
 ]

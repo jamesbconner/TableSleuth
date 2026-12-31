@@ -4,10 +4,11 @@ import type { LibraryTable, TableSource } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
-import { useCatalogs, useCatalogTables, useNamespaces } from '@/hooks/useConnections'
+import { useCatalogs, useCatalogTables, useHiveTables, useNamespaces } from '@/hooks/useConnections'
 import { useAddTable, useAddTables, useTables } from '@/hooks/useLibrary'
 import { catalogLink } from '@/utils/catalogLink'
 import { CATALOG_KINDS } from '@/utils/catalogKinds'
+import { parquetLink } from '@/utils/parquetLink'
 import { sourceAddress } from '@/utils/source'
 
 const NOTE = 'px-4 py-3 text-sm text-gray-600 dark:text-gray-400'
@@ -185,6 +186,37 @@ function TableList({ catalog, namespace }: Place) {
   )
 }
 
+/** Tables in Glue that are only folders of Parquet files. They have no versions to inspect. */
+function HiveTables({ catalog, namespace }: Place) {
+  const { data: catalogs } = useCatalogs()
+  const inGlue = catalogs?.find(({ name }) => name === catalog)?.kind === 'glue'
+  const { data: tables, error } = useHiveTables(catalog, namespace, inGlue)
+  if (error) return <p className={NOTE}>Hive tables could not be listed: {error.message}.</p>
+  if (!tables?.length) return null
+  return (
+    <section aria-labelledby="hive">
+      <h3 id="hive" className="px-4 pt-3 text-sm font-medium text-gray-900 dark:text-gray-100">
+        Hive tables
+      </h3>
+      <p className="px-4 pb-2 text-xs text-gray-600 dark:text-gray-400">
+        Folders of Parquet files without versions. They open here but are not added to the library.
+      </p>
+      <ul className="max-h-96 divide-y overflow-y-auto">
+        {tables.map(({ name, location, partitioned_by: keys }) => (
+          <li key={name}>
+            <Link to={parquetLink(location, { catalog })} className={ROW}>
+              {name}{' '}
+              {keys.length > 0 && (
+                <span className="ml-1 text-gray-500 dark:text-gray-400">by {keys.join(', ')}</span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Goes from the catalogs to a namespace, and adds the tables in it. */
 export function CatalogBrowser() {
   const [params] = useSearchParams()
@@ -228,6 +260,7 @@ export function CatalogBrowser() {
           namespace={namespace}
         />
       )}
+      {catalog && namespace.length > 0 && <HiveTables catalog={catalog} namespace={namespace} />}
     </div>
   )
 }

@@ -15,6 +15,14 @@ class CatalogInfo(BaseModel):
     kind: CatalogKind
 
 
+class HiveTable(BaseModel):
+    """A table in Glue that is a folder of Parquet files, without a log or versions."""
+
+    name: str
+    location: str
+    partitioned_by: list[str]
+
+
 class AwsStatus(BaseModel):
     """Whether AWS accepts the credentials."""
 

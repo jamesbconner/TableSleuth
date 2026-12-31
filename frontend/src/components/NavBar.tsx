@@ -4,6 +4,7 @@ import { ThemeToggle } from './ui/ThemeToggle'
 
 const LINKS = [
   { to: '/tables', label: 'Tables' },
+  { to: '/parquet', label: 'Parquet' },
   { to: '/tasks', label: 'Tasks' },
   { to: '/status', label: 'Status' },
 ]

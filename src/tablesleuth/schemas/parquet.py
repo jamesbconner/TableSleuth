@@ -1,0 +1,74 @@
+"""Response models for Parquet files and folders."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+
+from tablesleuth.schemas.tables import TableFormat
+
+
+class RowGroup(BaseModel):
+    """One of the parts that a file's rows are split into."""
+
+    rows: int
+    bytes: int
+    unpacked_bytes: int = Field(description="Before compression")
+    sorted_by: list[str] = Field(description="Empty when the writer didn't say")
+
+
+class ParquetColumn(BaseModel):
+    """What the footer says about one column."""
+
+    path: str = Field(description="With the columns it is inside of")
+    type: str
+    physical_type: str
+    values: int = Field(description="Nulls included. A list has one for each element")
+    nulls: int | None
+    smallest: str | None = Field(description="As recorded by the writer, which can shorten text")
+    largest: str | None
+    bytes: int
+    unpacked_bytes: int = Field(description="Before compression")
+    compression: list[str]
+    encodings: list[str]
+
+
+class ParquetFile(BaseModel):
+    """A Parquet file, as its footer describes it."""
+
+    kind: Literal["file"]
+    path: str
+    bytes: int
+    rows: int
+    written_by: str | None
+    format_version: str
+    footer_bytes: int
+    row_groups: list[RowGroup]
+    columns: list[ParquetColumn] = Field(description="Of one row group, if that was asked for")
+
+
+class FolderEntry(BaseModel):
+    """A file or folder. Whether a file is a Parquet file only shows when it is opened."""
+
+    name: str
+    path: str
+    bytes: int | None = Field(description="Empty for a folder")
+    changed_at: datetime | None
+
+
+class ParquetFolder(BaseModel):
+    """What is directly in a folder."""
+
+    kind: Literal["folder"]
+    path: str
+    table: TableFormat | None = Field(
+        description="Set when the folder is a table, whose own log says which files count"
+    )
+    folders: int
+    files: int
+    bytes: int = Field(description="Of the files directly in it")
+    hidden: int = Field(description="Left out, as their names start with _ or a dot")
+    entries: list[FolderEntry] = Field(description="The first 1,000, folders first")
+
+
+ParquetPlace = Annotated[ParquetFile | ParquetFolder, Field(discriminator="kind")]

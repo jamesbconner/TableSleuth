@@ -124,6 +124,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalogs/{name}/hive-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Hive Tables
+         * @description List the tables of a namespace in Glue that are only folders of Parquet files.
+         */
+        get: operations["list_hive_tables_api_catalogs__name__hive_tables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parquet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look
+         * @description Describe the Parquet file at a path from its footer, or list the folder.
+         */
+        get: operations["look_api_parquet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables": {
         parameters: {
             query?: never;
@@ -517,6 +557,11 @@ export interface components {
              */
             path: string | null;
             /**
+             * Address
+             * @description Where a Parquet file can be opened
+             */
+            address: string | null;
+            /**
              * Applies To
              * @description The data file of a deletion vector, if known
              */
@@ -611,6 +656,11 @@ export interface components {
              */
             path: string | null;
             /**
+             * Address
+             * @description Where a Parquet file can be opened
+             */
+            address: string | null;
+            /**
              * Applies To
              * @description The data file of a deletion vector, if known
              */
@@ -672,10 +722,39 @@ export interface components {
             /** Files */
             files: components["schemas"]["FileInfo"][];
         };
+        /**
+         * FolderEntry
+         * @description A file or folder. Whether a file is a Parquet file only shows when it is opened.
+         */
+        FolderEntry: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+            /**
+             * Bytes
+             * @description Empty for a folder
+             */
+            bytes: number | null;
+            /** Changed At */
+            changed_at: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HiveTable
+         * @description A table in Glue that is a folder of Parquet files, without a log or versions.
+         */
+        HiveTable: {
+            /** Name */
+            name: string;
+            /** Location */
+            location: string;
+            /** Partitioned By */
+            partitioned_by: string[];
         };
         /**
          * InspectionInfo
@@ -803,6 +882,113 @@ export interface components {
             problems: string[];
         };
         /**
+         * ParquetColumn
+         * @description What the footer says about one column.
+         */
+        ParquetColumn: {
+            /**
+             * Path
+             * @description With the columns it is inside of
+             */
+            path: string;
+            /** Type */
+            type: string;
+            /** Physical Type */
+            physical_type: string;
+            /**
+             * Values
+             * @description Nulls included. A list has one for each element
+             */
+            values: number;
+            /** Nulls */
+            nulls: number | null;
+            /**
+             * Smallest
+             * @description As recorded by the writer, which can shorten text
+             */
+            smallest: string | null;
+            /** Largest */
+            largest: string | null;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Unpacked Bytes
+             * @description Before compression
+             */
+            unpacked_bytes: number;
+            /** Compression */
+            compression: string[];
+            /** Encodings */
+            encodings: string[];
+        };
+        /**
+         * ParquetFile
+         * @description A Parquet file, as its footer describes it.
+         */
+        ParquetFile: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "file";
+            /** Path */
+            path: string;
+            /** Bytes */
+            bytes: number;
+            /** Rows */
+            rows: number;
+            /** Written By */
+            written_by: string | null;
+            /** Format Version */
+            format_version: string;
+            /** Footer Bytes */
+            footer_bytes: number;
+            /** Row Groups */
+            row_groups: components["schemas"]["RowGroup"][];
+            /**
+             * Columns
+             * @description Of one row group, if that was asked for
+             */
+            columns: components["schemas"]["ParquetColumn"][];
+        };
+        /**
+         * ParquetFolder
+         * @description What is directly in a folder.
+         */
+        ParquetFolder: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "folder";
+            /** Path */
+            path: string;
+            /**
+             * Table
+             * @description Set when the folder is a table, whose own log says which files count
+             */
+            table: ("iceberg" | "delta") | null;
+            /** Folders */
+            folders: number;
+            /** Files */
+            files: number;
+            /**
+             * Bytes
+             * @description Of the files directly in it
+             */
+            bytes: number;
+            /**
+             * Hidden
+             * @description Left out, as their names start with _ or a dot
+             */
+            hidden: number;
+            /**
+             * Entries
+             * @description The first 1,000, folders first
+             */
+            entries: components["schemas"]["FolderEntry"][];
+        };
+        /**
          * PathSource
          * @description A table's folder, or an Iceberg metadata file, on S3 or in the local tables folder.
          */
@@ -866,6 +1052,26 @@ export interface components {
              * @description AWS's own words
              */
             failure?: string | null;
+        };
+        /**
+         * RowGroup
+         * @description One of the parts that a file's rows are split into.
+         */
+        RowGroup: {
+            /** Rows */
+            rows: number;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Unpacked Bytes
+             * @description Before compression
+             */
+            unpacked_bytes: number;
+            /**
+             * Sorted By
+             * @description Empty when the writer didn't say
+             */
+            sorted_by: string[];
         };
         /**
          * SchemaChange
@@ -1371,6 +1577,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_hive_tables_api_catalogs__name__hive_tables_get: {
+        parameters: {
+            query: {
+                namespace: string[];
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiveTable"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_api_parquet_get: {
+        parameters: {
+            query: {
+                path: string;
+                row_group?: number | null;
+                catalog?: string | null;
+                /** @description The table in the library it is from */
+                table?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParquetFile"] | components["schemas"]["ParquetFolder"];
                 };
             };
             /** @description Validation Error */

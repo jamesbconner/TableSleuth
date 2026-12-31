@@ -78,6 +78,7 @@ class FileInfo(BaseModel):
 
     content: Literal["data", "position deletes", "equality deletes", "deletion vector"]
     path: str | None = Field(description="Empty for a deletion vector inside Delta's log")
+    address: str | None = Field(description="Where a Parquet file can be opened")
     applies_to: str | None = Field(description="The data file of a deletion vector, if known")
     format: str | None
     partition: list[tuple[str, str | None]] = Field(description="Names with values, in order")

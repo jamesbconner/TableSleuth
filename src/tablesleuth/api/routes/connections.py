@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from tablesleuth.api.errors import http_error
-from tablesleuth.schemas.connections import AwsStatus, CatalogInfo
+from tablesleuth.schemas.connections import AwsStatus, CatalogInfo, HiveTable
 from tablesleuth.services import connections
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 
@@ -43,5 +43,16 @@ async def list_tables(name: str, namespace: Annotated[list[str], Query(min_lengt
     """List the names of the Iceberg tables in a namespace."""
     try:
         return await connections.list_tables(name, namespace)
+    except (ConnectionFailedError, NotFoundError) as exc:
+        raise http_error(exc) from None
+
+
+@router.get("/catalogs/{name}/hive-tables")
+async def list_hive_tables(
+    name: str, namespace: Annotated[list[str], Query(min_length=1)]
+) -> list[HiveTable]:
+    """List the tables of a namespace in Glue that are only folders of Parquet files."""
+    try:
+        return await connections.list_hive_tables(name, namespace)
     except (ConnectionFailedError, NotFoundError) as exc:
         raise http_error(exc) from None

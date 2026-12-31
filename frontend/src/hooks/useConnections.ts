@@ -1,6 +1,6 @@
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import type { AwsStatus, Catalog } from '@/api/types'
+import type { AwsStatus, Catalog, HiveTable } from '@/api/types'
 
 // Every check calls the user's catalogs, so it only runs when the page opens or on request.
 const ONCE = { staleTime: 60_000, retry: false, refetchOnWindowFocus: false } as const
@@ -44,6 +44,19 @@ export function useCatalogTables(catalog: string, namespace: string[]) {
         `/catalogs/${encodeURIComponent(catalog)}/tables?${repeated('namespace', namespace)}`,
       ),
     enabled: namespace.length > 0,
+    ...ONCE,
+  })
+}
+
+/** The tables in a namespace that are only folders of Parquet files. Only Glue has them. */
+export function useHiveTables(catalog: string, namespace: string[], enabled: boolean) {
+  return useQuery({
+    queryKey: ['connections', 'hive', catalog, ...namespace],
+    queryFn: () =>
+      api.get<HiveTable[]>(
+        `/catalogs/${encodeURIComponent(catalog)}/hive-tables?${repeated('namespace', namespace)}`,
+      ),
+    enabled,
     ...ONCE,
   })
 }

@@ -10,6 +10,7 @@ import type {
   Task,
 } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
+import { FilePath } from '@/components/FilePath'
 import { SchemaChanges } from '@/components/SchemaChanges'
 import { Badge, type Tone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -151,7 +152,7 @@ function FileRow({ file, table }: { file: ChangedFile; table: LibraryTable }) {
           {file.content !== 'data' && <Badge tone="neutral">{KINDS[file.content][0]}</Badge>}
         </span>
         <span className="mt-1 block font-mono text-xs break-all text-gray-900 dark:text-gray-100">
-          {file.path ? shortPath(file.path, location) : 'In the table’s log'}
+          <FilePath file={file} table={table} />
         </span>
         {file.applies_to && (
           <span className="block text-xs break-all text-gray-600 dark:text-gray-400">
