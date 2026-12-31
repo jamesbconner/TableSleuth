@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     duckdb_threads: int = Field(default=4, ge=1)
     # Whether people may run SQL of their own. Off, because the app has no login.
     sql_console: bool = False
+    # How long the records of tasks that have ended are kept. 0 keeps them forever.
+    tasks_kept_days: int = Field(default=90, ge=0)
     # Where DuckDB's extensions are, or empty for its own place in the user's folder.
     duckdb_extensions_dir: str = ""
     # When set, the API needs this key in an X-API-Key header. nginx adds it for the browser.

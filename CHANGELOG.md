@@ -41,6 +41,8 @@ Work towards 1.0, a web application that runs in Docker.
 - Limits that decide when something counts as a finding, which can be changed for all tables
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
+- Commands to back up and restore the database
+- Records of finished tasks are removed after 90 days (`TASKS_KEPT_DAYS`)
 - Optional API key (`TABLESLEUTH_API_KEY`)
 - Background tasks with live progress, a log and cancelling, and a Tasks page
 - Iceberg and Delta test tables written by Spark, with expected answers

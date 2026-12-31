@@ -44,6 +44,19 @@ a key. It doesn't protect the web app, which adds the key by itself.
 
 `docker compose down` stops it and keeps the data.
 
+### Backup
+
+    uv run python make.py backup
+    uv run python make.py restore backups/FILE
+
+The first command copies the database of the running application to a file in `backups/`: your library,
+and everything that inspections found. Your tables aren't part of it, and neither are `.env` and
+`config/`. Restoring replaces everything in the application, after saving what was there. A backup from
+an older version is brought up to date.
+
+Records of finished tasks are removed after 90 days, or after `TASKS_KEPT_DAYS` in `.env`. What
+inspections found stays.
+
 ## What is here
 
 | Path | Contents |
