@@ -6,6 +6,7 @@ from typing import Any, Final
 from urllib.parse import unquote
 
 import pyarrow as pa
+import pyarrow.compute as pc
 from deltalake import DeltaTable
 from pyarrow.fs import FileSelector
 
@@ -73,11 +74,16 @@ def _last_z_order(snapshots: Iterable[Snapshot]) -> list[str]:
     return []
 
 
-def _inside(limits: dict[str, Any] | None, column: Sequence[str]) -> Any:
-    found: Any = limits
+def _limits(files: pa.Table, kind: str, column: Sequence[str]) -> list[Any]:
+    """Return a column's lowest or highest value in each file, or None where it isn't known."""
+    if kind not in files.column_names:
+        return [None] * files.num_rows
+    found = files[kind]
     for name in column:
-        found = found.get(name) if isinstance(found, dict) else None
-    return found
+        if not pa.types.is_struct(found.type) or found.type.get_field_index(name) < 0:
+            return [None] * files.num_rows
+        found = pc.struct_field(found, name)
+    return list(found.to_pylist())
 
 
 def read_layout(delta: OpenDelta, snapshots: Iterable[Snapshot]) -> Layout | None:
@@ -96,17 +102,18 @@ def read_layout(delta: OpenDelta, snapshots: Iterable[Snapshot]) -> Layout | Non
     if not names:
         return None
     # Not flattened, because delta-rs can't do that when only some files have a deletion vector.
-    files = pa.table(table.get_add_actions()).to_pylist()
+    files = pa.table(table.get_add_actions())
+    partitioned = "partition" in files.column_names
+    partitions = files["partition"].to_pylist() if partitioned else [None] * files.num_rows
     return Layout(
         clustered=bool(columns),
         columns=list(names),
-        partitions=[str(file.get("partition") or "") for file in files],
-        bytes=[file["size_bytes"] for file in files],
+        partitions=[str(each or "") for each in partitions],
+        bytes=files["size_bytes"].to_pylist(),
         ranges={
-            name: [
-                (_inside(file.get("min"), column), _inside(file.get("max"), column))
-                for file in files
-            ]
+            name: list(
+                zip(_limits(files, "min", column), _limits(files, "max", column), strict=True)
+            )
             for name, column in names.items()
         },
     )

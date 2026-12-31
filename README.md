@@ -85,4 +85,10 @@ The tests in `tests/db` need PostgreSQL, and are skipped without it. To run them
 
 After changing the backend, `uv run python make.py up` restarts what changed.
 
+Two slower tests aren't part of the checks. They start a second copy of the application in Docker, and
+remove it afterwards:
+
+    uv run python make.py load-test       # tables with 100,000 files
+    uv run python make.py failure-test    # stops the worker, Redis and PostgreSQL during tasks
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. Licensed under [Apache 2.0](LICENSE).

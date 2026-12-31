@@ -23,6 +23,7 @@ from tablesleuth.services.tables import OpenDelta, count_delta, read_commit
 
 # The last characters of a deletion vector's name are the id of its file.
 _ID_LENGTH: Final = 20
+_LISTED: Final = {"path", "partition", "num_records", "size_bytes", "deletion_vector"}
 # What is kept of a commit's own description. The rest can hold table properties, conditions with
 # data in them, or anything a user wrote.
 _KEPT: Final = {
@@ -147,8 +148,11 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
     if version != table.version():
         options = delta_options(delta.location)
         table = DeltaTable(delta.location, version=version, storage_options=options)
+    actions = pa.table(table.get_add_actions())
+    # Without the limits of every column, which take most of the memory in a large table.
+    actions = actions.select([name for name in actions.column_names if name in _LISTED])
     found = []
-    for file in pa.table(table.get_add_actions()).to_pylist():
+    for file in actions.to_pylist():
         partition = {
             name: None if value is None else str(value)
             for name, value in (file.get("partition") or {}).items()

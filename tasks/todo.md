@@ -58,6 +58,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [x] M7 Trends, unused files, Iceberg v3 readiness and the SQL console. No scheduled inspections in 1.0
   - Plan and progress: `tasks/m7-plan.md`
 - [ ] M8 Harden and release 1.0
+  - Plan and progress: `tasks/m8-plan.md`
 - [ ] M9 Host on AWS (after 1.0)
 - [ ] M10 Host on Azure, including Azure storage (after 1.0)
 
