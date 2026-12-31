@@ -46,6 +46,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [x] M3 Inspection pipeline
   - Plan and progress: `tasks/m3-plan.md`
 - [ ] M4 Explorer, with branches and tags, deletion vectors and newer types
+  - Plan and progress: `tasks/m4-plan.md`
   - Cancelling can't interrupt a blocking call. DuckDB queries need the `interrupt()` watchdog from M0
 - [ ] M5 Findings and dashboard, with statistics files, equality deletes and Delta clustering
   - S3 Tables: a compaction that AWS calls successful can still leave many small files. Seen on a real table with files far below the target size. Compare the file sizes with the target instead of trusting the state
