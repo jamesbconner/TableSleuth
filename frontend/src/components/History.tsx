@@ -2,6 +2,7 @@ import type { LibraryTable, Snapshot, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { TextLink } from '@/components/ui/TextLink'
 import { useReadOlder, useSnapshots } from '@/hooks/useInspection'
 import { isActive } from '@/hooks/useTasks'
 import { formatBytes, formatCount } from '@/utils/format'
@@ -27,7 +28,7 @@ function Rows({ snapshot }: { snapshot: Snapshot }) {
   return formatCount(rows)
 }
 
-function Row({ snapshot }: { snapshot: Snapshot }) {
+function Row({ id, snapshot }: { id: number; snapshot: Snapshot }) {
   const { totals, in_table: inTable, is_current: isCurrent } = snapshot
   const time = snapshot.committed_at
   return (
@@ -43,6 +44,13 @@ function Row({ snapshot }: { snapshot: Snapshot }) {
         <span className="block font-mono text-xs break-all text-gray-600 dark:text-gray-400">
           {snapshot.snapshot_id}
         </span>
+        <TextLink
+          to={`/tables/${id}/files?version=${snapshot.snapshot_id}`}
+          className="text-xs"
+          aria-label={`Files of ${snapshot.snapshot_id}`}
+        >
+          Files
+        </TextLink>
       </th>
       <td className="px-4 py-2.5 break-words">{snapshot.operation ?? 'Unknown'}</td>
       {totals === 'known' ? (
@@ -63,7 +71,7 @@ function Row({ snapshot }: { snapshot: Snapshot }) {
   )
 }
 
-function SnapshotTable({ snapshots }: { snapshots: Snapshot[] }) {
+function SnapshotTable({ id, snapshots }: { id: number; snapshots: Snapshot[] }) {
   return (
     <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
       <thead className="border-b text-xs text-gray-600 dark:text-gray-400">
@@ -78,7 +86,7 @@ function SnapshotTable({ snapshots }: { snapshots: Snapshot[] }) {
       </thead>
       <tbody className="divide-y">
         {snapshots.map((snapshot) => (
-          <Row key={snapshot.snapshot_id} snapshot={snapshot} />
+          <Row key={snapshot.snapshot_id} id={id} snapshot={snapshot} />
         ))}
       </tbody>
     </table>
@@ -143,7 +151,7 @@ export function History({ table, older, inspecting }: Props) {
   const names = table.report.format === 'delta' ? 'versions' : 'snapshots'
 
   return (
-    <section className="mt-8" aria-labelledby="history">
+    <section className="mt-6" aria-labelledby="history">
       <h2 id="history" className="text-sm font-medium text-gray-900 dark:text-gray-100">
         History
       </h2>
@@ -166,7 +174,7 @@ export function History({ table, older, inspecting }: Props) {
             {formatCount(first.total)} {first.total === 1 ? names.slice(0, -1) : names}
           </p>
           <OlderVersions id={table.id} unread={first.unread} task={older} />
-          <SnapshotTable snapshots={snapshots} />
+          <SnapshotTable id={table.id} snapshots={snapshots} />
           <ShowMore history={history} left={first.total - snapshots.length} />
         </>
       )}

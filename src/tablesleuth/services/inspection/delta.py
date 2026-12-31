@@ -9,6 +9,7 @@ from typing import Any, Final
 import pyarrow as pa
 from deltalake import DeltaTable
 
+from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.inspection.facts import SnapshotFacts, Totals, VersionFacts
 from tablesleuth.services.storage.aws import delta_options
 from tablesleuth.services.tables import OpenDelta, count_delta, read_commit
@@ -84,10 +85,20 @@ def _vector_path(vector: dict[str, Any]) -> str | None:
     return f"{folder}/{file}" if folder else file
 
 
-def read_files(delta: OpenDelta) -> list[dict[str, Any]]:
-    """Return the files of the version that was opened, as rows of ``facts.FILES``."""
+def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
+    """Return the files of a version, as rows of ``facts.FILES``.
+
+    Raises:
+        NotFoundError: The log doesn't go back that far any more.
+    """
+    if version not in delta.log.readable:
+        raise NotFoundError("The table's log no longer has what it takes to read this version")
+    table = delta.table
+    if version != table.version():
+        options = delta_options(delta.location)
+        table = DeltaTable(delta.location, version=version, storage_options=options)
     found = []
-    for file in pa.table(delta.table.get_add_actions()).to_pylist():
+    for file in pa.table(table.get_add_actions()).to_pylist():
         partition = {
             name: None if value is None else str(value)
             for name, value in (file.get("partition") or {}).items()
@@ -97,6 +108,7 @@ def read_files(delta: OpenDelta) -> list[dict[str, Any]]:
             {
                 "content": "data",
                 "path": file["path"],
+                "applies_to": None,
                 "format": "PARQUET",
                 "rows": file.get("num_records"),
                 "bytes": file["size_bytes"],
@@ -108,6 +120,7 @@ def read_files(delta: OpenDelta) -> list[dict[str, Any]]:
                 {
                     "content": "deletion vector",
                     "path": _vector_path(vector),
+                    "applies_to": file["path"],
                     "format": None,
                     "rows": vector["cardinality"],
                     "bytes": vector["sizeInBytes"],

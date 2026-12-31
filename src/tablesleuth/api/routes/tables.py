@@ -1,16 +1,24 @@
 """Endpoints for the library of tables."""
 
+import asyncio
 from collections.abc import Sequence
 from contextlib import suppress
+from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import QUEUE_UNAVAILABLE, http_error
 from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
 from tablesleuth.schemas.connections import MaintenanceStatus
-from tablesleuth.schemas.inspections import InspectionInfo, SnapshotInfo, SnapshotPage
+from tablesleuth.schemas.inspections import (
+    FileSearch,
+    FilesOfSnapshot,
+    InspectionInfo,
+    SnapshotInfo,
+    SnapshotPage,
+)
 from tablesleuth.schemas.tables import LibraryTable, TableChanges, TableSource
 from tablesleuth.schemas.task import TaskSummary
 from tablesleuth.services import inspection, library
@@ -19,6 +27,8 @@ from tablesleuth.services.library import AlreadyAddedError
 from tablesleuth.services.tasks import QueueUnavailableError
 
 router = APIRouter(prefix="/tables", tags=["tables"])
+
+SnapshotId = Annotated[str, Path(pattern=r"^(current|\d{1,20})$")]
 
 
 @router.get("", response_model=list[LibraryTable])
@@ -104,6 +114,49 @@ async def list_snapshots(
     return SnapshotPage(
         total=total, unread=unread, snapshots=[SnapshotInfo.model_validate(each) for each in found]
     )
+
+
+@router.get("/{table_id}/snapshots/{snapshot_id}/files")
+async def list_files(
+    session: Session,
+    table_id: int,
+    snapshot_id: SnapshotId,
+    query: Annotated[FileSearch, Query()],
+) -> FilesOfSnapshot:
+    """List the files of a snapshot, if they are stored. ``current`` is the current snapshot."""
+    try:
+        snapshot = await inspection.get_snapshot(session, table_id, snapshot_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    data = await inspection.get_files(session, snapshot)
+    if data is None:
+        page = inspection.FilePage(contents={}, total=0, bytes=0, files=[])
+    else:
+        wanted = inspection.FileQuery(**query.model_dump())
+        page = await asyncio.to_thread(inspection.search, data, wanted)
+    return FilesOfSnapshot(
+        snapshot=SnapshotInfo.model_validate(snapshot), stored=data is not None, **asdict(page)
+    )
+
+
+@router.post(
+    "/{table_id}/snapshots/{snapshot_id}/files",
+    response_model=TaskSummary,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def start_listing_files(
+    session: Session, table_id: int, snapshot_id: SnapshotId
+) -> BackgroundTask:
+    """List the files of a snapshot in the background, and store them."""
+    try:
+        snapshot = await inspection.get_snapshot(session, table_id, snapshot_id)
+        return await inspection.start(
+            session, table_id, inspection.LIST_FILES, snapshot_id=snapshot.snapshot_id
+        )
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    except QueueUnavailableError:
+        raise QUEUE_UNAVAILABLE from None
 
 
 @router.get("/{table_id}/maintenance")

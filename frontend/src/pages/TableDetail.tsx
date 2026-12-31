@@ -1,11 +1,13 @@
 import clsx from 'clsx'
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import type { LibraryTable } from '@/api/types'
+import { Files } from '@/components/Files'
 import { History } from '@/components/History'
 import { InspectionStatus } from '@/components/InspectionStatus'
 import { Maintenance } from '@/components/Maintenance'
 import { ResultBadge } from '@/components/ResultBadge'
+import { TableTabs } from '@/components/TableTabs'
 import { Button } from '@/components/ui/Button'
 import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
@@ -147,6 +149,7 @@ function Detail({ table }: { table: LibraryTable }) {
   const inspect = useInspect(table.id)
   const inspecting = inspect.isPending || (!!tasks.inspection && isActive(tasks.inspection))
   const { source } = table
+  const { section } = useParams()
   const close = () => setOpen(null)
 
   return (
@@ -183,17 +186,31 @@ function Detail({ table }: { table: LibraryTable }) {
       )}
       {open === 'remove' && <RemoveQuestion id={table.id} onDone={close} />}
       <InspectionStatus table={table} task={tasks.inspection} last={last} />
-      <Notices table={table} />
-      <Report table={table} />
-      {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
-      <History table={table} older={tasks.older} inspecting={inspecting} />
+      <TableTabs id={table.id} />
+      {section === undefined && (
+        <>
+          <Notices table={table} />
+          <Report table={table} />
+          {source.kind === 'catalog' && <Maintenance id={table.id} catalog={source.catalog} />}
+        </>
+      )}
+      {section === 'history' && (
+        <History table={table} older={tasks.older} inspecting={inspecting} />
+      )}
+      {section === 'files' && (
+        <Files table={table} listing={tasks.listing} inspecting={inspecting} />
+      )}
     </>
   )
 }
 
 export default function TableDetail() {
-  const id = Number(useParams().id)
+  const { id: idInAddress, section } = useParams()
+  const id = Number(idInAddress)
   const { data: table, error } = useTable(id)
+  if (section && !['history', 'files'].includes(section)) {
+    return <Navigate to={`/tables/${id}`} replace />
+  }
 
   return (
     <>

@@ -9,6 +9,7 @@ from pyiceberg.table import Table
 from pyiceberg.table.snapshots import Snapshot
 from pyiceberg.types import IcebergType
 
+from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.inspection.facts import History, SchemaFacts, SnapshotFacts, Totals
 from tablesleuth.services.tables import summary_total
 
@@ -52,10 +53,16 @@ def read_history(table: Table) -> History:
     )
 
 
-def list_manifests(table: Table) -> list[ManifestFile]:
-    """Return the files that list the current snapshot's files."""
-    snapshot = table.current_snapshot()
-    return snapshot.manifests(table.io) if snapshot else []
+def list_manifests(table: Table, snapshot_id: str) -> list[ManifestFile]:
+    """Return the files that list a snapshot's files.
+
+    Raises:
+        NotFoundError: The table doesn't have this snapshot any more.
+    """
+    snapshot = table.snapshot_by_id(int(snapshot_id))
+    if snapshot is None:
+        raise NotFoundError("The table no longer has this snapshot")
+    return snapshot.manifests(table.io)
 
 
 def _content(file: DataFile) -> str:
@@ -94,6 +101,7 @@ def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
         {
             "content": _content(file),
             "path": file.file_path,
+            "applies_to": None,
             "format": file.file_format.value,
             "partition": _partition(file, spec, types),
             "spec_id": manifest.partition_spec_id,

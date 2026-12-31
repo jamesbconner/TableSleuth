@@ -240,6 +240,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/snapshots/{snapshot_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Files
+         * @description List the files of a snapshot, if they are stored. ``current`` is the current snapshot.
+         */
+        get: operations["list_files_api_tables__table_id__snapshots__snapshot_id__files_get"];
+        put?: never;
+        /**
+         * Start Listing Files
+         * @description List the files of a snapshot in the background, and store them.
+         */
+        post: operations["start_listing_files_api_tables__table_id__snapshots__snapshot_id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/maintenance": {
         parameters: {
             query?: never;
@@ -390,6 +414,83 @@ export interface components {
             namespace: string[];
             /** Table */
             table: string;
+        };
+        /**
+         * FileInfo
+         * @description One file of a snapshot, or one deletion vector.
+         */
+        FileInfo: {
+            /**
+             * Content
+             * @enum {string}
+             */
+            content: "data" | "position deletes" | "equality deletes" | "deletion vector";
+            /**
+             * Path
+             * @description Empty for a deletion vector inside Delta's log
+             */
+            path: string | null;
+            /**
+             * Applies To
+             * @description The data file of a deletion vector, if known
+             */
+            applies_to: string | null;
+            /** Format */
+            format: string | null;
+            /**
+             * Partition
+             * @description Names with values, in order
+             */
+            partition: [
+                string,
+                string | null
+            ][];
+            /**
+             * Partition Label
+             * @description The partition as text, to search with
+             */
+            partition_label: string;
+            /**
+             * Rows
+             * @description Rows it has, or deletes
+             */
+            rows: number | null;
+            /**
+             * Bytes
+             * @description Its size. For a deletion vector of Iceberg, that of the whole file it is in
+             */
+            bytes: number;
+        };
+        /**
+         * FilesOfSnapshot
+         * @description Some files of a snapshot.
+         */
+        FilesOfSnapshot: {
+            snapshot: components["schemas"]["SnapshotInfo"];
+            /**
+             * Stored
+             * @description False when the files have not been listed, or not kept
+             */
+            stored: boolean;
+            /**
+             * Contents
+             * @description Entries of each kind, before searching
+             */
+            contents: {
+                [key: string]: number;
+            };
+            /**
+             * Total
+             * @description Entries that the search found
+             */
+            total: number;
+            /**
+             * Bytes
+             * @description Their size
+             */
+            bytes: number;
+            /** Files */
+            files: components["schemas"]["FileInfo"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -724,6 +825,10 @@ export interface components {
             table_id: number | null;
             /** Table Name */
             table_name: string | null;
+            /** Arguments */
+            arguments: {
+                [key: string]: string;
+            };
             status: components["schemas"]["TaskStatus"];
             /** Progress Current */
             progress_current: number;
@@ -782,6 +887,10 @@ export interface components {
             table_id: number | null;
             /** Table Name */
             table_name: string | null;
+            /** Arguments */
+            arguments: {
+                [key: string]: string;
+            };
             status: components["schemas"]["TaskStatus"];
             /** Progress Current */
             progress_current: number;
@@ -1242,6 +1351,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_files_api_tables__table_id__snapshots__snapshot_id__files_get: {
+        parameters: {
+            query?: {
+                /** @description Only this kind */
+                content?: string | null;
+                /** @description Exactly this partition */
+                partition?: string | null;
+                /** @description Part of a path or partition */
+                search?: string | null;
+                min_bytes?: number | null;
+                /** @description Smaller than this */
+                max_bytes?: number | null;
+                sort?: "path" | "partition" | "rows" | "bytes";
+                descending?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilesOfSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_listing_files_api_tables__table_id__snapshots__snapshot_id__files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
                 };
             };
             /** @description Validation Error */

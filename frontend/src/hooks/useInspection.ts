@@ -16,7 +16,7 @@ export function useTableTasks(id: number) {
   const { live } = useLiveTasks()
   const { data: tasks } = useQuery({
     queryKey: [...TASKS_KEY, 'table', id],
-    queryFn: () => api.get<Task[]>(`/tasks?table_id=${id}&limit=20`),
+    queryFn: () => api.get<Task[]>(`/tasks?table_id=${id}&limit=50`),
     refetchInterval: live ? false : 5_000,
   })
 
@@ -36,10 +36,15 @@ export function useTableTasks(id: number) {
   return {
     inspection: tasks?.find((task) => task.task_type === 'inspect'),
     older: tasks?.find((task) => task.task_type === 'read_older_versions'),
+    listing: (snapshotId: string) =>
+      tasks?.find(
+        (task) => task.task_type === 'list_files' && task.arguments.snapshot_id === snapshotId,
+      ),
   }
 }
 
-function useStart(path: string) {
+/** Starts a task, and shows it. */
+export function useStart(path: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<Task>(path),

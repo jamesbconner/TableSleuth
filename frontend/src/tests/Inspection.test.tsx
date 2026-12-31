@@ -52,6 +52,7 @@ function task(changes: Partial<Task> = {}): Task {
     task_type: 'inspect',
     table_id: 1,
     table_name: 'orders',
+    arguments: {},
     status: 'running',
     progress_current: 3,
     progress_total: 8,
@@ -147,9 +148,9 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-function show() {
-  const router = createMemoryRouter([{ path: '/tables/:id', element: <TableDetail /> }], {
-    initialEntries: ['/tables/1'],
+function show(section = '') {
+  const router = createMemoryRouter([{ path: '/tables/:id/:section?', element: <TableDetail /> }], {
+    initialEntries: [`/tables/1${section}`],
   })
   render(
     <QueryClientProvider
@@ -161,7 +162,7 @@ function show() {
 }
 
 test('an inspection shows its progress, and its results when it ends', async () => {
-  show()
+  show('/history')
   expect(await screen.findByText('Not inspected yet')).toBeInTheDocument()
   expect(await screen.findByText(/^No versions yet/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Inspect' }))
@@ -180,11 +181,12 @@ test('an inspection shows its progress, and its results when it ends', async () 
   snapshots = [snapshot(1, { is_current: true })]
   current = { ...TABLE, report: { ...TABLE.report, files: 9999 } }
   taskChanged()
-  expect(await screen.findByText('9,999')).toBeInTheDocument()
   expect(await screen.findByText('Current')).toBeInTheDocument()
   expect(await screen.findByText(/^Last inspected/)).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Inspect' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
+  expect(await screen.findByText('9,999')).toBeInTheDocument()
 })
 
 test('a running inspection can be cancelled', async () => {
@@ -199,7 +201,7 @@ test('what went wrong is said once', async () => {
   current = { ...TABLE, check_error: 'Not reachable' }
   show()
   expect(await screen.findByText(/could not be opened: Not reachable/)).toBeInTheDocument()
-  await screen.findByText(/^No versions yet/)
+  await screen.findByText('Not inspected yet')
   expect(screen.queryByText(/The last inspection failed/)).not.toBeInTheDocument()
 
   current = TABLE
@@ -225,21 +227,21 @@ test('the history says what is not known instead of showing a number', async () 
     snapshot(2, { totals: 'not_read', operation: null }),
     snapshot(1, { totals: 'unavailable' }),
   ]
-  show()
+  show('/history')
   const history = within(await screen.findByRole('region', { name: 'History' }))
   const rows = (await history.findAllByRole('row')).slice(1).map((row) => row.textContent)
-  expect(rows[0]).toMatch(/Current5WRITE10504,9002 MB$/)
-  expect(rows[1]).toMatch(/4WRITE10435,000before deletes2 MB$/)
-  expect(rows[2]).toMatch(/Gone from the table3WRITEUnknown0UnknownUnknown$/)
-  expect(rows[3]).toMatch(/2UnknownTotals not read yet$/)
-  expect(rows[4]).toMatch(/1WRITETotals no longer available$/)
+  expect(rows[0]).toMatch(/Current5FilesWRITE10504,9002 MB$/)
+  expect(rows[1]).toMatch(/4FilesWRITE10435,000before deletes2 MB$/)
+  expect(rows[2]).toMatch(/Gone from the table3FilesWRITEUnknown0UnknownUnknown$/)
+  expect(rows[3]).toMatch(/2FilesUnknownTotals not read yet$/)
+  expect(rows[4]).toMatch(/1FilesWRITETotals no longer available$/)
 })
 
 test('older versions are read on request, and long histories are loaded in parts', async () => {
   snapshots = Array.from({ length: 120 }, (_, index) =>
     snapshot(119 - index, { totals: index < 100 ? 'known' : 'not_read' }),
   )
-  show()
+  show('/history')
   expect(await screen.findByText('120 versions')).toBeInTheDocument()
   expect(screen.getAllByRole('row')).toHaveLength(51)
   fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }))

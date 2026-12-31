@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import FileList, Inspection, SchemaVersion, Snapshot, TrackedTable
 from tablesleuth.services import library
+from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.inspection.facts import History, SnapshotFacts, VersionFacts
 
 LISTS_KEPT: Final = 10
@@ -149,7 +150,10 @@ async def save_files(
         select(FileList.snapshot_row)
         .join(Snapshot)
         .where(Snapshot.table_id == table.id)
-        .order_by(FileList.created_at.desc(), FileList.snapshot_row.desc())
+        # The current one is what most pages show, however old its list is.
+        .order_by(
+            Snapshot.is_current.desc(), FileList.created_at.desc(), FileList.snapshot_row.desc()
+        )
         .limit(LISTS_KEPT)
     )
     await session.execute(
@@ -200,3 +204,29 @@ async def list_snapshots(
         .offset(offset)
     )
     return total, unread, found.all()
+
+
+async def get_snapshot(session: AsyncSession, table_id: int, snapshot_id: str) -> Snapshot:
+    """Return one snapshot of a table.
+
+    Args:
+        session: Database session.
+        table_id: The table in the library.
+        snapshot_id: Its id, or "current".
+
+    Raises:
+        NotFoundError: The table is not in the library, or no inspection has found the snapshot.
+    """
+    table = await library.get_table(session, table_id)
+    wanted = (
+        Snapshot.is_current if snapshot_id == "current" else Snapshot.snapshot_id == snapshot_id
+    )
+    found = await session.scalar(select(Snapshot).where(*_of(table), wanted))
+    if found is None:
+        raise NotFoundError("No inspection has found this version")
+    return found
+
+
+async def get_files(session: AsyncSession, snapshot: Snapshot) -> bytes | None:
+    """Return the stored file list of a snapshot, if there is one."""
+    return await session.scalar(select(FileList.data).where(FileList.snapshot_row == snapshot.id))

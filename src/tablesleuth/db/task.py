@@ -37,6 +37,8 @@ class BackgroundTask(Base):
     table_id: Mapped[int | None] = mapped_column(
         ForeignKey(TrackedTable.id, ondelete="CASCADE"), index=True
     )
+    # What else it has to know, such as a snapshot.
+    arguments: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
     status: Mapped[TaskStatus] = mapped_column(
         # Stored as text, so adding a status needs no migration.
         Enum(
@@ -63,11 +65,13 @@ class BackgroundTask(Base):
     )
 
     __table_args__ = (
-        # A table has one active task of each type. Tasks without a table are not limited.
+        # A table has one active task of each type with the same arguments. Tasks without a
+        # table are not limited.
         Index(
             "one_active_task_per_table",
             "table_id",
             "task_type",
+            "arguments",
             unique=True,
             postgresql_where=status.in_(ACTIVE_STATUSES),
         ),
