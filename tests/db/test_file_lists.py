@@ -61,13 +61,12 @@ async def test_the_files_of_every_version(
         data_files = contents.get("data", 0)
         assert data_files == snapshot["data_files"]
         assert sum(contents.values()) - data_files == snapshot["delete_files"]
-        # Spark counts the deletion vectors of Iceberg v3, and the list the whole files they are in.
-        if "deletion vector" not in contents or path == DELTA:
-            assert page["bytes"] == snapshot["bytes"]
+        assert page["bytes"] == snapshot["bytes"]
 
 
-async def test_a_deletion_vector_names_its_data_file(tables, inspect, pages):
-    await inspect(DELTA)
+@pytest.mark.parametrize("path", ["/fixtures/iceberg/v3_deletion_vectors", DELTA])
+async def test_a_deletion_vector_names_its_data_file(tables, inspect, pages, path):
+    await inspect(path)
     data = {file["path"] for file in (await pages("current", content="data")).json()["files"]}
     vectors = (await pages("current", content="deletion vector")).json()["files"]
     assert vectors

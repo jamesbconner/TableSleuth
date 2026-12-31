@@ -142,7 +142,7 @@ test('files show their place in the table, and what a deletion vector is for', a
   const rows = (await screen.findAllByRole('row')).slice(1).map((row) => row.textContent)
   expect(rows).toEqual([
     'data/a.parquetday=1105 MB',
-    'data/v.puffindeletion vectorfor data/a.parquetday=1105 MBwhole file',
+    'data/v.puffindeletion vectorfor data/a.parquetday=1105 MB',
     'In the table’s logdeletion vectorday=1105 MB',
   ])
   expect(screen.getByRole('status')).toHaveTextContent('119 data files, 1 deletion vector, 2 GB')

@@ -56,7 +56,8 @@ def _labels(partitions: pa.ChunkedArray) -> pa.Array:
     return pc.binary_join(pa.ListArray.from_arrays(column.offsets, parts), "/")
 
 
-def _read(data: bytes) -> pa.Table:
+def read_list(data: bytes) -> pa.Table:
+    """Read a stored list, with each partition as text."""
     stored = pq.read_table(io.BytesIO(data))
     # Lists that an earlier version stored can have fewer columns.
     columns = [
@@ -87,17 +88,14 @@ def _matches(table: pa.Table, query: FileQuery) -> pa.Table:
     return table.filter(reduce(pc.and_, conditions)) if conditions else table
 
 
-def _size(table: pa.Table) -> int:
-    """Add up the sizes. Iceberg gives a file with several deletion vectors once for each."""
-    shared = pc.fill_null(pc.equal(table["format"], "PUFFIN"), fill_value=False)
-    alone = pc.sum(table.filter(pc.invert(shared))["bytes"]).as_py() or 0
-    files = table.filter(shared).group_by("path").aggregate([("bytes", "max")])
-    return alone + (pc.sum(files["bytes_max"]).as_py() or 0)
+def size_of(table: pa.Table) -> int:
+    """Add up the sizes of some entries of a list."""
+    return pc.sum(table["bytes"]).as_py() or 0
 
 
 def search(data: bytes, query: FileQuery) -> FilePage:
     """Search a stored list."""
-    table = _read(data)
+    table = read_list(data)
     found = _matches(table, query)
     column = _LABEL if query.sort == "partition" else query.sort
     direction = "descending" if query.descending else "ascending"
@@ -107,6 +105,6 @@ def search(data: bytes, query: FileQuery) -> FilePage:
     return FilePage(
         contents={each["values"]: each["counts"] for each in counts},
         total=len(found),
-        bytes=_size(found),
+        bytes=size_of(found),
         files=found.take(order.slice(query.offset, query.limit)).to_pylist(),
     )

@@ -9,18 +9,12 @@ import { Select } from '@/components/ui/Select'
 import { TextLink } from '@/components/ui/TextLink'
 import { FILES_PAGE, useFiles, useFileSearch, useListFiles } from '@/hooks/useFiles'
 import { isActive } from '@/hooks/useTasks'
+import { KINDS, kindName, shortPath } from '@/utils/files'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
 const NUMBER = 'px-4 py-2.5 text-right tabular-nums whitespace-nowrap align-top'
-
-const KINDS: Record<SnapshotFile['content'], [one: string, many: string]> = {
-  data: ['data file', 'data files'],
-  'position deletes': ['position delete file', 'position delete files'],
-  'equality deletes': ['equality delete file', 'equality delete files'],
-  'deletion vector': ['deletion vector', 'deletion vectors'],
-}
 
 /** Sizes to choose from, as the smallest and the largest number of bytes. */
 const SIZES: [label: string, min: string, max: string][] = [
@@ -32,17 +26,6 @@ const SIZES: [label: string, min: string, max: string][] = [
   ['512 MB or more', '512000000', ''],
   ['1 GB or more', '1000000000', ''],
 ]
-
-function kindName(kind: string, count: number): string {
-  const names = KINDS[kind as SnapshotFile['content']]
-  return `${formatCount(count)} ${names[count === 1 ? 0 : 1]}`
-}
-
-/** A path without the table's own folder, which is the same for every file. */
-function shortPath(path: string, location: string | null | undefined): string {
-  const folder = location ? `${location.replace(/\/$/, '')}/` : ''
-  return folder && path.startsWith(folder) ? path.slice(folder.length) : path
-}
 
 type Search = ReturnType<typeof useFileSearch>
 
@@ -187,12 +170,7 @@ function Row({ file, table, search }: { file: SnapshotFile; table: LibraryTable;
         )}
       </td>
       <td className={NUMBER}>{formatCount(file.rows)}</td>
-      <td className={NUMBER}>
-        {formatBytes(file.bytes)}
-        {file.format === 'PUFFIN' && (
-          <span className="block text-xs text-gray-600 dark:text-gray-400">whole file</span>
-        )}
-      </td>
+      <td className={NUMBER}>{formatBytes(file.bytes)}</td>
     </tr>
   )
 }

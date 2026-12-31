@@ -304,6 +304,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description Compare two snapshots, and their files if those of both are stored.
+         */
+        get: operations["compare_api_tables__table_id__comparison_get"];
+        put?: never;
+        /**
+         * Prepare Comparison
+         * @description List the files that a comparison needs in the background, where they are not stored.
+         */
+        post: operations["prepare_comparison_api_tables__table_id__comparison_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/maintenance": {
         parameters: {
             query?: never;
@@ -456,6 +480,86 @@ export interface components {
             table: string;
         };
         /**
+         * ChangeGroup
+         * @description What the entries of one kind with the same change add up to.
+         */
+        ChangeGroup: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "deletes changed";
+            /**
+             * Content
+             * @enum {string}
+             */
+            content: "data" | "position deletes" | "equality deletes" | "deletion vector";
+            /** Files */
+            files: number;
+            /** Rows */
+            rows: number | null;
+            /** Bytes */
+            bytes: number;
+        };
+        /**
+         * ChangedFile
+         * @description A file, or deletion vector, that is not the same in two snapshots.
+         */
+        ChangedFile: {
+            /**
+             * Content
+             * @enum {string}
+             */
+            content: "data" | "position deletes" | "equality deletes" | "deletion vector";
+            /**
+             * Path
+             * @description Empty for a deletion vector inside Delta's log
+             */
+            path: string | null;
+            /**
+             * Applies To
+             * @description The data file of a deletion vector, if known
+             */
+            applies_to: string | null;
+            /** Format */
+            format: string | null;
+            /**
+             * Partition
+             * @description Names with values, in order
+             */
+            partition: [
+                string,
+                string | null
+            ][];
+            /**
+             * Partition Label
+             * @description The partition as text, to search with
+             */
+            partition_label: string;
+            /**
+             * Rows
+             * @description Rows it has, or deletes
+             */
+            rows: number | null;
+            /**
+             * Bytes
+             * @description Its size. A deletion vector can be a part of a larger file
+             */
+            bytes: number;
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "added" | "removed" | "deletes changed";
+            /**
+             * Deleted Before
+             * @description Rows its deletion vector removed. Only for a data file whose deletes changed
+             */
+            deleted_before: number | null;
+            /** Deleted After */
+            deleted_after: number | null;
+        };
+        /**
          * ColumnInfo
          * @description One column, or one field inside a nested column.
          */
@@ -470,6 +574,26 @@ export interface components {
             comment: string | null;
             /** Default */
             default: string | null;
+        };
+        /**
+         * FileComparison
+         * @description How the files of two snapshots differ.
+         */
+        FileComparison: {
+            /** Groups */
+            groups: components["schemas"]["ChangeGroup"][];
+            /**
+             * Unchanged
+             * @description Entries that are the same in both
+             */
+            unchanged: number;
+            /**
+             * Total
+             * @description Changed entries, of the wanted kind
+             */
+            total: number;
+            /** Files */
+            files: components["schemas"]["ChangedFile"][];
         };
         /**
          * FileInfo
@@ -513,7 +637,7 @@ export interface components {
             rows: number | null;
             /**
              * Bytes
-             * @description Its size. For a deletion vector of Iceberg, that of the whole file it is in
+             * @description Its size. A deletion vector can be a part of a larger file
              */
             bytes: number;
         };
@@ -875,6 +999,26 @@ export interface components {
         TableChanges: {
             /** Name */
             name: string;
+        };
+        /**
+         * TableComparison
+         * @description How two snapshots of a table differ.
+         */
+        TableComparison: {
+            before: components["schemas"]["SnapshotInfo"];
+            after: components["schemas"]["SnapshotInfo"];
+            /**
+             * Not Listed
+             * @description Those of the two whose files are not stored
+             */
+            not_listed: string[];
+            /** @description Empty until the files of both are stored */
+            files: components["schemas"]["FileComparison"] | null;
+            /**
+             * Schema Changes
+             * @description Empty when it isn't known
+             */
+            schema_changes: components["schemas"]["SchemaChange"][] | null;
         };
         /**
          * TableDetails
@@ -1644,6 +1788,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_tables__table_id__comparison_get: {
+        parameters: {
+            query: {
+                before: string;
+                after: string;
+                change?: ("added" | "removed" | "deletes changed") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_comparison_api_tables__table_id__comparison_post: {
+        parameters: {
+            query: {
+                before: string;
+                after: string;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"][];
                 };
             };
             /** @description Validation Error */

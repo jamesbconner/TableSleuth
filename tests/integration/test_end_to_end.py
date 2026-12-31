@@ -6,20 +6,11 @@ These tests verify the complete data flow through all layers of the application.
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
-from tablesleuth.models.file_ref import FileRef
 from tablesleuth.services.file_discovery import FileDiscoveryService
-from tablesleuth.services.formats.iceberg import IcebergAdapter
 from tablesleuth.services.parquet_service import ParquetInspector
-
-
-@pytest.fixture
-def adapter() -> IcebergAdapter:
-    """Create test adapter."""
-    return IcebergAdapter(default_catalog=None)
 
 
 class TestEndToEndSingleFile:
@@ -27,7 +18,6 @@ class TestEndToEndSingleFile:
 
     def test_load_single_file_complete_flow(
         self,
-        adapter: IcebergAdapter,
         sample_parquet_file: Path,
     ) -> None:
         """Test complete flow: discover file -> inspect."""
@@ -81,7 +71,6 @@ class TestEndToEndDirectory:
 
     def test_load_directory_complete_flow(
         self,
-        adapter: IcebergAdapter,
         multi_file_directory: Path,
     ) -> None:
         """Test complete flow: discover directory -> inspect files."""
@@ -122,34 +111,6 @@ class TestEndToEndDirectory:
             assert file_info.num_rows >= 0
             assert file_info.num_columns > 0
             assert len(file_info.columns) == file_info.num_columns
-
-
-class TestEndToEndIcebergTable:
-    """End-to-end tests for Iceberg table loading."""
-
-    def test_iceberg_table_discovery_flow(
-        self,
-        adapter: IcebergAdapter,
-    ) -> None:
-        """Test Iceberg table file discovery flow."""
-        # Create mock adapter with data files
-        mock_adapter = Mock()
-        mock_files = [
-            FileRef(
-                path="/path/to/file1.parquet",
-                file_size_bytes=1024,
-                record_count=100,
-                source="iceberg",
-            ),
-        ]
-        mock_adapter.get_data_files.return_value = mock_files
-
-        # Discover files from table
-        discovery = FileDiscoveryService(iceberg_adapter=mock_adapter)
-        files = discovery.discover_from_table("db.table", "catalog")
-
-        assert len(files) == 1
-        assert files[0].source == "iceberg"
 
 
 class TestEndToEndErrorHandling:

@@ -14,13 +14,12 @@ ALLOWED: dict[str, set[str]] = {
     "main": {"api", "config", "db", "services"},
     "api": {"config", "db", "schemas", "services"},
     "workers": {"config", "db", "schemas", "services"},
-    "services": {"config", "db", "exceptions", "models", "schemas", "utils"},
+    "services": {"config", "db", "models", "schemas", "utils"},
     "db": {"config"},
     "models": set(),
     "schemas": {"db"},
     "utils": set(),
     "config": set(),
-    "exceptions": set(),
 }
 
 # Services put tasks on the queue, for which they need the Celery application, but no task code.

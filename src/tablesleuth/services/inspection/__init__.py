@@ -1,5 +1,6 @@
 """Reads the history, schemas and files of a table, and keeps them."""
 
+from tablesleuth.services.inspection.comparisons import FileChange, compare_files
 from tablesleuth.services.inspection.file_lists import FilePage, FileQuery, SortColumn, search
 from tablesleuth.services.inspection.steps import (
     INSPECT,
@@ -13,8 +14,10 @@ from tablesleuth.services.inspection.steps import (
 )
 from tablesleuth.services.inspection.store import (
     get_files,
+    get_schema_changes,
     get_schema_steps,
     get_snapshot,
+    keep_files,
     list_inspections,
     list_snapshots,
 )
@@ -23,14 +26,18 @@ __all__ = [
     "INSPECT",
     "LIST_FILES",
     "READ_OLDER",
+    "FileChange",
     "FilePage",
     "FileQuery",
     "Reporter",
     "SortColumn",
+    "compare_files",
     "get_files",
+    "get_schema_changes",
     "get_schema_steps",
     "get_snapshot",
     "inspect",
+    "keep_files",
     "list_files",
     "list_inspections",
     "list_snapshots",
