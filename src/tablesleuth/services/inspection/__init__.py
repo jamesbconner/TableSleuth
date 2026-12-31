@@ -8,6 +8,7 @@ from tablesleuth.services.inspection.file_lists import (
     search,
     with_addresses,
 )
+from tablesleuth.services.inspection.iceberg import live_files
 from tablesleuth.services.inspection.steps import (
     INSPECT,
     LIST_FILES,
@@ -17,6 +18,7 @@ from tablesleuth.services.inspection.steps import (
     list_files,
     open_snapshot,
     open_snapshots,
+    read_all,
     read_older,
     start,
 )
@@ -53,8 +55,10 @@ __all__ = [
     "list_files",
     "list_inspections",
     "list_snapshots",
+    "live_files",
     "open_snapshot",
     "open_snapshots",
+    "read_all",
     "read_older",
     "search",
     "start",

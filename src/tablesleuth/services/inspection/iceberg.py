@@ -175,11 +175,12 @@ def _value(file: DataFile, name: str) -> Any:
     return file[_V3_FIELDS.index(name)]
 
 
-def _live_files(table: Table, manifest: ManifestFile) -> Iterator[DataFile]:
-    """Read a manifest with every field that v3 has.
+def live_files(table: Table, manifest: ManifestFile) -> Iterator[DataFile]:
+    """Read the files that a manifest lists, without those it says were removed.
 
-    PyIceberg's own ``fetch_manifest_entry`` leaves out what v2 doesn't have. The fields that both
-    have are in the same places, and are empty in older manifests that lack them.
+    Every field that v3 has is read. PyIceberg's own ``fetch_manifest_entry`` leaves out what v2
+    doesn't have. The fields that both have are in the same places, and are empty in older
+    manifests that lack them.
     """
     with AvroFile[ManifestEntry](
         table.io.new_input(manifest.manifest_path),
@@ -214,5 +215,5 @@ def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
             # A deletion vector can share its file with others.
             "bytes": _value(file, "content_size_in_bytes") or file.file_size_in_bytes,
         }
-        for file in _live_files(table, manifest)
+        for file in live_files(table, manifest)
     ]

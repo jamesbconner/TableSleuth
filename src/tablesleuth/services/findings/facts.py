@@ -72,6 +72,7 @@ class Commands:
     statistics: str | None = None
     vacuum: str | None = None
     deletion_vectors: str | None = None
+    unused_files: str | None = None
 
     def z_order(self, columns: Sequence[str]) -> str | None:
         """Return the command that puts files in Z-order."""
@@ -240,8 +241,8 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
         )
     name = _text(".".join(_name(part) for part in parts[1:]))
 
-    def procedure(procedure: str, options: str = "") -> str:
-        ending = f", options => map({options})" if options else ""
+    def procedure(procedure: str, options: str = "", more: str = "") -> str:
+        ending = f", options => map({options})" if options else more
         return f"CALL {_name(source.catalog)}.system.{procedure}(table => {name}{ending})"
 
     return Commands(
@@ -254,4 +255,6 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
         # Uses the table's own settings.
         expire=procedure("expire_snapshots"),
         statistics=procedure("compute_table_stats"),
+        # Only lists them. Without the last part it deletes.
+        unused_files=procedure("remove_orphan_files", more=", dry_run => true"),
     )

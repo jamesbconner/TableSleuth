@@ -14,6 +14,7 @@ celery_app = Celery(
         "tablesleuth.workers.samples",
         "tablesleuth.workers.skipping",
         "tablesleuth.workers.speed",
+        "tablesleuth.workers.unused",
     ],
 )
 
