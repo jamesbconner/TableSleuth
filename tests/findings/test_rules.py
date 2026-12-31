@@ -224,3 +224,14 @@ def test_the_order_of_the_files_does_not_matter():
     files = [_file(size * MB, day=f"{size % 3}") for size in range(1, 60)]
     assert _found(files) == _found(files[::-1])
     assert isinstance(_facts(files).files, pa.Table)
+
+
+def test_commands_that_are_not_part_of_a_finding():
+    commands = commands_for(SOURCE, "iceberg")
+    # Copying the first one may not delete anything.
+    assert commands.unused_files == (
+        "CALL lake.system.remove_orphan_files(table => 'sales.orders', dry_run => true)"
+    )
+    assert commands.version_3 == (
+        "ALTER TABLE lake.sales.orders SET TBLPROPERTIES ('format-version' = '3')"
+    )

@@ -9,6 +9,7 @@ from tablesleuth.services.inspection.file_lists import (
     with_addresses,
 )
 from tablesleuth.services.inspection.iceberg import live_files
+from tablesleuth.services.inspection.schemas import Column
 from tablesleuth.services.inspection.steps import (
     INSPECT,
     LIST_FILES,
@@ -32,12 +33,14 @@ from tablesleuth.services.inspection.store import (
     keep_files,
     list_inspections,
     list_snapshots,
+    snapshots_in_table,
 )
 
 __all__ = [
     "INSPECT",
     "LIST_FILES",
     "READ_OLDER",
+    "Column",
     "FileChange",
     "FilePage",
     "FileQuery",
@@ -61,6 +64,7 @@ __all__ = [
     "read_all",
     "read_older",
     "search",
+    "snapshots_in_table",
     "start",
     "with_addresses",
 ]

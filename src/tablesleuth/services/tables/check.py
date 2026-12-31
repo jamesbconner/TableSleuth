@@ -67,6 +67,14 @@ def summary_total(summary: dict[str, str], name: str) -> int | None:
     return int(value) if value.isdecimal() else None
 
 
+def writer_of(summary: dict[str, Any]) -> str | None:
+    """Return which engine made a snapshot, or None if it doesn't say."""
+    if found := " ".join(filter(None, map(summary.get, ("engine-name", "engine-version")))):
+        return found
+    # Athena is built on Trino, and leaves the same trace.
+    return "Trino or Athena" if "trino_query_id" in summary else None
+
+
 def _iceberg_features(table: Table, summary: dict[str, str]) -> list[str]:
     names = table.schema().column_names
     fields = [table.schema().find_field(name) for name in names]
@@ -109,14 +117,13 @@ def report_iceberg(table: Table) -> TableReport:
         problems = ["It is encrypted, which TableSleuth doesn't support"]
     # Deletes can overlap, so the total minus the deletes isn't always the number of rows.
     counted = summary_total(summary, "delete-files") == 0
-    writer = [summary.get("engine-name"), summary.get("engine-version")]
     return TableReport(
         result="unreadable" if encrypted else "limited" if problems else "readable",
         format="iceberg",
         problems=problems,
         format_version=str(table.format_version),
         features=_iceberg_features(table, summary),
-        last_writer=" ".join(filter(None, writer)) or None,
+        last_writer=writer_of(summary),
         # Old tables can lack an id, and then PyIceberg makes up a new one each time.
         table_id=str(table.metadata.table_uuid) if _has_id(table) else None,
         location=table.location(),

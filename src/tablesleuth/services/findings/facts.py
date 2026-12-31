@@ -73,6 +73,7 @@ class Commands:
     vacuum: str | None = None
     deletion_vectors: str | None = None
     unused_files: str | None = None
+    version_3: str | None = None
 
     def z_order(self, columns: Sequence[str]) -> str | None:
         """Return the command that puts files in Z-order."""
@@ -257,4 +258,8 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
         statistics=procedure("compute_table_stats"),
         # Only lists them. Without the last part it deletes.
         unused_files=procedure("remove_orphan_files", more=", dry_run => true"),
+        version_3=(
+            f"ALTER TABLE {'.'.join(_name(part) for part in parts)} "
+            "SET TBLPROPERTIES ('format-version' = '3')"
+        ),
     )

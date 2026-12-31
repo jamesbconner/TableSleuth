@@ -393,6 +393,24 @@ def make_iceberg_maintenance() -> None:
     record_iceberg("v2_maintained")
 
 
+def make_iceberg_upgrade() -> None:
+    """A table with position deletes that becomes v3."""
+    t = iceberg("v3_upgraded", 2, f",{MOR}")
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"DELETE FROM {t} WHERE id % 50 = 0")
+    sql(f"ALTER TABLE {t} SET TBLPROPERTIES ('format-version'='3')")
+    # Only in the first file, so that the second keeps its old delete file.
+    sql(f"DELETE FROM {t} WHERE id < 100 AND id % 7 = 0")
+    record_iceberg("v3_upgraded")
+    numbers = [r._row_id for r in sql(f"SELECT _row_id, id FROM {t}").collect()]
+    expected["iceberg/v3_upgraded"] |= {
+        "numbered_rows": len({number for number in numbers if number is not None}),
+        "delete_files": sorted(
+            r.file_format for r in sql(f"SELECT file_format FROM {t}.delete_files").collect()
+        ),
+    }
+
+
 def make_delta_maintenance() -> None:
     """Orders that wear off and unused files, then the commands that TableSleuth suggests."""
     # Small, so that a small table has many files after OPTIMIZE.
@@ -437,6 +455,7 @@ GROUP = sys.argv[1]
     "iceberg-features": make_iceberg_features,
     "iceberg-branches": make_iceberg_branches,
     "iceberg-maintenance": make_iceberg_maintenance,
+    "iceberg-upgrade": make_iceberg_upgrade,
     "iceberg-compaction": make_iceberg_compaction,
     "delta-compaction": make_delta_compaction,
     "delta-maintenance": make_delta_maintenance,

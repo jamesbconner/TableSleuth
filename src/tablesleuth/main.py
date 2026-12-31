@@ -24,6 +24,7 @@ from tablesleuth.api.routes import (
     tables,
     tasks,
     unused,
+    version3,
 )
 from tablesleuth.config import settings
 from tablesleuth.db.session import engine, session_factory
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(tables.router, prefix="/api")
     app.include_router(tasks.router, prefix="/api")
     app.include_router(unused.router, prefix="/api")
+    app.include_router(version3.router, prefix="/api")
     app.include_router(websocket.router, prefix="/api")
     return app
 

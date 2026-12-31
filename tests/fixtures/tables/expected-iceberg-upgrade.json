@@ -1,0 +1,35 @@
+{
+  "iceberg/v3_upgraded": {
+    "rows": 966,
+    "sum_id": 489265,
+    "snapshots": [
+      {
+        "id": "7476197631803870305",
+        "operation": "append",
+        "rows": 1000,
+        "sum_id": 499500
+      },
+      {
+        "id": "6721279315040591498",
+        "operation": "delete",
+        "rows": 980,
+        "sum_id": 490000
+      },
+      {
+        "id": "2278320946959417483",
+        "operation": "delete",
+        "rows": 966,
+        "sum_id": 489265
+      }
+    ],
+    "files_by_content": {
+      "0": 2,
+      "1": 2
+    },
+    "numbered_rows": 966,
+    "delete_files": [
+      "PARQUET",
+      "PUFFIN"
+    ]
+  }
+}
