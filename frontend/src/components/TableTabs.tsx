@@ -3,6 +3,7 @@ import { NavLink } from 'react-router'
 
 const TABS = [
   { path: '', label: 'Overview' },
+  { path: '/findings', label: 'Findings' },
   { path: '/history', label: 'History' },
   { path: '/files', label: 'Files' },
   { path: '/schema', label: 'Schema' },

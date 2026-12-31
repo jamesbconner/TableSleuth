@@ -11,13 +11,15 @@ from pyiceberg.table import Table
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
-from tablesleuth.schemas.tables import read_source
+from tablesleuth.schemas.tables import CatalogSource, PathSource, read_source
 from tablesleuth.schemas.task import LogLevel
-from tablesleuth.services import library, tasks
+from tablesleuth.services import findings, library, tasks
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+from tablesleuth.services.connections.catalogs import properties_of
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.inspection import delta, iceberg, store
 from tablesleuth.services.inspection.facts import Details, History, pack
+from tablesleuth.services.inspection.file_lists import read_list
 from tablesleuth.services.tables import OpenDelta, OpenTable, open_table
 
 INSPECT: Final = "inspect"
@@ -55,6 +57,8 @@ class _Outcome:
     new: int
     # What could not be read, in words for the user.
     missing: list[str]
+    # What the rules said, if they could run.
+    verdict: findings.Verdict | None = None
 
 
 async def start(
@@ -191,10 +195,45 @@ async def _delta_history(run: _Run, table: OpenDelta) -> History:
     )
 
 
+def _is_in_s3_tables(source: CatalogSource | PathSource) -> bool:
+    return isinstance(source, CatalogSource) and properties_of(source.catalog)[0] == "s3tables"
+
+
+async def _judge(run: _Run, details: Details, current: str | None) -> findings.Verdict:
+    """Look for problems in the current version."""
+    await run.reporter.progress(0, 0, "Looking for problems")
+    data = None
+    if current is None:
+        # Nothing was ever written, which is known for certain.
+        data = pack([])[1]
+    else:
+        async with run.sessions() as session:
+            snapshot = await store.get_snapshot(session, run.entry.id, current)
+            data = await store.get_files(session, snapshot)
+    source = read_source(run.entry.source)
+    table_format = run.entry.report["format"]
+
+    def work() -> findings.Verdict:
+        facts = findings.TableFacts(
+            format=table_format,
+            files=None if data is None else read_list(data),
+            partitioned=bool(details.partitioned_by),
+            properties=details.properties,
+            in_s3_tables=_is_in_s3_tables(source),
+            commands=findings.commands_for(source, table_format),
+        )
+        return findings.judge(facts, findings.Limits())
+
+    verdict = await asyncio.to_thread(work)
+    await run.reporter.log(f"Problems found: {len(verdict.problems)}")
+    return verdict
+
+
 async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
     history = await _delta_history(run, table)
     new = await _keep_history(run, history)
-    await _keep_details(run, await asyncio.to_thread(delta.read_details, table.table))
+    details = await asyncio.to_thread(delta.read_details, table.table)
+    await _keep_details(run, details)
     missing = []
     async with run.sessions() as session:
         unread = await store.without_totals(session, run.entry)
@@ -204,17 +243,20 @@ async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
     except ConnectionFailedError as exc:
         missing.append(f"The totals of some versions: {exc}")
     current = str(table.table.version())
-    return _Outcome(current, new, missing + await _keep_current_files(run, table, current))
+    missing += await _keep_current_files(run, table, current)
+    return _Outcome(current, new, missing, await _judge(run, details, current))
 
 
 async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     history = await asyncio.to_thread(iceberg.read_history, table)
     new = await _keep_history(run, history)
-    await _keep_details(run, iceberg.read_details(table))
-    if history.current is None:
-        return _Outcome(None, new, [])
-    missing = await _keep_current_files(run, table, history.current)
-    return _Outcome(history.current, new, missing)
+    details = iceberg.read_details(table)
+    await _keep_details(run, details)
+    missing = []
+    if history.current is not None:
+        missing = await _keep_current_files(run, table, history.current)
+    verdict = await _judge(run, details, history.current)
+    return _Outcome(history.current, new, missing, verdict)
 
 
 async def inspect(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
@@ -248,13 +290,17 @@ async def inspect(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[
 
     for problem in outcome.missing:
         await reporter.log(problem, "warning")
+    verdict = outcome.verdict
     async with sessions() as session:
+        if verdict is not None:
+            await findings.save_verdict(session, entry, verdict, complete=result == "complete")
         session.add(
             Inspection(
                 table_id=entry.id,
                 task_id=task_id,
                 result=result,
                 missing=outcome.missing,
+                unchecked=None if verdict is None else verdict.unchecked_titles(),
                 snapshot_id=outcome.current,
                 new_snapshots=outcome.new,
                 started_at=started,

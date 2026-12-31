@@ -23,6 +23,9 @@ Work towards 1.0, a web application that runs in Docker.
   and each column with its type, limits, nulls, size, compression and encodings
 - Up to 100 rows of any version of a table, without the deleted ones, or of a Parquet file, read by
   DuckDB only when asked for and kept for an hour
+- Findings for every table: small files, partitions that are too small or uneven, and deleted rows that
+  build up. Each shows its numbers, its limit and a command to copy, resolves itself when an inspection
+  no longer sees it, and can be dismissed
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)

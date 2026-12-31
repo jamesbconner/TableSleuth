@@ -1,0 +1,21 @@
+{
+  "delta/compacted": {
+    "rows": 1920,
+    "sum_id": 2304000,
+    "live_files": 1,
+    "versions": {
+      "1": {
+        "rows": 2400,
+        "sum_id": 2878800
+      },
+      "2": {
+        "rows": 1920,
+        "sum_id": 2304000
+      },
+      "3": {
+        "rows": 1920,
+        "sum_id": 2304000
+      }
+    }
+  }
+}

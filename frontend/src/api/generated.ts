@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/tables/{table_id}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Findings
+         * @description List a table's findings, also those that are resolved or dismissed.
+         */
+        get: operations["list_findings_api_tables__table_id__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/findings/{finding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Finding
+         * @description Dismiss a finding with a note, or restore it. A dismissed one returns when it gets worse.
+         */
+        patch: operations["change_finding_api_findings__finding_id__patch"];
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -681,6 +721,22 @@ export interface components {
             default: string | null;
         };
         /**
+         * EvidenceInfo
+         * @description One number behind a finding.
+         */
+        EvidenceInfo: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | string;
+            /**
+             * Unit
+             * @description A percentage is a part of one, such as 0.25
+             * @enum {string}
+             */
+            unit: "count" | "bytes" | "percent" | "times" | "text";
+        };
+        /**
          * FileComparison
          * @description How the files of two snapshots differ.
          */
@@ -781,6 +837,83 @@ export interface components {
             bytes: number;
             /** Files */
             files: components["schemas"]["FileInfo"][];
+        };
+        /**
+         * FindingChanges
+         * @description Dismisses a finding, or restores it.
+         */
+        FindingChanges: {
+            /** Dismissed */
+            dismissed: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * FindingContent
+         * @description What was found, the last time that it was seen.
+         */
+        FindingContent: {
+            /** Title */
+            title: string;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceInfo"][];
+            /**
+             * Limit
+             * @description From when on it counts as a problem
+             */
+            limit: string;
+            /** Why */
+            why: string;
+            /** Advice */
+            advice: string;
+            /**
+             * Command
+             * @description For Spark. TableSleuth never runs it
+             */
+            command: string | null;
+        };
+        /**
+         * FindingInfo
+         * @description A problem of a table.
+         */
+        FindingInfo: {
+            /** Id */
+            id: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Subject
+             * @description What it is about, if a rule can find several things
+             */
+            subject: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "dismissed" | "resolved";
+            content: components["schemas"]["FindingContent"];
+            /**
+             * Note
+             * @description Why the user dismissed it
+             */
+            note: string | null;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
         };
         /**
          * FolderEntry
@@ -1350,6 +1483,27 @@ export interface components {
             sorted_by: string[];
         };
         /**
+         * TableFindings
+         * @description What is wrong with a table.
+         */
+        TableFindings: {
+            /**
+             * Checked At
+             * @description When an inspection last looked for problems. Empty before the first time
+             */
+            checked_at: string | null;
+            /**
+             * Unchecked
+             * @description What could not be checked then
+             */
+            unchecked: components["schemas"]["UncheckedRule"][];
+            /**
+             * Findings
+             * @description Open ones first, and the worst of those
+             */
+            findings: components["schemas"]["FindingInfo"][];
+        };
+        /**
          * TableReport
          * @description Whether TableSleuth can read a table, and what it found out while opening it.
          */
@@ -1517,6 +1671,16 @@ export interface components {
             /** Completed At */
             completed_at: string | null;
         };
+        /**
+         * UncheckedRule
+         * @description A rule that could not run.
+         */
+        UncheckedRule: {
+            /** Title */
+            title: string;
+            /** Reason */
+            reason: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1539,6 +1703,72 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_findings_api_tables__table_id__findings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableFindings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_finding_api_findings__finding_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                finding_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
