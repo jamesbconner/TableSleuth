@@ -16,6 +16,27 @@ test('CSV keeps every value apart', () => {
   ).toBe('"a,b",c,place\r\n"say ""x""",,not shown\r\n"two\nlines","",not shown\r\n')
 })
 
+test('CSV has no formulas, and keeps numbers', () => {
+  const values = ['=1+1', '+a', '-a', '@a', '\t=1', '-1.5', '+2', '-1e-7', '1-1', '-1+cmd()']
+  const columns = ['=b', 'c'].map((name) => ({ name, type: 'VARCHAR', can_show: true }))
+  const [head, ...rows] = toCsv({ columns, rows: values.map((value) => [value, null]) }).split(
+    '\r\n',
+  )
+  expect(head).toBe(`"'=b",c`)
+  expect(rows.slice(0, -1)).toEqual([
+    `"'=1+1",`,
+    `"'+a",`,
+    `"'-a",`,
+    `"'@a",`,
+    `"'\t=1",`,
+    '-1.5,',
+    '+2,',
+    '-1e-7,',
+    '1-1,',
+    `"'-1+cmd()",`,
+  ])
+})
+
 test('names of tables', () => {
   const named = (name: string) => ({ name }) as LibraryTable
   expect(nameFor(named('sales.orders'), [])).toBe('orders')

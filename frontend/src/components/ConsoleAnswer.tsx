@@ -8,6 +8,7 @@ import { saveCsv, toCsv } from '@/utils/csv'
 import { formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
+const QUIET = 'text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-3 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
 
 function Rows({ result, id }: { result: ConsoleResult; id: number }) {
@@ -23,6 +24,9 @@ function Rows({ result, id }: { result: ConsoleResult; id: number }) {
         <Button variant="quiet" onClick={() => saveCsv(`query-${id}.csv`, toCsv(result))}>
           Save as CSV
         </Button>
+        <p className={`basis-full text-xs ${QUIET}`}>
+          In the CSV, text that a spreadsheet would run as a formula starts with an apostrophe.
+        </p>
       </div>
       <RowTable sample={result} label="Result of the query" />
     </>

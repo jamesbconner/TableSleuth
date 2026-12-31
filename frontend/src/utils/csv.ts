@@ -1,9 +1,20 @@
 import type { Sample } from '@/api/types'
 
+const FORMULA = /^[=+\-@\t\r]/
+const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
+
+/** Whether a spreadsheet would run this text as a formula. Anyone can have written it. */
+function isFormula(value: string): boolean {
+  return FORMULA.test(value) && !NUMBER.test(value)
+}
+
 /** Quoted when it has to be, and also when it is empty, so that it differs from null. */
 function cell(value: string | null): string {
   if (value === null) return ''
-  return value === '' || /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+  const safe = isFormula(value) ? `'${value}` : value
+  return safe === '' || safe !== value || /[",\r\n]/.test(safe)
+    ? `"${safe.replace(/"/g, '""')}"`
+    : safe
 }
 
 /** Rows as CSV, with the names of the columns first. */
