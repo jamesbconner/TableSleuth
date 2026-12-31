@@ -6,6 +6,25 @@ After a change, run `docker compose up --detach --wait` again. Git ignores `.env
 
 The Status page shows whether the parts of TableSleuth, AWS and each catalog can be reached.
 
+## The password
+
+    TABLESLEUTH_PASSWORD='at least 12 characters'
+
+TableSleuth doesn't start without it. Everyone signs in with the same one, and whoever knows it can use
+everything, including your AWS profile. There are no accounts.
+
+- **Quotes:** put it in single quotes if it has `$` or `#` in it.
+- **Staying signed in:** a browser is asked again after 30 days.
+- **Signing out** only affects that browser. To sign everyone out, change the password.
+- **Changing it:** change `.env`, and run `docker compose up --detach --wait`. That is also what to do when
+  you have forgotten it.
+- **Wrong passwords:** after 10 in a minute, TableSleuth waits before it checks another one. That counts for
+  everyone together. Whoever is signed in already can go on.
+
+TableSleuth uses HTTP on your own computer, where nobody can read along, and refuses it everywhere else.
+Docker only opens its ports to your own computer. Running it on AWS and Azure, where the load balancer
+adds HTTPS, comes in a later version.
+
 ## Tables on your computer
 
     LOCAL_TABLES_DIR=D:/lake
@@ -69,8 +88,7 @@ Hive tables in Glue have no history to inspect, but their Parquet files can be o
 
     SQL_CONSOLE=true
 
-This adds a page where you can run a `SELECT` on tables from the library. It is off at first, because
-anyone who can open the application can use it. TableSleuth refuses everything that it doesn't know to
+This adds a page where you can run a `SELECT` on tables from the library. TableSleuth refuses everything that it doesn't know to
 be harmless. Still, use an AWS profile that may only read, so that a mistake in that check could change
 nothing.
 
@@ -86,20 +104,18 @@ An Iceberg or Delta table with 100,000 files was inspected with less than 2 GB o
 
 ## Using the API from programs
 
-The API listens on port 8193, and http://localhost:3101/api/docs describes it. `TABLESLEUTH_API_KEY`
-makes programs send a key in the `X-API-Key` header. It doesn't protect the web application, which adds
-the key by itself.
+Programs don't sign in, but send a key in the `X-API-Key` header. Without a key in `.env`, they can't use
+the API. Create one with `python -c "import secrets; print(secrets.token_hex(32))"`:
 
-## Opening it to other computers
+    TABLESLEUTH_API_KEY=
 
-Everyone who can open TableSleuth can use all of it, including your AWS profile. So put it behind
-something that asks people to sign in, such as a reverse proxy, and add the name that they open to
-`ALLOWED_HOSTS`:
+The API listens on port 8193. http://localhost:3101/api/docs describes it, once you have signed in.
 
-    ALLOWED_HOSTS=localhost,127.0.0.1,tables.example.com
+## The database's password
 
-TableSleuth then refuses to start with the default database password. If the database exists already,
-change its password first, and then `POSTGRES_PASSWORD` in `.env`:
+Only programs on your own computer can reach the database, so the default password is enough there.
+TableSleuth refuses to start with it when `ALLOWED_HOSTS` has other names than your own computer's. If the
+database exists already, change its password first, and then `POSTGRES_PASSWORD` in `.env`:
 
     docker compose exec postgres psql -U tablesleuth -c "ALTER USER tablesleuth PASSWORD 'NEW ONE'"
 

@@ -20,7 +20,10 @@ test(
   'opens the status page, reports a failing API, then recovers',
   { timeout: 20_000 },
   async () => {
-    server.use(http.get('/api/status', () => new HttpResponse(null, { status: 502 })))
+    server.use(
+      http.get('/api/session', () => new HttpResponse(null, { status: 502 })),
+      http.get('/api/status', () => new HttpResponse(null, { status: 502 })),
+    )
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Status' })).toBeInTheDocument()
