@@ -1,9 +1,12 @@
 """Response models for inspections and what they found."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+# The largest number that JavaScript holds exactly.
+MAX_BYTES: Final = 2**53 - 1
 
 
 class InspectionInfo(BaseModel):
@@ -50,3 +53,45 @@ class SnapshotPage(BaseModel):
     total: int
     unread: int = Field(description="Snapshots whose totals can be read on request")
     snapshots: list[SnapshotInfo]
+
+
+class FileSearch(BaseModel):
+    """Which files of a snapshot to return."""
+
+    content: str | None = Field(None, max_length=50, description="Only this kind")
+    partition: str | None = Field(None, max_length=2000, description="Exactly this partition")
+    search: str | None = Field(None, max_length=500, description="Part of a path or partition")
+    min_bytes: int | None = Field(None, ge=0, le=MAX_BYTES)
+    max_bytes: int | None = Field(None, ge=0, le=MAX_BYTES, description="Smaller than this")
+    sort: Literal["path", "partition", "rows", "bytes"] = "path"
+    descending: bool = False
+    limit: int = Field(50, ge=1, le=500)
+    offset: int = Field(0, ge=0, le=MAX_BYTES)
+
+
+class FileInfo(BaseModel):
+    """One file of a snapshot, or one deletion vector."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    content: Literal["data", "position deletes", "equality deletes", "deletion vector"]
+    path: str | None = Field(description="Empty for a deletion vector inside Delta's log")
+    applies_to: str | None = Field(description="The data file of a deletion vector, if known")
+    format: str | None
+    partition: list[tuple[str, str | None]] = Field(description="Names with values, in order")
+    partition_label: str = Field(description="The partition as text, to search with")
+    rows: int | None = Field(description="Rows it has, or deletes")
+    bytes: int = Field(
+        description="Its size. For a deletion vector of Iceberg, that of the whole file it is in"
+    )
+
+
+class FilesOfSnapshot(BaseModel):
+    """Some files of a snapshot."""
+
+    snapshot: SnapshotInfo
+    stored: bool = Field(description="False when the files have not been listed, or not kept")
+    contents: dict[str, int] = Field(description="Entries of each kind, before searching")
+    total: int = Field(description="Entries that the search found")
+    bytes: int = Field(description="Their size")
+    files: list[FileInfo]

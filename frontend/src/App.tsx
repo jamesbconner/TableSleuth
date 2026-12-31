@@ -26,7 +26,7 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route path="/tables" element={<Tables />} />
                 <Route path="/tables/add" element={<AddTable />} />
-                <Route path="/tables/:id" element={<TableDetail />} />
+                <Route path="/tables/:id/:section?" element={<TableDetail />} />
                 <Route path="/tasks" element={<Tasks />} />
                 <Route path="/status" element={<Status />} />
                 <Route path="*" element={<Navigate to="/tables" replace />} />

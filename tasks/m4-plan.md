@@ -1,6 +1,6 @@
 # M4: Explorer
 
-- **Status:** waiting for approval
+- **Status:** approved 2026-12-30, with all three decisions
 - **Goal:** move through a table's files, schemas, branches and rows, and compare any two versions.
 - **Done when:** "What changed between these two snapshots?" is answered in the browser, with file
   counts that match what Spark recorded for every snapshot of the test tables.
@@ -45,12 +45,11 @@ Reading only, on the test tables and on four of the real tables in Glue and S3 T
 **What DuckDB can't open:** an Iceberg table that was moved or mapped, and also has files outside its own
 folder. The page says so. Everything except its sample works.
 
-## Decisions for you
+## Decisions
 
 1. **Sample rows are not saved in PostgreSQL.** They are the only thing TableSleuth reads that is your
-   data and not a description of it. I suggest keeping a sample in Redis for an hour and then dropping
-   it. Saving it would show it again without a new read, but copies data into the database and its
-   backups.
+   data and not a description of it. A sample stays in Redis for an hour and is then dropped. Saving it
+   would show it again without a new read, but copies data into the database and its backups.
 2. **Hive tables from Glue are included,** as a list of Parquet files, because 0.6 could open them. They
    have no snapshots, so they are not added to the library.
 3. **DuckDB arrives now instead of in M6,** for the sample. PyIceberg can't read rows with equality
@@ -108,7 +107,7 @@ folder. The page says so. Everything except its sample works.
 
 ## Pull requests
 
-1. [ ] **Files.** The tabs, and the file list of any version with paging, sorting and filters.
+1. [x] **Files.** The tabs, and the file list of any version with paging, sorting and filters.
 2. [ ] **Schema, branches and tags.** Both timelines, the table's properties, and a new test table with
    branches and tags.
 3. [ ] **Compare.** Two versions, from the History tab or by address.

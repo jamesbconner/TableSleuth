@@ -95,7 +95,7 @@ function show(address: string) {
     [
       { path: '/tables', element: <Tables /> },
       { path: '/tables/add', element: <AddTable /> },
-      { path: '/tables/:id', element: <TableDetail /> },
+      { path: '/tables/:id/:section?', element: <TableDetail /> },
     ],
     { initialEntries: [address] },
   )

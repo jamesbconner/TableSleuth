@@ -11,6 +11,7 @@ const TYPE_LABELS: Record<string, string> = {
   test: 'Test task',
   inspect: 'Inspection',
   read_older_versions: 'Older versions',
+  list_files: 'File list',
 }
 
 const STATUS: Record<Task['status'], { label: string; tone: Tone }> = {

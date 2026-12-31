@@ -27,6 +27,7 @@ class TaskSummary(BaseModel):
     task_type: str
     table_id: int | None
     table_name: str | None
+    arguments: dict[str, str]
     status: TaskStatus
     progress_current: int
     progress_total: int

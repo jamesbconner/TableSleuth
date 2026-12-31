@@ -14,6 +14,8 @@ FILES: Final = pa.schema(
     [
         ("content", pa.string()),
         ("path", pa.string()),
+        # The data file that a deletion vector is for, if the table's metadata names it.
+        ("applies_to", pa.string()),
         ("format", pa.string()),
         ("partition", pa.map_(pa.string(), pa.string())),
         ("spec_id", pa.int32()),

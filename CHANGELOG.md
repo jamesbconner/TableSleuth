@@ -16,6 +16,7 @@ Work towards 1.0, a web application that runs in Docker.
 - The state of AWS's maintenance for tables in S3 Tables, with the reason when it fails
 - Inspections of Iceberg and Delta tables in the background, which keep their snapshots, schemas and
   file lists, and a history of every table that also has the snapshots it has dropped
+- The files of any snapshot or version, sorted and filtered by partition, size and kind
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)
 - Background tasks with live progress, a log and cancelling, and a Tasks page

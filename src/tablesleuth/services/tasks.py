@@ -86,14 +86,17 @@ async def get_task(session: AsyncSession, task_id: int) -> BackgroundTask:
     return task
 
 
-async def _record(session: AsyncSession, task_type: str, table_id: int | None) -> int | None:
-    """Save a new task. Returns None when the table has an active one of this type."""
+async def _record(
+    session: AsyncSession, task_type: str, table_id: int | None, arguments: dict[str, str]
+) -> int | None:
+    """Save a new task. Returns None when the table has the same one already active."""
     created = await session.scalar(
         insert(BackgroundTask)
         .values(
             celery_task_id=str(uuid.uuid4()),
             task_type=task_type,
             table_id=table_id,
+            arguments=arguments,
             status=TaskStatus.PENDING,
         )
         .on_conflict_do_nothing()
@@ -103,19 +106,25 @@ async def _record(session: AsyncSession, task_type: str, table_id: int | None) -
     return created
 
 
-async def _active_id(session: AsyncSession, task_type: str, table_id: int | None) -> int | None:
-    """Return the active task of this type for a table."""
+async def _active_id(
+    session: AsyncSession, task_type: str, table_id: int | None, arguments: dict[str, str]
+) -> int | None:
+    """Return the active task of this type for a table, with the same arguments."""
     return await session.scalar(
         select(BackgroundTask.id).where(
             BackgroundTask.table_id == table_id,
             BackgroundTask.task_type == task_type,
+            BackgroundTask.arguments == arguments,
             BackgroundTask.status.in_(ACTIVE_STATUSES),
         )
     )
 
 
 async def enqueue(
-    session: AsyncSession, task_type: str, table_id: int | None = None
+    session: AsyncSession,
+    task_type: str,
+    table_id: int | None = None,
+    arguments: dict[str, str] | None = None,
 ) -> BackgroundTask:
     """Record a new task and queue it for a worker.
 
@@ -123,6 +132,7 @@ async def enqueue(
         session: Database session.
         task_type: Which task to run. The Celery task is named ``tablesleuth.<task_type>``.
         table_id: The table in the library that the task works on.
+        arguments: What else the task has to know, such as a snapshot.
 
     Returns:
         The new task, or the one that is already active for this table.
@@ -130,9 +140,10 @@ async def enqueue(
     Raises:
         QueueUnavailableError: Redis can't be reached. The task is recorded as failed.
     """
+    arguments = arguments or {}
     # Saved first, because a worker can start before this function continues.
-    while (created := await _record(session, task_type, table_id)) is None:
-        active = await _active_id(session, task_type, table_id)
+    while (created := await _record(session, task_type, table_id, arguments)) is None:
+        active = await _active_id(session, task_type, table_id, arguments)
         # It can finish between the two questions. Then there is room for a new one.
         if active is not None:
             return await get_task(session, active)

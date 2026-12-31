@@ -22,6 +22,7 @@ from tablesleuth.services.tables import OpenDelta, OpenTable, open_table
 
 INSPECT: Final = "inspect"
 READ_OLDER: Final = "read_older_versions"
+LIST_FILES: Final = "list_files"
 READS_AT_ONCE: Final = 6
 # Each takes about a quarter of a second on S3.
 VERSIONS_AT_ONCE: Final = 100
@@ -56,15 +57,17 @@ class _Outcome:
     missing: list[str]
 
 
-async def start(session: AsyncSession, table_id: int, task_type: str = INSPECT) -> BackgroundTask:
-    """Queue an inspection or the reading of older versions, or return the one that is active.
+async def start(
+    session: AsyncSession, table_id: int, task_type: str = INSPECT, **arguments: str
+) -> BackgroundTask:
+    """Queue one of this module's tasks, or return the same one if it is active.
 
     Raises:
         NotFoundError: The table is not in the library.
         QueueUnavailableError: It could not be queued.
     """
     await library.get_table(session, table_id)
-    return await tasks.enqueue(session, task_type, table_id)
+    return await tasks.enqueue(session, task_type, table_id, arguments)
 
 
 async def _read_all[T, R](
@@ -117,12 +120,12 @@ async def _keep_history(run: _Run, history: History) -> int:
     return new
 
 
-async def _list_files(run: _Run, table: Table | OpenDelta) -> tuple[int, bytes]:
+async def _read_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> tuple[int, bytes]:
     if isinstance(table, OpenDelta):
         await run.reporter.progress(0, 0, "Listing files")
-        files = await call(run.entry.name, lambda: delta.read_files(table))
+        files = await call(run.entry.name, lambda: delta.read_files(table, int(snapshot_id)))
     else:
-        manifests = await call(run.entry.name, lambda: iceberg.list_manifests(table))
+        manifests = await call(run.entry.name, lambda: iceberg.list_manifests(table, snapshot_id))
         lists = await _read_all(
             run, manifests, lambda each: iceberg.read_manifest(table, each), "Listing files"
         )
@@ -130,20 +133,25 @@ async def _list_files(run: _Run, table: Table | OpenDelta) -> tuple[int, bytes]:
     return await asyncio.to_thread(pack, files)
 
 
-async def _keep_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> list[str]:
-    """Keep the current file list, unless it is known. Returns what could not be read."""
+async def _keep_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> None:
+    """Keep the file list of a snapshot, unless it is known."""
     async with run.sessions() as session:
         row = await store.snapshot_without_files(session, run.entry, snapshot_id)
     if row is None:
-        await run.reporter.log("The files of the current snapshot are known already")
-        return []
-    try:
-        files, data = await _list_files(run, table)
-    except ConnectionFailedError as exc:
-        return [f"The list of files: {exc}"]
+        await run.reporter.log("The files of this snapshot are known already")
+        return
+    files, data = await _read_files(run, table, snapshot_id)
     async with run.sessions() as session:
         await store.save_files(session, run.entry, row, files, data)
     await run.reporter.log(f"Listed {files:,} files")
+
+
+async def _keep_current_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> list[str]:
+    """Keep the current file list. Returns what could not be read."""
+    try:
+        await _keep_files(run, table, snapshot_id)
+    except ConnectionFailedError as exc:
+        return [f"The list of files: {exc}"]
     return []
 
 
@@ -190,7 +198,7 @@ async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
     except ConnectionFailedError as exc:
         missing.append(f"The totals of some versions: {exc}")
     current = str(table.table.version())
-    return _Outcome(current, new, missing + await _keep_files(run, table, current))
+    return _Outcome(current, new, missing + await _keep_current_files(run, table, current))
 
 
 async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
@@ -198,7 +206,8 @@ async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     new = await _keep_history(run, history)
     if history.current is None:
         return _Outcome(None, new, [])
-    return _Outcome(history.current, new, await _keep_files(run, table, history.current))
+    missing = await _keep_current_files(run, table, history.current)
+    return _Outcome(history.current, new, missing)
 
 
 async def inspect(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
@@ -265,3 +274,21 @@ async def read_older(sessions: Sessions, task_id: int, reporter: Reporter) -> di
     versions = [version for version in unread if version in readable][-VERSIONS_AT_ONCE:]
     run = _Run(sessions, entry, reporter)
     return {"versions": await _keep_versions(run, opened.table, versions)}
+
+
+async def list_files(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
+    """Keep the file list of the snapshot that a task names.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached.
+        NotFoundError: The table is gone, can't be read, or no longer has this snapshot.
+    """
+    entry, opened = await _open(sessions, task_id, reporter)
+    if opened.table is None:
+        raise NotFoundError(". ".join(opened.report.problems))
+    async with sessions() as session:
+        snapshot_id = (await tasks.get_task(session, task_id)).arguments["snapshot_id"]
+        if snapshot_id not in await store.known_snapshots(session, entry):
+            raise NotFoundError("Another table has this place now, so this snapshot is gone")
+    await _keep_files(_Run(sessions, entry, reporter), opened.table, snapshot_id)
+    return {"snapshot_id": snapshot_id}

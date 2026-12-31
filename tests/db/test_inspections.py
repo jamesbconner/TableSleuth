@@ -257,7 +257,8 @@ async def test_only_the_newest_file_lists_are_kept(
         for row in rows[:3]:
             await store.save_files(session, table, row, 1, b"x")
         kept = (await session.scalars(select(FileList.snapshot_row))).all()
-    assert set(kept) == set(rows[1:3])
+    # The current one stays, although it is the oldest.
+    assert set(kept) == {rows[-1], rows[2]}
 
 
 async def test_starting_one(client, queue, table_ids):
