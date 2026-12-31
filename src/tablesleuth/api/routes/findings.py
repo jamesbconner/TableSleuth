@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import http_error
 from tablesleuth.db import Finding
+from tablesleuth.schemas.dashboard import DashboardInfo
 from tablesleuth.schemas.findings import (
     FindingChanges,
     FindingInfo,
@@ -31,6 +32,12 @@ async def list_findings(session: Session, table_id: int) -> TableFindings:
         unchecked=[UncheckedRule.model_validate(each) for each in unchecked],
         findings=[FindingInfo.model_validate(each) for each in found],
     )
+
+
+@router.get("/dashboard")
+async def get_dashboard(session: Session) -> DashboardInfo:
+    """Return the open findings of all tables, and what changed lately."""
+    return DashboardInfo.model_validate(await findings.get_dashboard(session))
 
 
 @router.patch("/findings/{finding_id}", response_model=FindingInfo)
