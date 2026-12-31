@@ -82,4 +82,14 @@ strict, Bandit, ESLint and Prettier.
 
 All checks must pass. The maintainer merges.
 
-Version numbers follow [Semantic Versioning](https://semver.org/).
+## Releases
+
+Version numbers follow [Semantic Versioning](https://semver.org/). For a release, the maintainer:
+
+1. sets the version in `pyproject.toml`, `src/tablesleuth/__init__.py`, `docker-compose.yml`, `README.md`
+   and `docs/setup.md`, and runs `uv lock`. A test compares them;
+2. gives the changes in `CHANGELOG.md` a heading with the version, which become the release notes;
+3. merges that, and pushes a tag such as `v1.0.0`.
+
+GitHub then builds the images for Intel and ARM, tries them, publishes them, follows the quickstart with
+them, and creates the release. `.github/workflows/release.yml` has the steps.

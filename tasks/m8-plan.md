@@ -69,7 +69,7 @@ In the real application, with S3's delays imitated:
    - Screenshots only show test tables, never yours.
    - `CONTRIBUTING.md` still describes 0.6 in places. What is left of 0.6, such as `tablesleuth.toml`,
      goes (decision 5).
-6. [ ] **Release**
+6. [x] **Release**
    - Images for Intel and ARM, built by GitHub for each version tag (decision 2), and Compose using them, so
      that installing needs no build.
    - Version 1.0.0, changelog and release notes, with what 0.6 had and 1.0 doesn't.

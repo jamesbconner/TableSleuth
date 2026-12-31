@@ -145,10 +145,14 @@ and `config/` are not in a backup.
 
 Make a backup, then:
 
-    git pull
-    docker compose up --build --detach --wait
+    git fetch --tags
+    git switch --detach v1.0.0
+    docker compose up --detach --wait
 
-The database is brought up to date by itself.
+Take the version you want from the [releases](https://github.com/jamesbconner/TableSleuth/releases). The
+database is brought up to date by itself. It can't go back to an older version, except with a backup.
+
+`docker compose up --build` makes the images from the source instead of downloading them.
 
 ## Removing it
 

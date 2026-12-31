@@ -35,16 +35,15 @@ table or a catalog**.
 
 ## Status
 
-`main` is where version 1.0 is being finished. The last version on PyPI is 0.6.1, which has a terminal
-interface. It stays on the
-[`release/0.6`](https://github.com/jamesbconner/TableSleuth/tree/release/0.6) branch.
+1.0 is a new application. Version 0.6, with the terminal interface, is no longer developed. It stays on
+PyPI and on the [`release/0.6`](https://github.com/jamesbconner/TableSleuth/tree/release/0.6) branch.
 
 ## Quickstart
 
 You need Docker with Compose. The repository comes with small test tables, so you can look around
 without a table or an AWS account of your own.
 
-    git clone https://github.com/jamesbconner/TableSleuth.git
+    git clone --branch v1.0.0 https://github.com/jamesbconner/TableSleuth.git
     cd TableSleuth
     cp .env.example .env
 
@@ -54,9 +53,9 @@ they were written with:
     LOCAL_TABLES_DIR=./tests/fixtures/tables
     PATH_MAPPING=/fixtures=/tables
 
-Then start it. The first time takes a few minutes.
+Then start it. The first time, this downloads the images, for Intel and ARM processors.
 
-    docker compose up --build --detach --wait
+    docker compose up --detach --wait
 
 1. Open http://localhost:3101, and choose **Add a table**.
 2. Under "From a path", enter `/tables/delta/clustered`. It is inspected right away.

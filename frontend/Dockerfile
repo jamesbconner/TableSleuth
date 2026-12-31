@@ -6,6 +6,9 @@ COPY . .
 RUN npm run build
 
 FROM nginx:alpine
+LABEL org.opencontainers.image.source="https://github.com/jamesbconner/TableSleuth" \
+    org.opencontainers.image.licenses="Apache-2.0" \
+    org.opencontainers.image.description="TableSleuth, web application"
 # The base image can be weeks behind on security updates.
 RUN apk upgrade --no-cache
 # The nginx image fills in ${API_URL}, ${TABLESLEUTH_API_KEY} and ${NGINX_LOCAL_RESOLVERS} when it starts.
