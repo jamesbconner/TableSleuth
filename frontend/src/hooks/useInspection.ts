@@ -42,6 +42,11 @@ export function useTableTasks(id: number) {
     listing: forSnapshot('list_files'),
     sampling: forSnapshot('sample'),
     profiling: forSnapshot('profile'),
+    testing: (before: string, after: string) =>
+      tasks?.find(
+        ({ task_type: type, arguments: given }) =>
+          type === 'speed_test' && given.before === before && given.after === after,
+      ),
   }
 }
 

@@ -68,7 +68,7 @@ profile was tried on 30 million generated rows, with the 1 GB limit that queries
 ## Pull requests
 
 1. [x] **Column profiles,** for tables and Parquet files. Moves the DuckDB connection.
-2. [ ] **Speed tests,** with the history. Removes the rest of the 0.6 code: `models/`,
+2. [x] **Speed tests,** with the history. Removes the rest of the 0.6 code: `models/`,
    `services/profiling/`, the snapshot analyzer and their tests.
 3. [ ] **Parquet indexes and bloom filters,** with the check for a value, and the newer types. New test
    files for each.

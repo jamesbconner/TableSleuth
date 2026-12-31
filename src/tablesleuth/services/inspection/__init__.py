@@ -16,6 +16,7 @@ from tablesleuth.services.inspection.steps import (
     inspect,
     list_files,
     open_snapshot,
+    open_snapshots,
     read_older,
     start,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "list_inspections",
     "list_snapshots",
     "open_snapshot",
+    "open_snapshots",
     "read_older",
     "search",
     "start",

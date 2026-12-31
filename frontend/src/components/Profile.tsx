@@ -2,6 +2,7 @@ import type { FilesOfSnapshot, LibraryTable, Task } from '@/api/types'
 import { OfVersion } from '@/components/OfVersion'
 import { ProfileColumns } from '@/components/ProfileColumns'
 import { useTableProfiles } from '@/hooks/useProfile'
+import { downloadOf } from '@/utils/download'
 
 const NOTE = 'mt-3 text-sm text-gray-600 dark:text-gray-400'
 
@@ -31,8 +32,6 @@ function Columns({
     )
   }
   if (!data) return <p className={NOTE}>Loading…</p>
-  const { source, report } = table
-  const place = source.kind === 'path' ? source.path : report.location
   return (
     <>
       <p className={NOTE}>
@@ -45,7 +44,7 @@ function Columns({
         task={profiling(version)}
         start={start}
         // How much of it is in which column is not known before reading.
-        download={!place || /^s3/i.test(place) ? (bytes ?? 'unknown') : null}
+        download={downloadOf(table, bytes)}
       />
     </>
   )

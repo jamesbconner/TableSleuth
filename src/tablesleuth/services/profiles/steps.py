@@ -1,6 +1,5 @@
 """Profiles columns, from opening the table to keeping the result."""
 
-import asyncio
 import json
 from collections.abc import Sequence
 from typing import Any, Final
@@ -81,18 +80,10 @@ async def profiles_of_file(path: str, catalog: str | None, table_id: int | None)
 async def _read(
     scan: queries.Scan, columns: Sequence[str], reporter: inspection.Reporter
 ) -> list[ColumnProfile]:
-    connection = await queries.open_scan(scan)
-    loop = asyncio.get_running_loop()
-
-    def report(done: int, steps: int) -> None:
-        # Called in the thread that waits for DuckDB, and waits for the database there too.
-        progress = reporter.progress(done, steps, "Reading columns")
-        asyncio.run_coroutine_threadsafe(progress, loop).result()
-
-    def work(opened: duckdb.DuckDBPyConnection) -> list[ColumnProfile]:
+    def work(opened: duckdb.DuckDBPyConnection, report: queries.Report) -> list[ColumnProfile]:
         return read_profiles(opened, scan, columns, report)
 
-    return await queries.run(connection, work, SECONDS)
+    return await queries.work_on(scan, work, reporter, "Reading columns", SECONDS)
 
 
 async def profile_table(

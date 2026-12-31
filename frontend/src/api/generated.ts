@@ -296,6 +296,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/speed-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Speed Tests
+         * @description Return the speed tests of a table, newest first, and the kinds that there are.
+         */
+        get: operations["list_speed_tests_api_tables__table_id__speed_tests_get"];
+        put?: never;
+        /**
+         * Start Speed Test
+         * @description Run the same query on two snapshots in the background, several times each.
+         */
+        post: operations["start_speed_test_api_tables__table_id__speed_tests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tables/{table_id}/speed-tests/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Choice
+         * @description Return two snapshots, and the columns that both have.
+         */
+        get: operations["get_choice_api_tables__table_id__speed_tests_choice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots/{snapshot_id}/sample": {
         parameters: {
             query?: never;
@@ -1330,6 +1374,38 @@ export interface components {
             problems: string[];
         };
         /**
+         * Measured
+         * @description What the counted runs on one version took and read.
+         */
+        Measured: {
+            /** Times Ms */
+            times_ms: number[];
+            /**
+             * Files
+             * @description Data files that were opened
+             */
+            files: number | null;
+            /** Row Groups */
+            row_groups: number | null;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Requests
+             * @description Reads from the storage
+             */
+            requests: number;
+            /**
+             * Answer
+             * @description What the query counted, such as rows
+             */
+            answer: number;
+            /**
+             * Median Ms
+             * @description The time in the middle.
+             */
+            readonly median_ms: number;
+        };
+        /**
          * NotCheckedInfo
          * @description A table of which the state is not known, or no longer.
          */
@@ -1787,6 +1863,137 @@ export interface components {
             unread: number;
             /** Snapshots */
             snapshots: components["schemas"]["SnapshotInfo"][];
+        };
+        /**
+         * SpeedChoice
+         * @description Two versions that can be tested.
+         */
+        SpeedChoice: {
+            before: components["schemas"]["SnapshotInfo"];
+            after: components["schemas"]["SnapshotInfo"];
+            /**
+             * Columns
+             * @description Those of the current version, where the columns of these are not known
+             */
+            columns: components["schemas"]["SpeedColumn"][];
+        };
+        /**
+         * SpeedColumn
+         * @description A column that both versions have.
+         */
+        SpeedColumn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /**
+         * SpeedInputs
+         * @description What a query is about.
+         */
+        SpeedInputs: {
+            /** Column */
+            column: string;
+            /**
+             * Comparison
+             * @description Only for a kind with a condition
+             */
+            comparison?: ("=" | "<" | "<=" | ">" | ">=") | null;
+            /** Value */
+            value?: string | null;
+        };
+        /**
+         * SpeedKind
+         * @description A kind of query that can be tested.
+         */
+        SpeedKind: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /**
+             * Has Condition
+             * @description Whether it needs a comparison and a value
+             */
+            has_condition: boolean;
+            /**
+             * Answer
+             * @description What its result counts, such as rows
+             */
+            answer: string;
+        };
+        /**
+         * SpeedRequest
+         * @description A query to test.
+         */
+        SpeedRequest: {
+            /** Column */
+            column: string;
+            /**
+             * Comparison
+             * @description Only for a kind with a condition
+             */
+            comparison?: ("=" | "<" | "<=" | ">" | ">=") | null;
+            /** Value */
+            value?: string | null;
+            /** Kind */
+            kind: string;
+        };
+        /**
+         * SpeedResults
+         * @description The two versions next to each other.
+         */
+        SpeedResults: {
+            before: components["schemas"]["Measured"];
+            after: components["schemas"]["Measured"];
+            /**
+             * Same Answer
+             * @description Whether both versions gave the same result
+             */
+            same_answer: boolean;
+            /**
+             * Faster
+             * @description The faster version. Empty when the ranges overlap, so there is no clear difference.
+             */
+            readonly faster: ("before" | "after") | null;
+        };
+        /**
+         * SpeedTestInfo
+         * @description A test that came to an end.
+         */
+        SpeedTestInfo: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            inputs: components["schemas"]["SpeedInputs"];
+            before: components["schemas"]["SnapshotInfo"];
+            after: components["schemas"]["SnapshotInfo"];
+            results: components["schemas"]["SpeedResults"];
+            /** Engine */
+            engine: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * SpeedTests
+         * @description The tests of a table, newest first, and what can be tested.
+         */
+        SpeedTests: {
+            /** Kinds */
+            kinds: components["schemas"]["SpeedKind"][];
+            /**
+             * Runs
+             * @description How often each version is read in a test
+             */
+            runs: number;
+            /** Tests */
+            tests: components["schemas"]["SpeedTestInfo"][];
         };
         /**
          * StatisticsInfo
@@ -2587,6 +2794,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_speed_tests_api_tables__table_id__speed_tests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedTests"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_speed_test_api_tables__table_id__speed_tests_post: {
+        parameters: {
+            query: {
+                before: string;
+                after: string;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_choice_api_tables__table_id__speed_tests_choice_get: {
+        parameters: {
+            query: {
+                before: string;
+                after: string;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedChoice"];
                 };
             };
             /** @description Validation Error */

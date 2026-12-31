@@ -127,8 +127,13 @@ def _connect() -> duckdb.DuckDBPyConnection:
     return duckdb.connect(config=config)
 
 
-def open_for(scan: Scan, rules: LocationRules) -> duckdb.DuckDBPyConnection:
+def open_for(scan: Scan, rules: LocationRules, *, cached: bool = True) -> duckdb.DuckDBPyConnection:
     """Open a connection that can only read, and only where it has to.
+
+    Args:
+        scan: What it is for.
+        rules: Which folders it may read.
+        cached: Keep what was read in memory for the next query. Not for measuring.
 
     Raises:
         ConnectionFailedError: There is no way to sign in.
@@ -142,6 +147,7 @@ def open_for(scan: Scan, rules: LocationRules) -> duckdb.DuckDBPyConnection:
         if scan.on_s3:
             _sign_in(connection, scan)
         connection.execute("SET TimeZone = 'UTC'")
+        connection.execute(f"SET enable_external_file_cache = {str(cached).lower()}")
         allowed = ", ".join(quote(place) for place in places)
         connection.execute(f"SET allowed_directories = [{allowed}]")
         connection.execute("SET enable_external_access = false")

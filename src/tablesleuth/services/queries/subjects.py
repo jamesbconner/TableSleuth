@@ -1,5 +1,7 @@
 """Finds the table version or Parquet file that a task reads rows of."""
 
+import asyncio
+from collections.abc import Callable
 from typing import Final
 
 import duckdb
@@ -19,6 +21,8 @@ PATH_BYTES: Final = 2000
 ARGUMENT_BYTES: Final = 2300
 
 Sessions = async_sessionmaker[AsyncSession]
+# Told how many steps are done, of how many.
+Report = Callable[[int, int], None]
 
 
 class TooLongError(Exception):
@@ -32,7 +36,7 @@ def check_length(**arguments: str) -> None:
         TooLongError: They don't.
     """
     if sum(len(value.encode()) for value in arguments.values()) > ARGUMENT_BYTES:
-        raise TooLongError("These are too many columns at once")
+        raise TooLongError("These names and values are too long together")
 
 
 async def start_file(
@@ -81,6 +85,19 @@ async def scan_table_of(
     return await call(entry.name, lambda: scan_table(table, snapshot_id)), snapshot_id
 
 
+async def scan_versions_of(
+    sessions: Sessions, task_id: int, reporter: inspection.Reporter, *names: str
+) -> list[duck.Scan]:
+    """Return how to read each snapshot of one table that a task names.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached or read.
+        NotFoundError: The table is gone, or no longer has one of these snapshots.
+    """
+    entry, table, ids = await inspection.open_snapshots(sessions, task_id, reporter, *names)
+    return await call(entry.name, lambda: [scan_table(table, each) for each in ids])
+
+
 async def scan_file_of(sessions: Sessions, task_id: int) -> duck.Scan:
     """Return how to read the Parquet file that a task names.
 
@@ -98,10 +115,43 @@ async def scan_file_of(sessions: Sessions, task_id: int) -> duck.Scan:
     return await call("Parquet", lambda: scan_file(path, catalog, owner))
 
 
-async def open_scan(scan: duck.Scan) -> duckdb.DuckDBPyConnection:
-    """Open a connection that can read this and nothing else.
+async def open_scan(scan: duck.Scan, *, cached: bool = True) -> duckdb.DuckDBPyConnection:
+    """Open a connection that can read this and nothing else. See ``duck.open_for``.
 
     Raises:
         ConnectionFailedError: There is no way to sign in.
     """
-    return await call("DuckDB", lambda: duck.open_for(scan, rules()))
+    return await call("DuckDB", lambda: duck.open_for(scan, rules(), cached=cached))
+
+
+async def work_on[T](
+    scan: duck.Scan,
+    work: Callable[[duckdb.DuckDBPyConnection, Report], T],
+    reporter: inspection.Reporter,
+    message: str,
+    seconds: float,
+    *,
+    cached: bool = True,
+) -> T:
+    """Run queries in a thread, and show how far they are.
+
+    Args:
+        scan: What the connection may read. Other versions of the same table are included.
+        work: Runs the queries.
+        reporter: Told how many steps are done.
+        message: What is being done.
+        seconds: How long all of them may take.
+        cached: Whether a query may use what an earlier one read.
+
+    Raises:
+        ConnectionFailedError: They failed or took too long.
+    """
+    connection = await open_scan(scan, cached=cached)
+    loop = asyncio.get_running_loop()
+
+    def report(done: int, steps: int) -> None:
+        # Called in the thread that waits for DuckDB, and waits for the database there too.
+        progress = reporter.progress(done, steps, message)
+        asyncio.run_coroutine_threadsafe(progress, loop).result()
+
+    return await duck.run(connection, lambda opened: work(opened, report), seconds)

@@ -1,0 +1,233 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import type { Snapshot, SpeedChoice, SpeedTest, Task } from '@/api/types'
+import TableDetail from '@/pages/TableDetail'
+
+const updates = vi.hoisted(() => ({ changed: () => {} }))
+vi.mock('@/api/taskUpdates', () => ({
+  listenForTaskUpdates: (on: { onConnected: () => void; onTaskChanged: () => void }) => {
+    updates.changed = on.onTaskChanged
+    on.onConnected()
+    return () => {}
+  },
+}))
+
+const KINDS = [
+  {
+    name: 'read_column',
+    label: 'Read a column',
+    description: 'Reads one column.',
+    has_condition: false,
+    answer: 'Rows',
+  },
+  {
+    name: 'find_rows',
+    label: 'Find rows',
+    description: 'Reads matching rows.',
+    has_condition: true,
+    answer: 'Rows found',
+  },
+]
+
+function snapshot(id: string, changes: Partial<Snapshot> = {}): Snapshot {
+  return {
+    snapshot_id: id,
+    committed_at: '2026-12-30T12:00:00Z',
+    operation: 'append',
+    bytes: 100_000_000,
+    stored_rows: 1000,
+    rows: 990,
+    in_table: true,
+    is_current: false,
+    ...changes,
+  } as Snapshot
+}
+
+const SLOW = {
+  times_ms: [900, 1000, 1200, 1100, 950],
+  median_ms: 1000,
+  files: 24,
+  row_groups: 24,
+  bytes: 5_000_000,
+  requests: 48,
+  answer: 990,
+}
+const FAST = { ...SLOW, times_ms: [400, 410, 390, 420, 400], median_ms: 400, files: 1, requests: 2 }
+
+function result(changes: Partial<SpeedTest['results']> = {}, id = 1): SpeedTest {
+  return {
+    id,
+    kind: 'find_rows',
+    inputs: { column: 'id', comparison: '=', value: '5' },
+    before: snapshot('1'),
+    after: snapshot('2', { stored_rows: 990 }),
+    results: { before: SLOW, after: FAST, same_answer: true, faster: 'after', ...changes },
+    engine: 'DuckDB 2.0.1',
+    created_at: '2026-12-30T12:00:00Z',
+  }
+}
+
+let place: string
+let choice: SpeedChoice
+let tests: SpeedTest[]
+let tasks: Task[]
+let sent: { search: string; body: unknown }[]
+
+const server = setupServer(
+  http.get('/api/tables/1', () =>
+    HttpResponse.json({
+      id: 1,
+      name: 'orders',
+      source: { kind: 'path', path: place },
+      report: { result: 'readable', format: 'delta', problems: [], features: [], location: null },
+      created_at: '2026-12-30T12:00:00Z',
+    }),
+  ),
+  http.get('/api/tasks', () => HttpResponse.json(tasks)),
+  http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
+  http.get('/api/tables/1/speed-tests', () => HttpResponse.json({ kinds: KINDS, runs: 6, tests })),
+  http.get('/api/tables/1/speed-tests/choice', () => HttpResponse.json(choice)),
+  http.post('/api/tables/1/speed-tests', async ({ request }) => {
+    sent.push({ search: new URL(request.url).search, body: await request.json() })
+    tasks = [task()]
+    return HttpResponse.json(tasks[0], { status: 202 })
+  }),
+)
+
+function task(changes: Partial<Task> = {}): Task {
+  return {
+    id: 5,
+    task_type: 'speed_test',
+    table_id: 1,
+    table_name: 'orders',
+    arguments: { before: '1', after: '2', kind: 'read_column', column: 'id' },
+    status: 'running',
+    progress_current: 3,
+    progress_total: 12,
+    progress_message: 'Running the query',
+    result_summary: null,
+    created_at: '2026-12-30T12:00:00Z',
+    completed_at: null,
+    ...changes,
+  }
+}
+
+beforeAll(() => server.listen())
+beforeEach(() => {
+  place = '/data/orders'
+  choice = {
+    before: snapshot('1'),
+    after: snapshot('2'),
+    columns: [
+      { name: 'id', type: 'long' },
+      { name: 'city', type: 'string' },
+    ],
+  }
+  tests = []
+  tasks = []
+  sent = []
+})
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+function open(query = '?before=1&after=2') {
+  const router = createMemoryRouter([{ path: '/tables/:id/:section?', element: <TableDetail /> }], {
+    initialEntries: [`/tables/1/speed${query}`],
+  })
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+}
+
+test('a test is started, followed and shown', async () => {
+  open()
+  fireEvent.change(await screen.findByLabelText('Column'), { target: { value: 'city' } })
+  expect(screen.queryByLabelText('Value')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Run the test' }))
+  expect(await screen.findByText(/Running the query/)).toHaveTextContent('(3 of 12)')
+  expect(sent).toEqual([
+    { search: '?before=1&after=2', body: { kind: 'read_column', column: 'city' } },
+  ])
+
+  tests = [result()]
+  tasks = [task({ status: 'completed' })]
+  updates.changed()
+  const card = within(await screen.findByRole('article', { name: 'Find rows: id = 5' }))
+  expect(card.getByText('After is about 2.5 times as fast')).toBeInTheDocument()
+  expect(
+    card.getByText('It has fewer files, fewer requests and fewer deletes to read.'),
+  ).toBeInTheDocument()
+  expect(card.getByRole('row', { name: 'Middle time 1 s 400 ms' })).toBeInTheDocument()
+  expect(card.getByRole('row', { name: 'Files read 24 1' })).toBeInTheDocument()
+  expect(card.getByRole('row', { name: 'Rows found 990 990' })).toBeInTheDocument()
+  expect(card.getByText('900 ms to 1.2 s')).toBeInTheDocument()
+  expect(card.queryByText(/different results/)).not.toBeInTheDocument()
+})
+
+test('a condition is sent with its value', async () => {
+  open()
+  fireEvent.change(await screen.findByLabelText('Test'), { target: { value: 'find_rows' } })
+  fireEvent.change(screen.getByLabelText('Comparison'), { target: { value: '>=' } })
+  fireEvent.change(screen.getByLabelText('Value'), { target: { value: '7' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Run the test' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).toEqual({ kind: 'find_rows', column: 'id', comparison: '>=', value: '7' })
+})
+
+test('overlapping times and different results are said', async () => {
+  tests = [result({ faster: null, same_answer: false })]
+  open()
+  expect(await screen.findByText(/No clear difference/)).toBeInTheDocument()
+  expect(screen.getByText(/gave different results/)).toBeInTheDocument()
+  expect(screen.queryByText(/to read\.$/)).not.toBeInTheDocument()
+})
+
+test('does not make up a reason', async () => {
+  tests = [{ ...result({ after: { ...SLOW, times_ms: [1], median_ms: 1 } }), after: snapshot('2') }]
+  open()
+  expect(await screen.findByText('Nothing that was counted explains it.')).toBeInTheDocument()
+})
+
+test('asks before the files are read six times from S3', async () => {
+  place = 's3://lake/orders'
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Run the test' }))
+  expect(screen.getByText(/This reads up to 1.2 GB from S3/)).toBeInTheDocument()
+  expect(sent).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Read it' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+})
+
+test('a version that is gone can not be tested', async () => {
+  choice.before = snapshot('1', { in_table: false })
+  tests = [result()]
+  open()
+  expect(await screen.findByText(/no longer has both versions/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Run the test' })).not.toBeInTheDocument()
+  expect(screen.getByRole('article')).toBeInTheDocument()
+})
+
+test('a failed test says why', async () => {
+  tasks = [task({ status: 'failed', progress_message: 'Stopped after 600 seconds' })]
+  open()
+  expect(await screen.findByText(/The test failed: Stopped after 600 seconds/)).toBeInTheDocument()
+})
+
+test('without two versions, earlier tests are shown with theirs', async () => {
+  tests = [result()]
+  open('')
+  expect(await screen.findByRole('heading', { name: 'Earlier tests' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'in the history' })).toHaveAttribute(
+    'href',
+    '/tables/1/history',
+  )
+  expect(within(screen.getByRole('article')).getByRole('link', { name: '1' })).toBeInTheDocument()
+})
