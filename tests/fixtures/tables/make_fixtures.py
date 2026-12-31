@@ -97,6 +97,33 @@ def record_delta(name: str, versions: list[int]) -> None:
     }
 
 
+def add_equality_delete(t: str) -> None:
+    jvm = spark.sparkContext._jvm
+    jt = jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, t)
+    ids = [5, 50, 500, 1500, 999999]
+    staging = ROOT / "eq-delete-staging"
+    id_field = StructField("id", LongType(), False, {"parquet.field.id": 1})
+    spark.createDataFrame([(i,) for i in ids], StructType([id_field])).coalesce(1).write.parquet(
+        str(staging)
+    )
+    delete_path = Path(jt.location()) / "data" / "eq-delete-0.parquet"
+    shutil.move(next(staging.glob("*.parquet")), delete_path)
+    shutil.rmtree(staging)
+    field_ids = spark.sparkContext._gateway.new_array(jvm.int, 1)
+    field_ids[0] = 1
+    delete_file = (
+        jvm.org.apache.iceberg.FileMetadata.deleteFileBuilder(jt.spec())
+        .ofEqualityDeletes(field_ids)
+        .withPath(str(delete_path))
+        .withFormat("PARQUET")
+        .withFileSizeInBytes(delete_path.stat().st_size)
+        .withRecordCount(len(ids))
+        .build()
+    )
+    jt.newRowDelta().addDeletes(delete_file).commit()
+    sql(f"REFRESH TABLE {t}")
+
+
 def make_iceberg() -> None:
     t = iceberg("v1_copy_on_write", 1)
     sql(f"INSERT INTO {t} {rows(0, 1000)}")
@@ -132,30 +159,7 @@ def make_iceberg() -> None:
     t = iceberg("v2_equality_deletes", 2)
     sql(f"INSERT INTO {t} {rows(0, 1000)}")
     sql(f"INSERT INTO {t} {rows(1000, 2000)}")
-    jvm = spark.sparkContext._jvm
-    jt = jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, t)
-    ids = [5, 50, 500, 1500, 999999]
-    staging = ROOT / "eq-delete-staging"
-    id_field = StructField("id", LongType(), False, {"parquet.field.id": 1})
-    spark.createDataFrame([(i,) for i in ids], StructType([id_field])).coalesce(1).write.parquet(
-        str(staging)
-    )
-    delete_path = Path(jt.location()) / "data" / "eq-delete-0.parquet"
-    shutil.move(next(staging.glob("*.parquet")), delete_path)
-    shutil.rmtree(staging)
-    field_ids = spark.sparkContext._gateway.new_array(jvm.int, 1)
-    field_ids[0] = 1
-    delete_file = (
-        jvm.org.apache.iceberg.FileMetadata.deleteFileBuilder(jt.spec())
-        .ofEqualityDeletes(field_ids)
-        .withPath(str(delete_path))
-        .withFormat("PARQUET")
-        .withFileSizeInBytes(delete_path.stat().st_size)
-        .withRecordCount(len(ids))
-        .build()
-    )
-    jt.newRowDelta().addDeletes(delete_file).commit()
-    sql(f"REFRESH TABLE {t}")
+    add_equality_delete(t)
     sql(f"INSERT INTO {t} {rows(5, 6)}")  # re-added after the delete, so it must survive
     record_iceberg("v2_equality_deletes")
 
@@ -366,12 +370,36 @@ def make_delta_compaction() -> None:
     record_delta("compacted", [1, 2, 3])
 
 
+def make_iceberg_maintenance() -> None:
+    """Old snapshots, old statistics and an equality delete, then what TableSleuth suggests."""
+    # Everything is old at once, except what a branch or tag keeps.
+    keep = ",'history.expire.max-snapshot-age-ms'='1'"
+    t = iceberg("v2_maintained", 2, keep)
+    sql(f"INSERT INTO {t} {rows(0, 1000)}")
+    sql(f"INSERT INTO {t} {rows(1000, 2000)}")
+    add_equality_delete(t)
+    sql(f"INSERT INTO {t} {rows(5, 6)}")  # re-added after the delete, so it must survive
+    sql("CALL ice.system.compute_table_stats(table => 'iceberg.v2_maintained')")
+    sql(f"ALTER TABLE {t} CREATE TAG first RETAIN 36500 DAYS")
+    for i in range(12):
+        sql(f"INSERT INTO {t} {rows(5000 + 100 * i, 5100 + 100 * i)}")
+        if i == 5:
+            sql(f"ALTER TABLE {t} CREATE BRANCH audit WITH SNAPSHOT RETENTION 3 SNAPSHOTS")
+    call = "CALL ice.system.{}(table => 'iceberg.v2_maintained'{})"
+    options = ", options => map('delete-file-threshold', '1', 'remove-dangling-deletes', 'true')"
+    sql(call.format("rewrite_data_files", options))
+    sql(call.format("compute_table_stats", ""))
+    sql(call.format("expire_snapshots", ""))
+    record_iceberg("v2_maintained")
+
+
 GROUP = sys.argv[1]
 {
     "iceberg": make_iceberg,
     "delta": make_delta,
     "iceberg-features": make_iceberg_features,
     "iceberg-branches": make_iceberg_branches,
+    "iceberg-maintenance": make_iceberg_maintenance,
     "iceberg-compaction": make_iceberg_compaction,
     "delta-compaction": make_delta_compaction,
     "delta-features": make_delta_features,

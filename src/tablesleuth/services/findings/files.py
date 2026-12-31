@@ -1,26 +1,20 @@
 """Rules about the files of a table, for both formats."""
 
-from collections.abc import Sequence
 from math import ceil
 from statistics import median
 
 import pyarrow.compute as pc
 
 from tablesleuth.services.findings.facts import (
+    AWS_COMPACTS,
     LEVELS,
     Evidence,
-    Level,
     NotKnownError,
     Problem,
     TableFacts,
+    level_of,
 )
 from tablesleuth.services.findings.limits import MB, Limits
-
-
-def _level(value: float, limits: Sequence[float], levels: Sequence[Level] = LEVELS) -> Level | None:
-    """Return the level of the last limit that a value reaches."""
-    passed = sum(value >= limit for limit in limits)
-    return levels[passed - 1] if passed else None
 
 
 def _target(facts: TableFacts, limits: Limits) -> int:
@@ -44,11 +38,11 @@ def small_files(facts: TableFacts, limits: Limits) -> Problem | None:
         for each in partitions
         if each.small_files
     )
-    level = _level(removable, limits.removable_files)
+    level = level_of(removable, limits.removable_files)
     if level is None or removable < files * limits.removable_part:
         return None
     advice = (
-        "AWS compacts tables in S3 Tables by itself. See its state in the overview."
+        AWS_COMPACTS
         if facts.in_s3_tables
         else "Compact the table. This merges files within each partition."
     )
@@ -76,7 +70,7 @@ def small_partitions(facts: TableFacts, limits: Limits) -> Problem | None:
     if not facts.partitioned or not partitions:
         return None
     small = sum(each.bytes < limits.small_file_bytes for each in partitions)
-    level = _level(small, limits.small_partitions)
+    level = level_of(small, limits.small_partitions)
     if level is None or small < len(partitions) * limits.small_partitions_part:
         return None
     return Problem(
@@ -113,7 +107,7 @@ def uneven_partitions(facts: TableFacts, limits: Limits) -> Problem | None:
     if largest.bytes < limits.uneven_bytes or usual == 0:
         return None
     times = largest.bytes / usual
-    level = _level(times, limits.uneven_times)
+    level = level_of(times, limits.uneven_times)
     if level is None:
         return None
     return Problem(
@@ -142,7 +136,8 @@ def uneven_partitions(facts: TableFacts, limits: Limits) -> Problem | None:
 def deleted_rows(facts: TableFacts, limits: Limits) -> Problem | None:
     """Find deletes that readers have to apply again and again."""
     data = facts.of_kind("data")
-    delete_files = len(facts.of_kind("position deletes", "equality deletes"))
+    # Equality deletes have a rule of their own.
+    delete_files = len(facts.of_kind("position deletes"))
     marks = facts.of_kind("position deletes", "deletion vector")
     if len(data) == 0 or (delete_files == 0 and len(marks) == 0):
         return None
@@ -152,9 +147,9 @@ def deleted_rows(facts: TableFacts, limits: Limits) -> Problem | None:
     # A row can be marked twice, so this is the most that it can be.
     deleted = min((pc.sum(marks["rows"]).as_py() or 0) / stored, 1.0) if stored else 0.0
 
-    by_rows = _level(deleted, limits.deleted_part, ("medium", "high"))
+    by_rows = level_of(deleted, limits.deleted_part, ("medium", "high"))
     many = delete_files >= len(data) * limits.delete_files_part
-    by_files = _level(delete_files, limits.delete_files) if many else None
+    by_files = level_of(delete_files, limits.delete_files) if many else None
     found = [level for level in (by_rows, by_files) if level is not None]
     if not found:
         return None
@@ -172,7 +167,7 @@ def deleted_rows(facts: TableFacts, limits: Limits) -> Problem | None:
         ),
         why="Every query reads the deleted rows too, and then leaves them out.",
         advice=(
-            "AWS compacts tables in S3 Tables by itself. See its state in the overview."
+            AWS_COMPACTS
             if facts.in_s3_tables
             else "Compact the table in the way that also removes deleted rows."
         ),

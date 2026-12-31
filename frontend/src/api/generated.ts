@@ -1424,6 +1424,21 @@ export interface components {
             snapshots: components["schemas"]["SnapshotInfo"][];
         };
         /**
+         * StatisticsInfo
+         * @description A file with statistics of an Iceberg table.
+         */
+        StatisticsInfo: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "columns" | "partitions";
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Bytes */
+            bytes: number;
+        };
+        /**
          * SystemStatus
          * @description The state of the application and the services it depends on.
          */
@@ -1481,6 +1496,11 @@ export interface components {
             partitioned_by: string[];
             /** Sorted By */
             sorted_by: string[];
+            /**
+             * Statistics
+             * @description Missing for Delta, and before the next inspection
+             */
+            statistics?: components["schemas"]["StatisticsInfo"][] | null;
         };
         /**
          * TableFindings

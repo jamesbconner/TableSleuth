@@ -11,6 +11,7 @@ counts that Spark read back for every snapshot, so other engines can be checked 
 | `iceberg/v2_equality_deletes` | An equality delete, then a deleted id added back |
 | `iceberg/v2_evolved` | Added and renamed columns, changed partitioning |
 | `iceberg/v2_compacted` | 24 small files, a delete, and the compaction that TableSleuth suggests |
+| `iceberg/v2_maintained` | Old snapshots, old statistics and an equality delete, then the commands that TableSleuth suggests |
 | `iceberg/v2_branches` | A branch, a tag, nested columns, a column added and dropped again, and a schema change without a snapshot |
 | `iceberg/v3_deletion_vectors` | Deletion vectors in Puffin files |
 | `iceberg/v2_data_elsewhere` | Data files in `iceberg/elsewhere`, outside the table's folder |
@@ -32,7 +33,7 @@ The Iceberg metadata records paths under `/fixtures`, so reading these from the 
 also exercises path mapping. That is deliberate.
 
 To rebuild, put the three jars named in `make_fixtures.sh` in a folder, then run it for each of
-`iceberg`, `delta`, `iceberg-features`, `iceberg-branches`, `delta-features`, `delta-partitions`, `iceberg-compaction` and `delta-compaction`,
+`iceberg`, `delta`, `iceberg-features`, `iceberg-branches`, `delta-features`, `delta-partitions`, `iceberg-compaction`, `iceberg-maintenance` and `delta-compaction`,
 against an empty output folder:
 
     bash make_fixtures.sh <jar folder> <output folder> make_fixtures.py iceberg

@@ -76,6 +76,16 @@ async def test_iceberg_details_match_spark(tables, inspect, ask):
     assert details["partitioned_by"] == ["truncate(100, id)"]
     assert details["sorted_by"] == []
     assert details["properties"]["comment"] == "Made for tests"
+    assert details["statistics"] == []
+
+
+async def test_statistics_files_are_listed(tables, inspect, ask):
+    await inspect("/fixtures/iceberg/v2_maintained")
+    found = (await ask("details"))["statistics"]
+    snapshots = [each["id"] for each in EXPECTED["iceberg/v2_maintained"]["snapshots"]]
+    # Spark made them for the snapshot that the tag keeps, and again for the last one.
+    assert {each["snapshot_id"] for each in found} == {snapshots[0], snapshots[-1]}
+    assert all(each["kind"] == "columns" and each["bytes"] > 0 for each in found)
 
 
 async def test_secrets_in_properties_are_not_kept(tables, inspect, ask):

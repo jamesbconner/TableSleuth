@@ -21,7 +21,7 @@ def _worse(level: str, than: str) -> bool:
 
 
 def _content(rule: str, problem: Problem) -> dict[str, Any]:
-    content = {"title": RULES[rule][0], **asdict(problem)}
+    content = {"title": RULES[rule].title, **asdict(problem)}
     del content["level"], content["subject"]
     return content
 

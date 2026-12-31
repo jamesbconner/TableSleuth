@@ -81,7 +81,7 @@ A table without statistics files gets a line in the Overview, not a finding.
 ## Pull requests
 
 1. [x] **Findings.** The tab, the states, and the four rules for every table.
-2. [ ] **Iceberg rules,** with S3 Tables and statistics files.
+2. [x] **Iceberg rules,** with S3 Tables and statistics files.
 3. [ ] **Delta rules.** Removes the 0.6 findings code and what is left of `formats/`.
 4. [ ] **Dashboard and limits.**
 

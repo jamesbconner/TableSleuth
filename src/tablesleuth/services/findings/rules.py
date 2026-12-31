@@ -4,18 +4,34 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
-from tablesleuth.services.findings import files
+from tablesleuth.schemas.tables import TableFormat
+from tablesleuth.services.findings import files, iceberg
 from tablesleuth.services.findings.facts import NotKnownError, Problem, TableFacts
 from tablesleuth.services.findings.limits import Limits
 
-type Rule = Callable[[TableFacts, Limits], Problem | None]
+type Check = Callable[[TableFacts, Limits], Problem | list[Problem] | None]
 
-# By the name that is stored, which must not change. Each with its title.
-RULES: Final[dict[str, tuple[str, Rule]]] = {
-    "small_files": ("Small files", files.small_files),
-    "small_partitions": ("Partitions too small", files.small_partitions),
-    "uneven_partitions": ("Uneven partitions", files.uneven_partitions),
-    "deleted_rows": ("Deleted rows build up", files.deleted_rows),
+
+@dataclass(frozen=True)
+class Rule:
+    """One thing to look for."""
+
+    title: str
+    check: Check
+    # None for both.
+    format: TableFormat | None = None
+
+
+# By the name that is stored, which must not change.
+RULES: Final[dict[str, Rule]] = {
+    "small_files": Rule("Small files", files.small_files),
+    "small_partitions": Rule("Partitions too small", files.small_partitions),
+    "uneven_partitions": Rule("Uneven partitions", files.uneven_partitions),
+    "deleted_rows": Rule("Deleted rows build up", files.deleted_rows),
+    "equality_deletes": Rule("Equality deletes", iceberg.equality_deletes, "iceberg"),
+    "old_snapshots": Rule("Many old snapshots", iceberg.many_old_snapshots, "iceberg"),
+    "outdated_statistics": Rule("Outdated statistics", iceberg.outdated_statistics, "iceberg"),
+    "aws_maintenance": Rule("Maintenance by AWS", iceberg.aws_maintenance, "iceberg"),
 }
 
 
@@ -33,20 +49,23 @@ class Verdict:
     def unchecked_titles(self) -> list[dict[str, str]]:
         """Return the rules that could not run, as they are stored with an inspection."""
         return [
-            {"title": RULES[name][0], "reason": reason} for name, reason in self.unchecked.items()
+            {"title": RULES[name].title, "reason": reason}
+            for name, reason in self.unchecked.items()
         ]
 
 
 def judge(facts: TableFacts, limits: Limits) -> Verdict:
-    """Run every rule. One that lacks a number is left out, and never guesses."""
+    """Run every rule for the table's format. One that lacks a number is left out."""
     verdict = Verdict([], [], {})
-    for name, (_, rule) in RULES.items():
+    for name, rule in RULES.items():
+        if rule.format not in (None, facts.format):
+            continue
         try:
-            problem = rule(facts, limits)
+            found = rule.check(facts, limits)
         except NotKnownError as exc:
             verdict.unchecked[name] = str(exc)
             continue
         verdict.checked.append(name)
-        if problem is not None:
-            verdict.problems.append((name, problem))
+        problems = found if isinstance(found, list) else [found]
+        verdict.problems.extend((name, each) for each in problems if each is not None)
     return verdict

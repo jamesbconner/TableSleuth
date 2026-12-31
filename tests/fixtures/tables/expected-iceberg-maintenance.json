@@ -1,0 +1,41 @@
+{
+  "iceberg/v2_maintained": {
+    "rows": 3197,
+    "sum_id": 8716350,
+    "snapshots": [
+      {
+        "id": "5274779169269737594",
+        "operation": "append",
+        "rows": 1997,
+        "sum_id": 1996950
+      },
+      {
+        "id": "7892305106970626645",
+        "operation": "append",
+        "rows": 2397,
+        "sum_id": 4076750
+      },
+      {
+        "id": "816990101767811882",
+        "operation": "append",
+        "rows": 2497,
+        "sum_id": 4621700
+      },
+      {
+        "id": "8262246063540178558",
+        "operation": "append",
+        "rows": 2597,
+        "sum_id": 5176650
+      },
+      {
+        "id": "6605499743651434650",
+        "operation": "replace",
+        "rows": 3197,
+        "sum_id": 8716350
+      }
+    ],
+    "files_by_content": {
+      "0": 1
+    }
+  }
+}

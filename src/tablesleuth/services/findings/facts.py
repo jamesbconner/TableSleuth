@@ -1,18 +1,35 @@
 """What rules know about a table, and what they return."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Final, Literal
+from datetime import datetime
+from typing import TYPE_CHECKING, Final, Literal
 
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import CatalogSource, PathSource, TableFormat
+
+if TYPE_CHECKING:
+    # An inspection runs the rules, so importing these for real would go in a circle.
+    from tablesleuth.services.inspection.facts import Ref, SnapshotFacts, StatisticsFact
 
 Level = Literal["low", "medium", "high"]
 LEVELS: Final[tuple[Level, ...]] = ("low", "medium", "high")
 Unit = Literal["count", "bytes", "percent", "times", "text"]
+
+
+AWS_COMPACTS: Final = "AWS compacts tables in S3 Tables by itself. See its state in the overview."
+
+
+def level_of(
+    value: float, limits: Sequence[float], levels: Sequence[Level] = LEVELS
+) -> Level | None:
+    """Return the level of the last limit that a value reaches."""
+    passed = sum(value >= limit for limit in limits)
+    return levels[passed - 1] if passed else None
 
 
 class NotKnownError(Exception):
@@ -51,6 +68,8 @@ class Commands:
 
     compact: str | None = None
     compact_deletes: str | None = None
+    expire: str | None = None
+    statistics: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +84,17 @@ class Partition:
 
 
 @dataclass(frozen=True)
+class IcebergFacts:
+    """What the metadata of an Iceberg table says."""
+
+    now: datetime
+    current: str | None
+    snapshots: Sequence[SnapshotFacts]
+    refs: Sequence[Ref]
+    statistics: Sequence[StatisticsFact]
+
+
+@dataclass(frozen=True)
 class TableFacts:
     """What is known about the current version of a table."""
 
@@ -73,8 +103,13 @@ class TableFacts:
     files: pa.Table | None
     partitioned: bool
     properties: Mapping[str, str] = field(default_factory=dict)
-    # AWS compacts these by itself, and nobody else has to.
+    # None for a Delta table.
+    iceberg: IcebergFacts | None = None
+    # AWS looks after these by itself, and nobody else has to.
     in_s3_tables: bool = False
+    # How AWS's work goes, or why that is not known.
+    maintenance: MaintenanceStatus | None = None
+    maintenance_error: str = ""
     commands: Commands = Commands()
 
     def of_kind(self, *kinds: str) -> pa.Table:
@@ -141,9 +176,19 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
         table = "delta.`" + source.path.replace("`", "``") + "`"
         return Commands(f"OPTIMIZE {table}", f"REORG TABLE {table} APPLY (PURGE)")
     name = _text(".".join(_name(part) for part in parts[1:]))
-    rewrite = f"CALL {_name(source.catalog)}.system.rewrite_data_files(table => {name}"
-    # Otherwise Iceberg leaves partitions with fewer than five files as they are.
-    small = "map('min-input-files', '2')"
-    # Without these, only files with many deleted rows are rewritten.
-    deletes = "map('delete-file-threshold', '1', 'remove-dangling-deletes', 'true')"
-    return Commands(f"{rewrite}, options => {small})", f"{rewrite}, options => {deletes})")
+
+    def procedure(procedure: str, options: str = "") -> str:
+        ending = f", options => map({options})" if options else ""
+        return f"CALL {_name(source.catalog)}.system.{procedure}(table => {name}{ending})"
+
+    return Commands(
+        # Otherwise Iceberg leaves partitions with fewer than five files as they are.
+        compact=procedure("rewrite_data_files", "'min-input-files', '2'"),
+        # Without these, only files with many deleted rows are rewritten.
+        compact_deletes=procedure(
+            "rewrite_data_files", "'delete-file-threshold', '1', 'remove-dangling-deletes', 'true'"
+        ),
+        # Uses the table's own settings.
+        expire=procedure("expire_snapshots"),
+        statistics=procedure("compute_table_stats"),
+    )

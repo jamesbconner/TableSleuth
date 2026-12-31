@@ -11,10 +11,15 @@ from pyiceberg.table import Table
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
+from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import CatalogSource, PathSource, read_source
 from tablesleuth.schemas.task import LogLevel
 from tablesleuth.services import findings, library, tasks
-from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+from tablesleuth.services.connections import (
+    ConnectionFailedError,
+    NotFoundError,
+    get_maintenance,
+)
 from tablesleuth.services.connections.catalogs import properties_of
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.inspection import delta, iceberg, store
@@ -199,8 +204,20 @@ def _is_in_s3_tables(source: CatalogSource | PathSource) -> bool:
     return isinstance(source, CatalogSource) and properties_of(source.catalog)[0] == "s3tables"
 
 
-async def _judge(run: _Run, details: Details, current: str | None) -> findings.Verdict:
-    """Look for problems in the current version."""
+async def _ask_aws(source: CatalogSource | PathSource) -> tuple[MaintenanceStatus | None, str]:
+    """Return how AWS's maintenance goes, or why that is not known."""
+    if not isinstance(source, CatalogSource):
+        return None, ""
+    try:
+        return await get_maintenance(source.catalog, source.namespace, source.table), ""
+    except (ConnectionFailedError, NotFoundError) as exc:
+        return None, str(exc)
+
+
+async def _judge(
+    run: _Run, details: Details, current: str | None, history: History | None = None
+) -> findings.Verdict:
+    """Look for problems in the current version. The history is for Iceberg tables."""
     await run.reporter.progress(0, 0, "Looking for problems")
     data = None
     if current is None:
@@ -212,6 +229,8 @@ async def _judge(run: _Run, details: Details, current: str | None) -> findings.V
             data = await store.get_files(session, snapshot)
     source = read_source(run.entry.source)
     table_format = run.entry.report["format"]
+    in_s3_tables = _is_in_s3_tables(source)
+    status, error = await _ask_aws(source) if in_s3_tables else (None, "")
 
     def work() -> findings.Verdict:
         facts = findings.TableFacts(
@@ -219,7 +238,18 @@ async def _judge(run: _Run, details: Details, current: str | None) -> findings.V
             files=None if data is None else read_list(data),
             partitioned=bool(details.partitioned_by),
             properties=details.properties,
-            in_s3_tables=_is_in_s3_tables(source),
+            iceberg=None
+            if history is None
+            else findings.IcebergFacts(
+                now=datetime.now(UTC),
+                current=current,
+                snapshots=history.snapshots,
+                refs=details.refs,
+                statistics=details.statistics or [],
+            ),
+            in_s3_tables=in_s3_tables,
+            maintenance=status,
+            maintenance_error=error,
             commands=findings.commands_for(source, table_format),
         )
         return findings.judge(facts, findings.Limits())
@@ -255,7 +285,7 @@ async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     missing = []
     if history.current is not None:
         missing = await _keep_current_files(run, table, history.current)
-    verdict = await _judge(run, details, history.current)
+    verdict = await _judge(run, details, history.current, history)
     return _Outcome(history.current, new, missing, verdict)
 
 

@@ -160,10 +160,26 @@ test('the overview shows branches, tags, layout and properties', async () => {
   expect(layout).toHaveTextContent('Partitioned byday(at)ownerme')
 })
 
+test('the overview says which snapshots have statistics', async () => {
+  const layout = { refs: [], properties: {}, partitioned_by: [], sorted_by: [] }
+  details = { ...layout, statistics: [{ kind: 'columns', snapshot_id: '7', bytes: 2048 }] }
+  show()
+  const link = await screen.findByRole('link', { name: '7' })
+  expect(link).toHaveAttribute('href', '/tables/1/files?version=7')
+  expect(link.parentElement).toHaveTextContent('Columns of 7, 2.05 KB')
+})
+
+test('a table without statistics files says so', async () => {
+  details = { refs: [], properties: {}, partitioned_by: [], sorted_by: [], statistics: [] }
+  show()
+  expect(await screen.findByText(/Some engines use them to plan joins/)).toBeVisible()
+})
+
 test('a Delta table has no part for branches', async () => {
   details = { refs: [], properties: {}, partitioned_by: [], sorted_by: [] }
   show()
   expect(await screen.findByText('Nothing')).toBeVisible()
+  expect(screen.queryByText('Statistics files')).toBeNull()
   expect(screen.queryByRole('region', { name: 'Branches and tags' })).toBeNull()
 })
 

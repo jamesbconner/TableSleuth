@@ -1,10 +1,12 @@
 """Each rule, just below and just above its limits."""
 
+from datetime import UTC, datetime
+
 import pyarrow as pa
 import pytest
 
 from tablesleuth.schemas.tables import CatalogSource, PathSource
-from tablesleuth.services.findings import Limits, TableFacts, commands_for, judge
+from tablesleuth.services.findings import IcebergFacts, Limits, TableFacts, commands_for, judge
 from tablesleuth.services.findings.rules import RULES
 from tablesleuth.services.inspection.facts import FILES, pack
 from tablesleuth.services.inspection.file_lists import read_list
@@ -31,6 +33,7 @@ def _facts(files, **others):
         format="iceberg",
         files=read_list(pack(files)[1]),
         partitioned=partitioned,
+        iceberg=IcebergFacts(datetime.now(UTC), None, [], [], []),
         commands=commands_for(SOURCE, "iceberg"),
         **others,
     )
@@ -161,10 +164,9 @@ def test_deleted_rows(content, deleted, level):
     ("data", "deletes", "level"),
     [(1, 9, None), (50, 10, "low"), (51, 10, None), (1000, 1000, "medium")],
 )
-@pytest.mark.parametrize("content", ["position deletes", "equality deletes"])
-def test_many_delete_files(data, deletes, level, content):
+def test_many_delete_files(data, deletes, level):
     files = [_file(100 * MB, rows=10**6)] * data
-    found = _found([*files, *[_file(10, content=content, rows=1)] * deletes])
+    found = _found([*files, *[_file(10, content="position deletes", rows=1)] * deletes])
     assert (found["deleted_rows"].level if found else None) == level
 
 
@@ -184,12 +186,15 @@ def test_a_rule_without_its_numbers_does_not_run():
 
     nothing = judge(TableFacts(format="delta", files=None, partitioned=True), Limits())
     assert (nothing.problems, nothing.checked) == ([], [])
-    assert set(nothing.unchecked) == set(RULES)
+    assert set(nothing.unchecked) == {name for name, rule in RULES.items() if not rule.format}
 
 
 def test_nobody_has_to_compact_in_s3_tables():
     files = [_file(1000)] * 20 + [_file(10, content="position deletes", rows=1000)]
-    for problem in _found(files, in_s3_tables=True).values():
+    facts = _facts(files, in_s3_tables=True)
+    problems = [each for _, each in judge(facts, Limits()).problems]
+    assert len(problems) == 2
+    for problem in problems:
         assert problem.command is None
         assert "AWS" in problem.advice
 
