@@ -58,7 +58,7 @@ Reading only. The numbers for S3 are from eight Iceberg tables in the library.
 ## Pull requests
 
 1. [x] **Trends,** on the History page
-2. [ ] **Unused files of Iceberg tables.** New test table with files planted.
+2. [x] **Unused files of Iceberg tables.** Tested with files planted in the test tables, against Spark's answer.
 3. [ ] **Iceberg v3 readiness.** New test table that was upgraded.
 4. [ ] **SQL console.** The list of refused queries is its main test.
 

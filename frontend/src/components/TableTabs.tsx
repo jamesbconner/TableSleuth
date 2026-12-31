@@ -10,6 +10,7 @@ const TABS = [
   { path: '/sample', label: 'Sample' },
   { path: '/profile', label: 'Profile' },
   { path: '/speed', label: 'Speed' },
+  { path: '/unused', label: 'Unused files' },
 ]
 
 /** The sections of a table's page. Each has its own address. */

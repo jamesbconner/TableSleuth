@@ -80,18 +80,29 @@ async def start(
     return await tasks.enqueue(session, task_type, table_id, arguments)
 
 
-async def _read_all[T, R](
-    run: _Run, items: Sequence[T], read: Callable[[T], R], message: str
+async def read_all[T, R](
+    name: str, reporter: Reporter, items: Sequence[T], read: Callable[[T], R], message: str
 ) -> list[R]:
-    """Read several things at the same time, and return the results in the same order."""
+    """Read several things at the same time, and return the results in the same order.
+
+    Args:
+        name: The table, for the log.
+        reporter: Told how many are done.
+        items: What to read.
+        read: Reads one, and may block.
+        message: What is going on.
+
+    Raises:
+        ConnectionFailedError: One of them could not be read.
+    """
     limit, done = asyncio.Semaphore(READS_AT_ONCE), 0
 
     async def one(item: T) -> R:
         nonlocal done
         async with limit:
-            result = await call(run.entry.name, lambda: read(item))
+            result = await call(name, lambda: read(item))
         done += 1
-        await run.reporter.progress(done, len(items), message)
+        await reporter.progress(done, len(items), message)
         return result
 
     # Unlike gather, a group stops the others when one fails.
@@ -141,8 +152,12 @@ async def _read_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> 
         files = await call(run.entry.name, lambda: delta.read_files(table, int(snapshot_id)))
     else:
         manifests = await call(run.entry.name, lambda: iceberg.list_manifests(table, snapshot_id))
-        lists = await _read_all(
-            run, manifests, lambda each: iceberg.read_manifest(table, each), "Listing files"
+        lists = await read_all(
+            run.entry.name,
+            run.reporter,
+            manifests,
+            lambda each: iceberg.read_manifest(table, each),
+            "Listing files",
         )
         files = [file for each in lists for file in each]
     return await asyncio.to_thread(pack, files)
@@ -190,8 +205,12 @@ async def _delta_history(run: _Run, table: OpenDelta) -> History:
     new = [version for version in commits if str(version) not in known]
     readable = {str(version) for version in table.log.readable}
     return History(
-        snapshots=await _read_all(
-            run, new, lambda version: delta.read_version(table, version), "Reading the log"
+        snapshots=await read_all(
+            run.entry.name,
+            run.reporter,
+            new,
+            lambda version: delta.read_version(table, version),
+            "Reading the log",
         ),
         schemas=[],
         current=str(table.table.version()),

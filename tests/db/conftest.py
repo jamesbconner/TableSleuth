@@ -30,6 +30,7 @@ from tablesleuth.services.connections import catalogs
 from tablesleuth.services.storage import LocationRules, iceberg_io
 from tablesleuth.services.tables import check as check_module
 from tablesleuth.services.tables import open as open_module
+from tablesleuth.services.unused import find
 from tablesleuth.workers import harness
 from tablesleuth.workers.inspection import _inspect
 
@@ -123,7 +124,7 @@ def tables(tmp_path, monkeypatch):
     for name in ("delta", "iceberg"):
         shutil.copytree(TABLES / name, tmp_path / name)
     rules = LocationRules.parse(f"/fixtures={tmp_path}")
-    for module in (iceberg_io, open_module, check_module, catalogs):
+    for module in (iceberg_io, open_module, check_module, catalogs, find):
         monkeypatch.setattr(module, "rules", lambda: rules)
     return tmp_path
 

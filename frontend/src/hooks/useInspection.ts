@@ -42,6 +42,7 @@ export function useTableTasks(id: number) {
     listing: forSnapshot('list_files'),
     sampling: forSnapshot('sample'),
     profiling: forSnapshot('profile'),
+    unused: tasks?.find((task) => task.task_type === 'find_unused_files'),
     testing: (before: string, after: string) =>
       tasks?.find(
         ({ task_type: type, arguments: given }) =>

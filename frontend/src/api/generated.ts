@@ -768,6 +768,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/unused-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Unused Files
+         * @description Return the unused files that were found last, or nothing if nobody has looked yet.
+         */
+        get: operations["get_unused_files_api_tables__table_id__unused_files_get"];
+        put?: never;
+        /**
+         * Find Unused Files
+         * @description Look for unused files of an Iceberg table in the background. Nothing is deleted.
+         */
+        post: operations["find_unused_files_api_tables__table_id__unused_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2499,6 +2523,72 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * UnusedFile
+         * @description A file in a table's folder that nothing uses.
+         */
+        UnusedFile: {
+            /**
+             * Path
+             * @description Inside the table's folder
+             */
+            path: string;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Written At
+             * Format: date-time
+             */
+            written_at: string;
+        };
+        /**
+         * UnusedFiles
+         * @description What a comparison of a table's folder with its metadata found.
+         */
+        UnusedFiles: {
+            /** Table Uuid */
+            table_uuid: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Listed
+             * @description Files in the folder
+             */
+            listed: number;
+            /**
+             * Files
+             * @description Files that nothing uses
+             */
+            files: number;
+            /**
+             * Bytes
+             * @description Their size
+             */
+            bytes: number;
+            /**
+             * Recent
+             * @description Files that nothing uses yet, and that are too new to judge
+             */
+            recent: number;
+            /**
+             * Elsewhere
+             * @description Files that the table uses outside its folder
+             */
+            elsewhere: number;
+            /**
+             * Largest
+             * @description Only the largest are listed
+             */
+            largest: components["schemas"]["UnusedFile"][];
+            /**
+             * Command
+             * @description Lists the same files in Spark, without deleting them
+             */
+            command: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -4003,6 +4093,68 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_unused_files_api_tables__table_id__unused_files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnusedFiles"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_unused_files_api_tables__table_id__unused_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

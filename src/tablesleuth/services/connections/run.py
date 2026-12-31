@@ -20,19 +20,20 @@ TOTAL_SECONDS: Final = 40.0
 _threads = ThreadPoolExecutor(max_workers=8, thread_name_prefix="connections")
 
 
-async def call[T](name: str, function: Callable[[], T]) -> T:
+async def call[T](name: str, function: Callable[[], T], seconds: float | None = None) -> T:
     """Run a function in a thread, and replace its errors by ones that may be shown.
 
     Args:
         name: What is connected to, for the log.
         function: The blocking call.
+        seconds: How long it may take, if not as long as usual.
 
     Raises:
         ConnectionFailedError: It failed or took too long.
         NotFoundError: The function raised it.
     """
     try:
-        async with asyncio.timeout(TOTAL_SECONDS):
+        async with asyncio.timeout(seconds or TOTAL_SECONDS):
             return await asyncio.get_running_loop().run_in_executor(_threads, function)
     except NotFoundError:
         raise

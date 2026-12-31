@@ -18,6 +18,7 @@ const TYPE_LABELS: Record<string, string> = {
   profile_file: 'Column profile of a file',
   speed_test: 'Speed test',
   check_file: 'Index check of a file',
+  find_unused_files: 'Unused files',
 }
 
 const STATUS: Record<Task['status'], { label: string; tone: Tone }> = {
