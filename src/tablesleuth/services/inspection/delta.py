@@ -42,6 +42,18 @@ def _time(info: dict[str, Any], written_at: datetime) -> datetime:
     return datetime.fromtimestamp(found / 1000, UTC) if isinstance(found, int) else written_at
 
 
+def _z_order(info: dict[str, Any]) -> dict[str, list[str]]:
+    """Return the columns that a version put its files in order by, if any."""
+    text = (info.get("operationParameters") or {}).get("zOrderBy")
+    try:
+        # Spark writes the list as text.
+        columns = json.loads(text) if isinstance(text, str) else text
+    except ValueError:
+        return {}
+    found = [str(each) for each in columns] if isinstance(columns, list) else []
+    return {"zOrderBy": found} if found else {}
+
+
 def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
     """Return what the log says about a version, without its totals."""
     info = read_commit(delta.log, version)
@@ -53,7 +65,7 @@ def read_version(delta: OpenDelta, version: int) -> SnapshotFacts:
         operation=str(operation) if operation else None,
         schema_id=None,
         totals="not_read" if version in delta.log.readable else "unavailable",
-        summary={name: value for name, value in info.items() if name in _KEPT},
+        summary={name: value for name, value in info.items() if name in _KEPT} | _z_order(info),
     )
 
 

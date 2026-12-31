@@ -4,6 +4,7 @@ import re
 import shutil
 
 import pytest
+from deltalake import DeltaTable
 from sqlalchemy import select, update
 
 from tablesleuth.db import Finding, TrackedTable
@@ -109,6 +110,26 @@ async def test_equality_deletes_are_found(tables, inspect, show):
 def old_delta(tables):
     """Take the Delta table back to where it has both findings."""
     return _go_back(tables / "delta/compacted", ["_delta_log/*3.*"])
+
+
+async def test_vacuum_resolves_unused_files(tables, inspect, show):
+    """Spark's VACUUM ran on this table, so its unused files are put back first."""
+    table = tables / "delta/clustered"
+    unused = DeltaTable(table).vacuum(dry_run=True)
+    for name in unused:
+        (table / name).write_bytes(b"x" * 50_000)
+    await inspect("/fixtures/delta/clustered")
+    before = await show()
+    assert before["unchecked"] == []
+    [found] = [each for each in before["findings"] if each["rule"] == "unused_files"]
+    assert [each["value"] for each in found["content"]["evidence"][:2]] == [
+        len(unused),
+        len(unused) * 50_000,
+    ]
+    for name in unused:
+        (table / name).unlink()
+    await inspect("/fixtures/delta/clustered")
+    assert _states(await show())["unused_files"] == "resolved"
 
 
 async def _change(client, finding, **body):

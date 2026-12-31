@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from tablesleuth.schemas.tables import TableFormat
-from tablesleuth.services.findings import files, iceberg
+from tablesleuth.services.findings import delta, files, iceberg
 from tablesleuth.services.findings.facts import NotKnownError, Problem, TableFacts
 from tablesleuth.services.findings.limits import Limits
 
@@ -35,6 +35,10 @@ RULES: Final[dict[str, Rule]] = {
     "old_snapshots": Rule("Many old snapshots", iceberg.many_old_snapshots, "iceberg"),
     "outdated_statistics": Rule("Outdated statistics", iceberg.outdated_statistics, "iceberg"),
     "aws_maintenance": Rule("Maintenance by AWS", iceberg.aws_maintenance, "iceberg"),
+    "unused_files": Rule("Unused files", delta.unused_files, "delta"),
+    "long_log": Rule("Long log since the last checkpoint", delta.long_log, "delta"),
+    "worn_off_order": Rule("Clustering has worn off", delta.worn_off_order, "delta"),
+    "costly_changes": Rule("Costly changes", delta.costly_changes, "delta"),
 }
 
 

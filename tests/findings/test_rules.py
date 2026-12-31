@@ -42,7 +42,7 @@ def _facts(files, **others):
 def _found(files, **others):
     verdict = judge(_facts(files, **others), Limits())
     assert verdict.unchecked == {}
-    assert verdict.checked == list(RULES)
+    assert verdict.checked == [name for name, rule in RULES.items() if rule.format != "delta"]
     return dict(verdict.problems)
 
 
@@ -186,7 +186,9 @@ def test_a_rule_without_its_numbers_does_not_run():
 
     nothing = judge(TableFacts(format="delta", files=None, partitioned=True), Limits())
     assert (nothing.problems, nothing.checked) == ([], [])
-    assert set(nothing.unchecked) == {name for name, rule in RULES.items() if not rule.format}
+    assert set(nothing.unchecked) == {
+        name for name, rule in RULES.items() if rule.format != "iceberg"
+    }
 
 
 def test_nobody_has_to_compact_in_s3_tables():

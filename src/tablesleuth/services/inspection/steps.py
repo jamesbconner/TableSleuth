@@ -23,9 +23,10 @@ from tablesleuth.services.connections import (
 from tablesleuth.services.connections.catalogs import properties_of
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.inspection import delta, iceberg, store
+from tablesleuth.services.inspection.delta_upkeep import find_unused, read_layout
 from tablesleuth.services.inspection.facts import Details, History, pack
 from tablesleuth.services.inspection.file_lists import read_list
-from tablesleuth.services.tables import OpenDelta, OpenTable, open_table
+from tablesleuth.services.tables import OpenDelta, OpenTable, commits_since_checkpoint, open_table
 
 INSPECT: Final = "inspect"
 READ_OLDER: Final = "read_older_versions"
@@ -214,10 +215,43 @@ async def _ask_aws(source: CatalogSource | PathSource) -> tuple[MaintenanceStatu
         return None, str(exc)
 
 
+async def _known[T](run: _Run, read: Callable[[], T]) -> T | str:
+    """Return a fact that only one rule needs, or why it is not known."""
+    try:
+        return await call(run.entry.name, read)
+    except ConnectionFailedError as exc:
+        return str(exc)
+
+
+async def _delta_facts(run: _Run, table: OpenDelta) -> findings.DeltaFacts:
+    async with run.sessions() as session:
+        versions = await store.snapshots_in_table(session, run.entry)
+    await run.reporter.progress(0, 0, "Looking for unused files")
+    return findings.DeltaFacts(
+        commits_since_checkpoint=len(commits_since_checkpoint(table.log)),
+        unused=await _known(run, lambda: find_unused(table)),
+        layout=await _known(run, lambda: read_layout(table, versions)),
+        changes=versions,
+    )
+
+
+def _iceberg_facts(details: Details, history: History) -> findings.IcebergFacts:
+    return findings.IcebergFacts(
+        now=datetime.now(UTC),
+        current=history.current,
+        snapshots=history.snapshots,
+        refs=details.refs,
+        statistics=details.statistics or [],
+    )
+
+
 async def _judge(
-    run: _Run, details: Details, current: str | None, history: History | None = None
+    run: _Run,
+    details: Details,
+    current: str | None,
+    own: findings.IcebergFacts | findings.DeltaFacts,
 ) -> findings.Verdict:
-    """Look for problems in the current version. The history is for Iceberg tables."""
+    """Look for problems in the current version, also with the facts of its own format."""
     await run.reporter.progress(0, 0, "Looking for problems")
     data = None
     if current is None:
@@ -238,15 +272,8 @@ async def _judge(
             files=None if data is None else read_list(data),
             partitioned=bool(details.partitioned_by),
             properties=details.properties,
-            iceberg=None
-            if history is None
-            else findings.IcebergFacts(
-                now=datetime.now(UTC),
-                current=current,
-                snapshots=history.snapshots,
-                refs=details.refs,
-                statistics=details.statistics or [],
-            ),
+            iceberg=own if isinstance(own, findings.IcebergFacts) else None,
+            delta=own if isinstance(own, findings.DeltaFacts) else None,
             in_s3_tables=in_s3_tables,
             maintenance=status,
             maintenance_error=error,
@@ -274,7 +301,8 @@ async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
         missing.append(f"The totals of some versions: {exc}")
     current = str(table.table.version())
     missing += await _keep_current_files(run, table, current)
-    return _Outcome(current, new, missing, await _judge(run, details, current))
+    facts = await _delta_facts(run, table)
+    return _Outcome(current, new, missing, await _judge(run, details, current, facts))
 
 
 async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
@@ -285,7 +313,7 @@ async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     missing = []
     if history.current is not None:
         missing = await _keep_current_files(run, table, history.current)
-    verdict = await _judge(run, details, history.current, history)
+    verdict = await _judge(run, details, history.current, _iceberg_facts(details, history))
     return _Outcome(history.current, new, missing, verdict)
 
 

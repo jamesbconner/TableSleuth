@@ -28,6 +28,8 @@ Work towards 1.0, a web application that runs in Docker.
   no longer sees it, and can be dismissed
 - Findings for Iceberg tables: equality deletes, many old snapshots, outdated statistics files, and
   maintenance by AWS that fails or is turned off
+- Findings for Delta tables: unused files with their size, a long log since the last checkpoint,
+  clustering or Z-order that has worn off, and changes that copy many rows
 - Branches and tags with how long they are kept, partitioning, sort order and table properties
 - Connections to Glue, S3 Tables, REST and SQLite catalogs, with their state on the Status page
 - Optional API key (`TABLESLEUTH_API_KEY`)

@@ -393,6 +393,43 @@ def make_iceberg_maintenance() -> None:
     record_iceberg("v2_maintained")
 
 
+def make_delta_maintenance() -> None:
+    """Orders that wear off and unused files, then the commands that TableSleuth suggests."""
+    # Small, so that a small table has many files after OPTIMIZE.
+    for name in ("maxFileSize", "minFileSize"):
+        spark.conf.set(f"spark.databricks.delta.optimize.{name}", "8000")
+    for name in ("minCubeSize.threshold", "targetCubeSize"):
+        spark.conf.set(f"spark.databricks.delta.optimize.clustering.mergeStrategy.{name}", "8000")
+    spark.conf.set("spark.databricks.delta.retentionDurationCheck.enabled", "false")
+
+    def fill(t: str, lo: int) -> None:
+        # Mixed up, so that every file has ids from the whole range.
+        sql(
+            f"INSERT INTO {t} SELECT /*+ REPARTITION(6) */ id, id % 97 AS other, "
+            f"sha2(cast(id AS STRING), 256) AS text FROM range({lo}, 4000, 2, 2)"
+        )
+
+    for name, layout, optimize in (
+        ("z_ordered", "", " ZORDER BY (id, other)"),
+        ("clustered", " CLUSTER BY (id)", ""),
+    ):
+        t = f"delta.`{ROOT}/delta/{name}`"
+        sql(
+            f"CREATE TABLE {t} (id BIGINT, other BIGINT, text STRING) USING delta{layout} "
+            "TBLPROPERTIES ('delta.deletedFileRetentionDuration'='interval 0 hours', "
+            "'delta.enableDeletionVectors'='false')"
+        )
+        fill(t, 0)
+        sql(f"OPTIMIZE {t}{optimize}")
+        fill(t, 1)
+        sql(f"UPDATE {t} SET other = 0 WHERE id = 5")
+        sql(f"DELETE FROM {t} WHERE id = 6")
+        sql(f"OPTIMIZE {t}{optimize}")
+        sql(f"VACUUM {t}")
+        last = sql(f"DESCRIBE HISTORY {t}").selectExpr("max(version) v").first().v
+        record_delta(name, [last])
+
+
 GROUP = sys.argv[1]
 {
     "iceberg": make_iceberg,
@@ -402,6 +439,7 @@ GROUP = sys.argv[1]
     "iceberg-maintenance": make_iceberg_maintenance,
     "iceberg-compaction": make_iceberg_compaction,
     "delta-compaction": make_delta_compaction,
+    "delta-maintenance": make_delta_maintenance,
     "delta-features": make_delta_features,
     "delta-partitions": make_delta_partitions,
 }[GROUP]()

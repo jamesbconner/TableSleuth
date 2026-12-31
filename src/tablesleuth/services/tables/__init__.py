@@ -7,15 +7,21 @@ from tablesleuth.services.tables.check import (
     open_table,
     summary_total,
 )
-from tablesleuth.services.tables.delta_log import read_commit
+from tablesleuth.services.tables.delta_log import (
+    commits_since_checkpoint,
+    read_clustering,
+    read_commit,
+)
 from tablesleuth.services.tables.open import OpenDelta
 
 __all__ = [
     "OpenDelta",
     "OpenTable",
     "check_table",
+    "commits_since_checkpoint",
     "count_delta",
     "open_table",
+    "read_clustering",
     "read_commit",
     "summary_total",
 ]

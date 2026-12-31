@@ -63,7 +63,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [x] (code removed in M4) `DeltaAdapter.list_snapshots` replays JSON commits from version 0 and ignores checkpoints, so file counts are too low once old commits are cleaned up
 - [x] (code removed in M4) `IcebergMetadataService.load_table` rejects every `s3://` metadata path because it uses a local `exists()` check
 - [x] `resources/examples/delta_forensics.py` read `SnapshotInfo.version`, which does not exist
-- [ ] `DeltaForensics.analyze_storage_waste` calls live files waste when the table has deletion vectors, so it recommends `VACUUM` with 100% waste. A delete removes and re-adds the same file. Seen with `tests/fixtures/tables/delta/deletion_vectors`. Goes away when M5 replaces this code
+- [x] (code removed in M5) `DeltaForensics.analyze_storage_waste` calls live files waste when the table has deletion vectors, so it recommends `VACUUM` with 100% waste. A delete removes and re-adds the same file. Seen with `tests/fixtures/tables/delta/deletion_vectors`.
 - [x] (script removed in M4) `resources/examples/inspect_s3_tables.py` fails on a Windows console when it prints a tick
 
 ## CodeQL baseline (2026-12-30, before the removal)

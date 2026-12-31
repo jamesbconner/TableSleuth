@@ -44,3 +44,18 @@ class Limits:
     old_snapshots_part: float = 0.5
     # The rows that changed since the statistics were made, as a part of those stored now.
     statistics_changed: tuple[float, float] = (0.1, 0.5)
+    # Unused files, by size, as a part of all that is stored. The first two are 0.6's.
+    unused_files: int = 10
+    unused_part: tuple[float, float, float] = (0.15, 0.3, 0.7)
+    # Commits since the last checkpoint, in times of the table's own interval. Some writers are a
+    # little late, and 0.6 started at twenty commits too.
+    log_commits: int = 20
+    log_intervals: tuple[int, int, int] = (2, 10, 50)
+    # What a filter on one value reads. In good order it is a few percent, or more with several
+    # columns. When as much data without order was added as there was, it is about half.
+    order_part_read: tuple[float, float] = (0.3, 0.6)
+    ordered_files: int = 10
+    ordered_bytes: int = 1000 * MB
+    # Rows copied for each changed row. The first two are 0.6's.
+    copied_times: tuple[int, int, int] = (10, 20, 100)
+    copied_rows: int = 1_000_000

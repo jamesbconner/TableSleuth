@@ -18,6 +18,7 @@ counts that Spark read back for every snapshot, so other engines can be checked 
 | `iceberg/v3_default_values` | A column added with a default value |
 | `iceberg/v3_variant` | A variant column, which PyIceberg 0.12.0 can't open |
 | `delta/compacted` | The same for Delta |
+| `delta/clustered`, `delta/z_ordered` | Files put in order, mixed up by later writes, put in order again, then `VACUUM` |
 | `delta/clustering` | Liquid clustering, after `OPTIMIZE` |
 | `delta/column_mapping` | A renamed and a dropped column |
 | `delta/partitioned` | Partition columns, one renamed, a null and a space in the values, and a deletion vector for only one of the files |
@@ -33,7 +34,7 @@ The Iceberg metadata records paths under `/fixtures`, so reading these from the 
 also exercises path mapping. That is deliberate.
 
 To rebuild, put the three jars named in `make_fixtures.sh` in a folder, then run it for each of
-`iceberg`, `delta`, `iceberg-features`, `iceberg-branches`, `delta-features`, `delta-partitions`, `iceberg-compaction`, `iceberg-maintenance` and `delta-compaction`,
+`iceberg`, `delta`, `iceberg-features`, `iceberg-branches`, `delta-features`, `delta-partitions`, `iceberg-compaction`, `iceberg-maintenance`, `delta-compaction` and `delta-maintenance`,
 against an empty output folder:
 
     bash make_fixtures.sh <jar folder> <output folder> make_fixtures.py iceberg

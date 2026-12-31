@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
 from pyarrow.fs import FileSelector, FileSystem
 
 _COMMIT: Final = re.compile(r"(\d{20})\.json")
@@ -36,9 +38,14 @@ class DeltaLog:
     """The log folder of a table, as it was when the table was opened."""
 
     filesystem: FileSystem
+    # The table's, with the log in it.
+    folder: str
     commits: dict[int, Commit]
     # Versions whose list of files can be put together from what is left of the log.
     readable: frozenset[int]
+    # The files of the newest whole checkpoint up to this version, and its number.
+    checkpoint: tuple[str, ...]
+    checkpoint_version: int | None
 
 
 def _whole_checkpoints(names: list[str]) -> set[int]:
@@ -67,7 +74,13 @@ def read_log(filesystem: FileSystem, folder: str, current: int) -> DeltaLog:
         follows = version == 0 or version - 1 in readable
         if version in checkpoints or (version in commits and follows):
             readable.add(version)
-    return DeltaLog(filesystem, commits, frozenset(readable))
+    newest = max((version for version in checkpoints if version <= current), default=None)
+    paths = tuple(
+        file.path
+        for file in files
+        if (match := _CHECKPOINT.fullmatch(file.base_name)) and int(match[1]) == newest
+    )
+    return DeltaLog(filesystem, folder, commits, frozenset(readable), paths, newest)
 
 
 def read_commit(log: DeltaLog, version: int) -> dict[str, Any]:
@@ -78,3 +91,50 @@ def read_commit(log: DeltaLog, version: int) -> dict[str, Any]:
             if b'"commitInfo"' in line and (info := json.loads(line).get("commitInfo")):
                 return dict(info)
     return {}
+
+
+def commits_since_checkpoint(log: DeltaLog) -> list[int]:
+    """Return the versions that opening the table reads one by one, newest first."""
+    last = -1 if log.checkpoint_version is None else log.checkpoint_version
+    return sorted((version for version in log.commits if version > last), reverse=True)
+
+
+def _clustering_in(actions: list[dict[str, Any]]) -> list[list[str]] | None:
+    """Return the columns that some actions cluster by, or None if they don't say."""
+    for action in reversed(actions):
+        domain = action.get("domainMetadata") or {}
+        if domain.get("domain") == "delta.clustering":
+            if domain.get("removed"):
+                return []
+            columns = json.loads(domain["configuration"]).get("clusteringColumns", [])
+            return [[str(part) for part in column] for column in columns]
+    return None
+
+
+def _checkpoint_actions(log: DeltaLog, path: str) -> list[dict[str, Any]]:
+    """Return the actions with metadata of a checkpoint, without its long list of files."""
+    if path.endswith(".json"):
+        with log.filesystem.open_input_stream(path) as stream:
+            lines = stream.read().splitlines()
+        return [json.loads(line) for line in lines if b'"domainMetadata"' in line]
+    with log.filesystem.open_input_file(path) as file:
+        parquet = pq.ParquetFile(file)
+        if "domainMetadata" not in parquet.schema_arrow.names:
+            return []
+        rows = parquet.read(columns=["domainMetadata"])
+        return list(rows.filter(pc.is_valid(rows["domainMetadata"])).to_pylist())
+
+
+def read_clustering(log: DeltaLog) -> list[list[str]]:
+    """Return the columns that a table is clustered by, each as its path of names in the log.
+
+    delta-rs doesn't tell.
+    """
+    for version in commits_since_checkpoint(log):
+        with log.filesystem.open_input_stream(log.commits[version].path) as stream:
+            lines = [each for each in stream.read().splitlines() if b'"domainMetadata"' in each]
+        found = _clustering_in([json.loads(line) for line in lines])
+        if found is not None:
+            return found
+    actions = [each for path in log.checkpoint for each in _checkpoint_actions(log, path)]
+    return _clustering_in(actions) or []

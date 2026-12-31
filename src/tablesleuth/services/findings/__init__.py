@@ -1,6 +1,13 @@
 """Finds out what is wrong with a table, and keeps track of it."""
 
-from tablesleuth.services.findings.facts import IcebergFacts, TableFacts, commands_for
+from tablesleuth.services.findings.facts import (
+    DeltaFacts,
+    IcebergFacts,
+    Layout,
+    TableFacts,
+    Unused,
+    commands_for,
+)
 from tablesleuth.services.findings.limits import Limits
 from tablesleuth.services.findings.rules import Verdict, judge
 from tablesleuth.services.findings.store import (
@@ -12,9 +19,12 @@ from tablesleuth.services.findings.store import (
 )
 
 __all__ = [
+    "DeltaFacts",
     "IcebergFacts",
+    "Layout",
     "Limits",
     "TableFacts",
+    "Unused",
     "Verdict",
     "commands_for",
     "dismiss",
