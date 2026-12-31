@@ -22,6 +22,25 @@ def _as_text(name: str, kind: str) -> str:
     return shorten(quote_name(name)) if _can_show(kind) else "NULL"
 
 
+def texts_of(
+    connection: duckdb.DuckDBPyConnection, table: str, most: int
+) -> tuple[list[SampleColumn], int, str]:
+    """Return a table's first columns, how many it has, and the SQL that gives them as text.
+
+    Args:
+        connection: Has the table.
+        table: One that this program made, so its name is safe.
+        most: How many columns to return.
+    """
+    described = connection.execute(f"DESCRIBE {table}").fetchall()
+    columns = [
+        SampleColumn(name=str(name), type=str(kind), can_show=_can_show(str(kind)))
+        for name, kind, *_ in described
+    ]
+    shown = columns[:most]
+    return shown, len(columns), ", ".join(_as_text(each.name, each.type) for each in shown)
+
+
 def read_rows(connection: duckdb.DuckDBPyConnection, scan: Scan) -> Sample:
     """Read the first rows that DuckDB finds."""
     # Kept in memory, because asking for the columns first would open the table twice. The
@@ -30,16 +49,11 @@ def read_rows(connection: duckdb.DuckDBPyConnection, scan: Scan) -> Sample:
         f"CREATE TEMP TABLE found AS SELECT * FROM {scan.function} LIMIT {ROWS}",  # nosec B608
         scan.arguments,
     )
-    described = connection.execute("DESCRIBE found").fetchall()
-    columns = [(str(name), str(kind)) for name, kind, *_ in described]
-    shown = columns[:COLUMNS]
-    texts = ", ".join(_as_text(name, kind) for name, kind in shown)
+    columns, total, texts = texts_of(connection, "found", COLUMNS)
     rows = connection.execute(f"SELECT {texts} FROM found").fetchall()  # nosec B608
     return Sample(
-        columns=[
-            SampleColumn(name=name, type=kind, can_show=_can_show(kind)) for name, kind in shown
-        ],
-        more_columns=len(columns) - len(shown),
+        columns=columns,
+        more_columns=total - len(columns),
         rows=[list(row) for row in rows],
         read_at=datetime.now(UTC),
     )

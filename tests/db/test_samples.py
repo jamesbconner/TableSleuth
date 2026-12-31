@@ -9,9 +9,9 @@ import pytest_asyncio
 from sqlalchemy import update
 
 from tablesleuth.db import TrackedTable
-from tablesleuth.services import tasks
+from tablesleuth.services import kept, tasks
 from tablesleuth.services.queries import duck, scans, subjects
-from tablesleuth.services.samples import steps, store
+from tablesleuth.services.samples import steps
 from tablesleuth.services.storage import LocationRules
 from tablesleuth.workers import harness
 from tablesleuth.workers.samples import _sample, _sample_file
@@ -26,7 +26,7 @@ def extensions():
 @pytest.fixture(autouse=True)
 def redis(monkeypatch):
     """A Redis that keeps what it is told, and for how long."""
-    kept = {}
+    known = {}
 
     class Client:
         async def __aenter__(self):
@@ -36,13 +36,13 @@ def redis(monkeypatch):
             pass
 
         async def set(self, key, value, ex):
-            kept[key] = (value, ex)
+            known[key] = (value, ex)
 
         async def get(self, key):
-            return kept.get(key, (None,))[0]
+            return known.get(key, (None,))[0]
 
-    monkeypatch.setattr(store.aioredis, "from_url", lambda _: Client())
-    return kept
+    monkeypatch.setattr(kept.aioredis, "from_url", lambda _: Client())
+    return known
 
 
 @pytest.fixture
@@ -97,9 +97,9 @@ async def test_rows_of_an_older_version(client, inspect, sample, redis):
     assert seconds == 3600
     # The second is from an older TableSleuth.
     [key] = redis
-    for kept in ({}, {key: ('{"rows": []}', 3600)}):
+    for earlier in ({}, {key: ('{"rows": []}', 3600)}):
         redis.clear()
-        redis.update(kept)
+        redis.update(earlier)
         gone = await client.get("/api/samples/2")
         assert (gone.status_code, gone.json()["detail"]) == (404, "These rows are no longer kept")
 

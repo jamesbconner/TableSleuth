@@ -98,6 +98,19 @@ async def scan_versions_of(
     return await call(entry.name, lambda: [scan_table(table, each) for each in ids])
 
 
+async def scan_versions(
+    sessions: Sessions, table_id: int, snapshot_ids: list[str], reporter: inspection.Reporter
+) -> list[duck.Scan]:
+    """Return how to read snapshots of a table in the library.
+
+    Raises:
+        ConnectionFailedError: The table can't be reached or read.
+        NotFoundError: The table is gone, or no longer has one of these snapshots.
+    """
+    entry, table = await inspection.open_versions(sessions, table_id, snapshot_ids, reporter)
+    return await call(entry.name, lambda: [scan_table(table, each) for each in snapshot_ids])
+
+
 async def scan_file_of(sessions: Sessions, task_id: int) -> duck.Scan:
     """Return how to read the Parquet file that a task names.
 
@@ -122,6 +135,15 @@ async def open_scan(scan: duck.Scan, *, cached: bool = True) -> duckdb.DuckDBPyC
         ConnectionFailedError: There is no way to sign in.
     """
     return await call("DuckDB", lambda: duck.open_for(scan, rules(), cached=cached))
+
+
+async def open_together(scans: list[duck.Scan]) -> duckdb.DuckDBPyConnection:
+    """Open a connection for several tables. See ``duck.open_for_all``.
+
+    Raises:
+        ConnectionFailedError: There is no way to sign in.
+    """
+    return await call("DuckDB", lambda: duck.open_for_all(scans, rules()))
 
 
 async def work_on[T](

@@ -55,7 +55,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - Plan and progress: `tasks/m6-plan.md`
   - Start from `services/profiling/gizmo_duckdb.py` on `release/0.6`: column profile SQL, `EXPLAIN` parsing, filter checks
   - 0.6 registered each snapshot as a table in a local SQLite catalog, so that two versions could be queried side by side under their own names without changing the real table. 1.0 keeps that ability: two named, fixed snapshots per test, held only for the test and never written to a catalog
-- [ ] M7 Trends, unused files, Iceberg v3 readiness and the SQL console. No scheduled inspections in 1.0
+- [x] M7 Trends, unused files, Iceberg v3 readiness and the SQL console. No scheduled inspections in 1.0
   - Plan and progress: `tasks/m7-plan.md`
 - [ ] M8 Harden and release 1.0
 - [ ] M9 Host on AWS (after 1.0)

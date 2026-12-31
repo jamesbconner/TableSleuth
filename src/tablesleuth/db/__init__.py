@@ -2,6 +2,7 @@
 
 from tablesleuth.db.app_setting import AppSetting
 from tablesleuth.db.base import Base
+from tablesleuth.db.console_query import ConsoleQuery
 from tablesleuth.db.finding import Finding
 from tablesleuth.db.inspection import FileList, Inspection, SchemaVersion, Snapshot
 from tablesleuth.db.speed_test import SpeedTest
@@ -13,6 +14,7 @@ __all__ = [
     "AppSetting",
     "BackgroundTask",
     "Base",
+    "ConsoleQuery",
     "FileList",
     "Finding",
     "Inspection",

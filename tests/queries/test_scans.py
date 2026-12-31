@@ -349,3 +349,41 @@ async def test_a_path_cannot_choose_another_server(s3, other_server, tmp_path, n
 
 def _number(file):
     return int(re.sub(r"\D", "", file.name.split("-")[0].split(".")[0]))
+
+
+async def test_free_sql_only_reaches_the_buckets_of_its_tables(s3, allow, tmp_path):
+    allow(tmp_path)
+    for bucket in ("second", "other"):
+        s3.create_bucket(Bucket=bucket)
+    file = next((TABLES / "delta/clustering").glob("*.parquet"))
+    for bucket in ("lake", "second", "other"):
+        s3.upload_file(str(file), bucket, "a.parquet")
+    chosen = [duck.Scan("", [], f"s3://{bucket}/a.parquet") for bucket in ("lake", "second")]
+    connection = duck.open_for_all(chosen, scans.rules())
+    for path in ("s3://lake/a.parquet", "s3a://second/a.parquet"):
+        assert connection.execute(f"SELECT count(*) FROM '{path}'").fetchall() == [(50,)]
+    for statement in (
+        "FROM 's3://other/a.parquet'",
+        "COPY (SELECT 1) TO 's3://other/b.parquet'",
+        f"FROM read_text('{(tmp_path / 'x').as_posix()}')",
+        "SET lock_configuration = false",
+    ):
+        with pytest.raises(duck.duckdb.Error):
+            connection.execute(statement)
+    connection.close()
+    assert [each["Key"] for each in s3.list_objects_v2(Bucket="other")["Contents"]] == ["a.parquet"]
+
+
+async def test_one_bucket_can_not_have_two_sign_ins(s3, allow, tmp_path):
+    allow(tmp_path)
+    found = [
+        duck.Scan("", [], "s3://lake/x", {"s3.access-key-id": key, "s3.secret-access-key": "x"})
+        for key in ("a", "b")
+    ]
+    with pytest.raises(ConnectionFailedError, match="sign in differently"):
+        duck.open_for_all(found, scans.rules())
+
+
+def test_arguments_are_written_as_values():
+    scan = duck.Scan("f(?, version = ?, name = '%s')", ["it's?", 5], "")
+    assert duck.written_out(scan) == "f('it''s?', version = 5, name = '%s')"

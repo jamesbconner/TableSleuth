@@ -34,6 +34,11 @@ database password, copy `.env.example` to `.env` first.
 TableSleuth can only read what you give it. `config/` holds your Iceberg catalogs, and `.env` names a
 folder with local tables and your AWS profile. The containers can't change any of them.
 
+The SQL page is off at first. `SQL_CONSOLE=true` in `.env` turns it on, and then anyone who can open
+the app can run a `SELECT` on tables from the library. TableSleuth refuses everything that it doesn't
+know to be harmless. Still, use an AWS profile that may only read, so that a mistake in that check
+could change nothing. `AWS_PROFILE` in `.env` chooses it.
+
 Programs can also use the API directly, on port 8193. `TABLESLEUTH_API_KEY` in `.env` makes them send
 a key. It doesn't protect the web app, which adds the key by itself.
 

@@ -4,6 +4,66 @@
  */
 
 export interface paths {
+    "/api/console": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Console
+         * @description Return whether the console is on, its limits, and the last queries.
+         */
+        get: operations["get_console_api_console_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/console/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Query
+         * @description Run a SELECT in the background, on versions of tables in the library.
+         */
+        post: operations["start_query_api_console_queries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/console/results/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Result
+         * @description Return the rows of a query. They are kept for an hour.
+         */
+        get: operations["get_result_api_console_results__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/findings": {
         parameters: {
             query?: never;
@@ -1046,6 +1106,106 @@ export interface components {
              * Format: date-time
              */
             read_at: string;
+        };
+        /**
+         * ConsoleEntry
+         * @description A query that was run.
+         */
+        ConsoleEntry: {
+            /** Id */
+            id: number;
+            /** Sql */
+            sql: string;
+            /** Tables */
+            tables: components["schemas"]["ConsoleTable"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ConsoleRequest
+         * @description A query to run.
+         */
+        ConsoleRequest: {
+            /** Sql */
+            sql: string;
+            /** Tables */
+            tables: components["schemas"]["ConsoleTable"][];
+        };
+        /**
+         * ConsoleResult
+         * @description The rows of a query, or why DuckDB could not run it.
+         */
+        ConsoleResult: {
+            /**
+             * Columns
+             * @description The first 500
+             */
+            columns: components["schemas"]["SampleColumn"][];
+            /**
+             * More Columns
+             * @description How many are left out
+             */
+            more_columns: number;
+            /**
+             * Rows
+             * @description Long values are cut, and end with …
+             */
+            rows: (string | null)[][];
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /**
+             * More Rows
+             * @description Whether there are more than these
+             */
+            more_rows: boolean;
+            /** Seconds */
+            seconds: number;
+            /**
+             * Error
+             * @description In DuckDB's words. It can have values from the tables
+             */
+            error: string | null;
+        };
+        /**
+         * ConsoleState
+         * @description Whether the console is on, and what was run in it.
+         */
+        ConsoleState: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Rows
+             * @description The most that a query returns
+             */
+            rows: number;
+            /**
+             * Seconds
+             * @description How long a query may take
+             */
+            seconds: number;
+            /**
+             * Queries
+             * @description The last 50, newest first
+             */
+            queries: components["schemas"]["ConsoleEntry"][];
+        };
+        /**
+         * ConsoleTable
+         * @description One version of a table in the library, and its name in the query.
+         */
+        ConsoleTable: {
+            /** Name */
+            name: string;
+            /** Table Id */
+            table_id: number;
+            /** Snapshot Id */
+            snapshot_id: string;
         };
         /**
          * DashboardInfo
@@ -2760,6 +2920,90 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_console_api_console_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleState"];
+                };
+            };
+        };
+    };
+    start_query_api_console_queries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_result_api_console_results__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_findings_api_tables__table_id__findings_get: {
         parameters: {
             query?: never;

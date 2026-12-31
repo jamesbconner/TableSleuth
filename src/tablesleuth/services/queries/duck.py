@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -25,7 +25,9 @@ INTERRUPT_AGAIN_SECONDS: Final = 0.2
 
 # Which addresses on S3 may be read is decided by AWS's permissions, as everywhere in the app.
 # DuckDB needs the certificates to connect.
-_ON_S3: Final = ("s3://", "s3a://", "s3n://", "/etc/ssl/certs/")
+_SCHEMES: Final = ("s3://", "s3a://", "s3n://")
+_CERTIFICATES: Final = "/etc/ssl/certs/"
+_ON_S3: Final = (*_SCHEMES, _CERTIFICATES)
 
 _ELSEWHERE: Final = (
     "A file that it needs is missing or not in the table's own folder, where DuckDB looks"
@@ -59,6 +61,11 @@ class Scan:
         """Whether it is on S3."""
         return self.location.startswith("s3://")
 
+    @property
+    def bucket(self) -> str:
+        """The bucket, if it is on S3."""
+        return self.location.removeprefix("s3://").split("/")[0]
+
 
 def quote(text: str) -> str:
     """Write a text for SQL, where it can't be passed as an argument."""
@@ -68,6 +75,13 @@ def quote(text: str) -> str:
 def quote_name(name: str) -> str:
     """Write a column's name for SQL."""
     return '"' + name.replace('"', '""') + '"'
+
+
+def written_out(scan: Scan) -> str:
+    """Return the SQL that reads something, for where it can't have arguments."""
+    first, *others = scan.function.split("?")
+    values = [quote(each) if isinstance(each, str) else str(int(each)) for each in scan.arguments]
+    return first + "".join(map("".join, zip(values, others, strict=True)))
 
 
 def shorten(value: str) -> str:
@@ -81,7 +95,7 @@ def _first(properties: Properties, *names: str) -> str | None:
 
 
 def _secret(scan: Scan) -> str:
-    """Return the SQL that lets DuckDB sign in to S3 as PyIceberg does."""
+    """Return how DuckDB signs in to S3 as PyIceberg does, as the options of a secret."""
     properties = {**s3_defaults(scan.properties), **without_empty(scan.properties)}
     if _first(properties, "s3.role-arn", "client.role-arn"):
         raise ConnectionFailedError("Rows can't be read from a catalog that uses its own AWS role")
@@ -99,13 +113,33 @@ def _secret(scan: Scan) -> str:
             "USE_SSL": "false" if address.scheme == "http" else "true",
         }
     else:
-        options["REGION"] = bucket_region(scan.location.removeprefix("s3://").split("/")[0])
-    given = ", ".join(f"{name} {quote(value)}" for name, value in options.items() if value)
-    return f"CREATE SECRET (TYPE s3, {given})"
+        options["REGION"] = bucket_region(scan.bucket)
+    return ", ".join(f"{name} {quote(value)}" for name, value in options.items() if value)
 
 
-def _sign_in(connection: duckdb.DuckDBPyConnection, scan: Scan) -> None:
-    statement = _secret(scan)
+def _in_bucket(bucket: str) -> list[str]:
+    return [f"{scheme}{bucket}/" for scheme in _SCHEMES]
+
+
+def _list(texts: Iterable[str]) -> str:
+    return f"[{', '.join(quote(text) for text in texts)}]"
+
+
+def _sign_in_to_each(connection: duckdb.DuckDBPyConnection, scans: Sequence[Scan]) -> None:
+    """Sign in to each bucket as its own catalog does."""
+    found: dict[str, str] = {}
+    for scan in scans:
+        secret = _secret(scan)
+        if found.setdefault(scan.bucket, secret) != secret:
+            raise ConnectionFailedError(
+                "Two of these tables are in one bucket, but their catalogs sign in differently"
+            )
+    for number, (bucket, secret) in enumerate(found.items()):
+        scope = f"SCOPE {_list(_in_bucket(bucket))}"
+        _create(connection, f"CREATE SECRET bucket_{number} (TYPE s3, {scope}, {secret})")
+
+
+def _create(connection: duckdb.DuckDBPyConnection, statement: str) -> None:
     try:
         connection.execute(statement)
     except duckdb.Error:
@@ -119,12 +153,40 @@ def _connect() -> duckdb.DuckDBPyConnection:
         "threads": settings.duckdb_threads,
         # Nothing here needs more than the memory, so no rows are written to disk.
         "temp_directory": "",
+        # Or a name in a query could mean a variable of this program.
+        "python_enable_replacements": False,
         "autoinstall_known_extensions": False,
         "autoload_known_extensions": False,
     }
     if settings.duckdb_extensions_dir:
         config["extension_directory"] = settings.duckdb_extensions_dir
     return duckdb.connect(config=config)
+
+
+def _lock(connection: duckdb.DuckDBPyConnection, places: Iterable[str], *, cached: bool) -> None:
+    """Allow nothing but reading these places, for good."""
+    connection.execute("SET TimeZone = 'UTC'")
+    connection.execute(f"SET enable_external_file_cache = {str(cached).lower()}")
+    connection.execute(f"SET allowed_directories = {_list(places)}")
+    connection.execute("SET enable_external_access = false")
+    connection.execute("SET lock_configuration = true")
+
+
+def _open(prepare: Callable[[duckdb.DuckDBPyConnection], None]) -> duckdb.DuckDBPyConnection:
+    connection = _connect()
+    try:
+        for name in EXTENSIONS:
+            connection.load_extension(name)
+        prepare(connection)
+    except BaseException:
+        connection.close()
+        raise
+    return connection
+
+
+def _folders(rules: LocationRules) -> list[str]:
+    # A table can have files in any folder that may be read.
+    return [f"{path}/" for path in rules.actual_folders]
 
 
 def open_for(scan: Scan, rules: LocationRules, *, cached: bool = True) -> duckdb.DuckDBPyConnection:
@@ -138,24 +200,35 @@ def open_for(scan: Scan, rules: LocationRules, *, cached: bool = True) -> duckdb
     Raises:
         ConnectionFailedError: There is no way to sign in.
     """
-    connection = _connect()
-    try:
-        for name in EXTENSIONS:
-            connection.load_extension(name)
-        # A table can have files in any folder that may be read.
-        places = _ON_S3 if scan.on_s3 else [f"{path}/" for path in rules.actual_folders]
+
+    def prepare(connection: duckdb.DuckDBPyConnection) -> None:
         if scan.on_s3:
-            _sign_in(connection, scan)
-        connection.execute("SET TimeZone = 'UTC'")
-        connection.execute(f"SET enable_external_file_cache = {str(cached).lower()}")
-        allowed = ", ".join(quote(place) for place in places)
-        connection.execute(f"SET allowed_directories = [{allowed}]")
-        connection.execute("SET enable_external_access = false")
-        connection.execute("SET lock_configuration = true")
-    except BaseException:
-        connection.close()
-        raise
-    return connection
+            _create(connection, f"CREATE SECRET (TYPE s3, {_secret(scan)})")
+        _lock(connection, _ON_S3 if scan.on_s3 else _folders(rules), cached=cached)
+
+    return _open(prepare)
+
+
+def open_for_all(scans: Sequence[Scan], rules: LocationRules) -> duckdb.DuckDBPyConnection:
+    """Open a connection for several tables, for SQL that this program didn't write.
+
+    So on S3 it only reaches the buckets of these tables, and not all that AWS would allow.
+
+    Raises:
+        ConnectionFailedError: There is no way to sign in.
+    """
+    on_s3 = [scan for scan in scans if scan.on_s3]
+    places = [place for scan in on_s3 for place in _in_bucket(scan.bucket)]
+    if on_s3:
+        places.append(_CERTIFICATES)
+    if len(on_s3) < len(scans):
+        places += _folders(rules)
+
+    def prepare(connection: duckdb.DuckDBPyConnection) -> None:
+        _sign_in_to_each(connection, on_s3)
+        _lock(connection, places, cached=True)
+
+    return _open(prepare)
 
 
 def _explain(error: Exception) -> str:

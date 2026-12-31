@@ -13,6 +13,7 @@ from tablesleuth.api.api_key import ApiKeyMiddleware
 from tablesleuth.api.origin import SameOriginMiddleware
 from tablesleuth.api.routes import (
     connections,
+    console,
     findings,
     health,
     limits,
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
         allowed_hosts=[host.strip() for host in settings.allowed_hosts.split(",")],
         www_redirect=False,
     )
+    app.include_router(console.router, prefix="/api")
     app.include_router(findings.router, prefix="/api")
     app.include_router(limits.router, prefix="/api")
     app.include_router(health.router, prefix="/api")

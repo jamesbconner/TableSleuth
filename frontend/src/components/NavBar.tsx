@@ -1,16 +1,21 @@
 import clsx from 'clsx'
 import { NavLink } from 'react-router'
+import { useConsole } from '@/hooks/useConsole'
 import { ThemeToggle } from './ui/ThemeToggle'
 
 const LINKS = [
   { to: '/', label: 'Dashboard' },
   { to: '/tables', label: 'Tables' },
   { to: '/parquet', label: 'Parquet' },
+  { to: '/sql', label: 'SQL' },
   { to: '/tasks', label: 'Tasks' },
   { to: '/status', label: 'Status' },
 ]
 
 export function NavBar() {
+  const { data: sql } = useConsole()
+  // Off for most, and then there is nothing to see.
+  const links = LINKS.filter(({ to }) => to !== '/sql' || sql?.enabled)
   return (
     <nav className="sticky top-0 z-40 bg-gray-900 dark:bg-gray-950 text-white px-6 py-3 flex items-center gap-6">
       <span className="flex items-center gap-2 font-bold text-lg tracking-tight">
@@ -18,7 +23,7 @@ export function NavBar() {
         <span className="sr-only sm:not-sr-only">TableSleuth</span>
       </span>
       <div className="flex min-w-0 flex-1 gap-4 overflow-x-auto">
-        {LINKS.map(({ to, label }) => (
+        {links.map(({ to, label }) => (
           <NavLink
             key={to}
             to={to}

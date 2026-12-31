@@ -17,6 +17,7 @@ x-backend: &backend
     PYICEBERG_HOME: /config
     DUCKDB_MEMORY_LIMIT: ${DUCKDB_MEMORY_LIMIT:-1GB}
     DUCKDB_THREADS: ${DUCKDB_THREADS:-4}
+    SQL_CONSOLE: ${SQL_CONSOLE:-false}
     # Without a value, these are only set when .env or the shell sets them.
     AWS_PROFILE:
     AWS_REGION:
