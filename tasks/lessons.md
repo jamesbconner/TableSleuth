@@ -42,3 +42,9 @@
 
 - **What happened:** I deleted the unused `tests/conftest.py`. Everything passed here, but GitHub runs `tests/db` alone, and without that file it could no longer import its neighbors.
 - **Rule:** After removing or moving a `conftest.py` or `__init__.py`, run the same commands as the workflow file, folder by folder.
+
+## Ask how a deployment will be used before designing it (2026-12-31)
+
+- **What happened:** The plans for AWS and Azure replaced PostgreSQL and Redis with managed services and assumed a service that runs all year. The user wants the same containers, put there for a few days and then removed.
+- **Rule:** Hosting changes where the application runs, not what it is made of. Keep the containers of `docker-compose.yml`, and offer services of a cloud only as a later feature. Before designing a deployment, state how long it lives, who starts and removes it, and what may be lost.
+- **Check:** Does the plan replace a part of the application that nobody asked to replace?

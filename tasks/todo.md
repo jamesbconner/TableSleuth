@@ -59,9 +59,9 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - Plan and progress: `tasks/m7-plan.md`
 - [x] M8 Harden and release 1.0 (released 2026-12-31)
   - Plan and progress: `tasks/m8-plan.md`
-- [ ] M9 Host on AWS. Starts after a round of fixes and interface changes to 1.0
+- [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0
   - Plan: `tasks/m9-plan.md`
-- [ ] M10 Read tables in Azure storage, and host on Azure
+- [ ] M10 Read tables in Azure storage, and run on Azure in the same way
   - Plan: `tasks/m10-plan.md`
 
 ## Bugs found while planning (both reproduced on 0.6.1)

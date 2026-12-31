@@ -29,7 +29,8 @@ what it finds into ranked findings with the evidence beside them.
 
 ## Operating Context
 
-- Runs with Docker Compose on the operator's own computer. Hosting on AWS and then Azure follows 1.0.
+- Runs with Docker Compose on the operator's own computer. After 1.0, also on AWS and then Azure: the
+  same containers, put there for a few days and then removed. It is not a service that runs all year.
 - Reads tables from local folders, S3, AWS Glue and S3 Tables.
 - Inspections run as background tasks with live progress. DuckDB runs inside the worker.
 - One password for everyone who uses an installation, without accounts or roles. Ports are only open on

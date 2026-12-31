@@ -11,8 +11,8 @@ person, on their own computer, and later on AWS and Azure.
 
 ## Decision
 
-- **One password, in the settings,** and a sign-in page. It comes from `.env`, AWS Secrets Manager or Azure
-  Key Vault. Nothing starts without it.
+- **One password, in the settings,** and a sign-in page. It comes from `.env`, or from where
+  AWS and Azure keep such settings. Nothing starts without it.
 - **HTTP only on the own computer.** Everywhere else, HTTPS has to come from the load balancer.
 - **A signed cookie,** with nothing stored. Sessions in Redis or PostgreSQL would lock people out when that
   is down, also from the page that says so.
