@@ -20,7 +20,7 @@ test('every page leads to the project and the API', () => {
   )
   const links = {
     'TableSleuth on GitHub': 'https://github.com/jamesbconner/TableSleuth',
-    'TableSleuth.com': 'https://tablesleuth.com',
+    TableSleuth: 'https://tablesleuth.com',
     'API documentation': '/api/docs',
   }
   for (const [name, address] of Object.entries(links)) {

@@ -1,15 +1,6 @@
-import clsx from 'clsx'
 import { Suspense, useRef } from 'react'
 import { Outlet } from 'react-router'
-import { GITHUB } from '@/utils/links'
 import { NavBar } from './NavBar'
-
-const LINKS = [
-  { href: 'https://tablesleuth.com', label: 'TableSleuth.com' },
-  { href: '/api/docs', label: 'API documentation' },
-  // The navigation has it on a larger screen.
-  { href: GITHUB, label: 'GitHub', className: 'sm:hidden' },
-]
 
 export function Layout() {
   const main = useRef<HTMLElement>(null)
@@ -33,22 +24,6 @@ export function Layout() {
           <Outlet />
         </Suspense>
       </main>
-      <footer className="container mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-1 border-t px-6 py-4 text-sm">
-        {LINKS.map(({ href, label, className }) => (
-          <a
-            key={href}
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={clsx(
-              'text-gray-600 hover:text-gray-900 hover:underline dark:text-gray-400 dark:hover:text-gray-100',
-              className,
-            )}
-          >
-            {label}
-          </a>
-        ))}
-      </footer>
     </div>
   )
 }

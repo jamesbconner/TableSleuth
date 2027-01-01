@@ -66,7 +66,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - [x] #49: how often a speed test measures. More runs made a clear result less likely, so the rule changed too
   - [ ] The user's own list, for 1.0.1
     - [x] #125: full progress bars, and a useful log for every task
-    - [x] #126, #127: links to GitHub, TableSleuth.com and the API documentation
+    - [x] #126, #127: links to GitHub, TableSleuth.com and the API documentation, all in the navigation
     - [x] #131: catalogs on the Tables page, and a notice when one is no longer configured
     - [ ] #130: every Parquet file under a path
     - [ ] #128: facts about a table once it is selected, before it is added
