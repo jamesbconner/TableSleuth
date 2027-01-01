@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 - Unused files of Delta tables: those that the table's log doesn't name, such as what a failed write left
   behind. Until now, only files that the log has as removed were found (#67)
 - Speed tests can measure each version 5, 10 or 20 times (#49)
+- Every kind of task writes its steps, what it found and how long it took to its log (#125)
+- Links to the project on GitHub, TableSleuth.com and the API documentation on every page (#126, #127)
+- The Tables page shows each catalog with its kind, also on a small screen. It says which tables name a
+  catalog that `.pyiceberg.yaml` no longer has, for example because it was renamed (#131)
 
 ### Changed
 
@@ -16,6 +20,10 @@ All notable changes to this project will be documented in this file.
   tests. With 5 runs, that is the same as before. With more, one slow run no longer hides a difference
 - The finding about Delta files that only old versions need is now called "Files of old versions"
 - In the API, `runs` of `GET /tables/{id}/speed-tests` is now the list of numbers to choose from
+
+### Fixed
+
+- The progress bar of a completed task is full, also for tasks from before this version (#125)
 
 ## [1.0.0] - 2026-12-31
 

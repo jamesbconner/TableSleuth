@@ -171,7 +171,7 @@ def properties_of(name: str) -> tuple[CatalogKind, Properties]:
     """
     catalogs = _read_file()
     if name not in catalogs:
-        raise NotFoundError("There is no such catalog")
+        raise NotFoundError(f"There is no catalog named {name} in the configuration")
     return _kind(catalogs[name]), catalogs[name]
 
 

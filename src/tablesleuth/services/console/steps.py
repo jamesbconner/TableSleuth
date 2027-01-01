@@ -117,6 +117,7 @@ async def run_query(
     if result.error is not None:
         # The reason can have values from the tables, so it is only in what is kept for an hour.
         raise ConnectionFailedError("DuckDB could not run this query")
+    await reporter.log(f"Rows in the result: {len(result.rows):,}")
     return {"rows": len(result.rows)}
 
 

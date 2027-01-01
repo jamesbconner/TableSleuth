@@ -262,9 +262,12 @@ async def finish(
     Returns:
         False when the task already had one, for example because it was cancelled meanwhile.
     """
+    # Progress says which step is going on, so the last one leaves it below the total.
+    done = {"progress_current": BackgroundTask.progress_total}
     return await _change(
         session,
         task_id,
+        **(done if status is TaskStatus.COMPLETED else {}),
         status=status,
         progress_message=message,
         result_summary=result,

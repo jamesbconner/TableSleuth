@@ -36,12 +36,12 @@ const LEVELS: Record<TaskEvent['level'], string> = {
   error: 'font-medium text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]',
 }
 
-function TaskLog({ id, live }: { id: number; live: boolean }) {
+function TaskLog({ id, live, active }: { id: number; live: boolean; active: boolean }) {
   const { data: events, error } = useTaskLog(id, live)
 
   if (error) return <p>The log could not be loaded ({error.message}).</p>
   if (!events) return <p>Loading…</p>
-  if (events.length === 0) return <p>Nothing logged yet.</p>
+  if (events.length === 0) return <p>{active ? 'Nothing logged yet.' : 'Nothing was logged.'}</p>
   return (
     <ol className="max-h-64 overflow-y-auto font-mono space-y-0.5">
       {events.map((event, index) => (
@@ -127,7 +127,7 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
         </p>
       )}
       <div id={logId} className="mt-2 text-xs text-gray-600 dark:text-gray-400" hidden={!logOpen}>
-        {logOpen && <TaskLog id={task.id} live={live} />}
+        {logOpen && <TaskLog id={task.id} live={live} active={active} />}
       </div>
     </li>
   )

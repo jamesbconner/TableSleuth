@@ -114,6 +114,13 @@ async def run_test(
     results = await queries.work_on(
         before, work, reporter, "Running the query", SECONDS, cached=False
     )
+    # Without the value that was looked for, which is from the table.
+    await reporter.log(f"{kind.label}: {inputs.column}, {runs} runs for each version")
+    for each, measured in (("before", results.before), ("after", results.after)):
+        await reporter.log(
+            f"Version {given[each]}: middle time {measured.median_ms:,.1f} ms, "
+            f"{measured.bytes:,} bytes read"
+        )
     async with sessions() as session:
         rows = [
             (await inspection.get_snapshot(session, table_id, given[each])).id

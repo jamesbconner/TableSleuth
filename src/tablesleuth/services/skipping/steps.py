@@ -58,4 +58,5 @@ async def check_file(
     found = await queries.run(
         connection, lambda opened: check(opened, scan, given["column"], given["value"]), SECONDS
     )
+    await reporter.log(f"Rows that have to be read: {found.rows_left:,} of {found.rows:,}")
     return found.model_dump()
