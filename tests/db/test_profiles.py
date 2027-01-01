@@ -85,9 +85,13 @@ async def test_profiles_of_a_version_add_up(client, inspect, profile, table_ids,
 
     task, _ = await profile(_path(table_ids, "1"), ["id"])
     assert (task.status, task.result_summary) == ("completed", {"snapshot_id": "1", "columns": 1})
-    others = [each["name"] for each in before["columns"] if each["name"] != "id"][:1]
+    others = [each["name"] for each in before["columns"] if each["name"] != "id"][:2]
+    assert len(others) == 2
     _, found = await profile(_path(table_ids, "1"), others)
     assert {each["name"] for each in found["profiles"]} == {"id", *others}
+    # The time tells which ones were read together, and which ones before.
+    times = {each["name"]: datetime.fromisoformat(each["read_at"]) for each in found["profiles"]}
+    assert times[others[0]] == times[others[1]] > times["id"]
     # Every version has its own.
     assert (await client.get(_path(table_ids, "2"))).json()["profiles"] == []
     assert list(redis[1].values()) == [timedelta(days=7)]

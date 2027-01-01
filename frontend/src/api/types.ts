@@ -3,6 +3,7 @@ import type { components } from './generated'
 
 type Schemas = components['schemas']
 
+export type TaskPage = Schemas['TaskPage']
 export type AwsStatus = Schemas['AwsStatus']
 export type LocalStatus = Schemas['LocalStatus']
 export type Catalog = Schemas['CatalogInfo']

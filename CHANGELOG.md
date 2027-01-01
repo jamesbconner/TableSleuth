@@ -10,6 +10,12 @@ All notable changes to this project will be documented in this file.
 
 - The **Dashboard** says which connections are set up, AWS, local and REST, and whether they work
 - **Status** shows whether the folder with local tables can be read
+- **Tasks** can be filtered by kind and state, and has pages. The API has them at `GET /api/tasks/search`
+
+### Changed
+
+- **Profile** opens the columns that were read last, and folds those that were profiled earlier. The same goes for the
+  profile of a Parquet file
 
 ## [1.0.9] - 2027-01-01
 

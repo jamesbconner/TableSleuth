@@ -2,33 +2,11 @@ import clsx from 'clsx'
 import { useId, useState } from 'react'
 import type { Task, TaskEvent } from '@/api/types'
 import { isActive, useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
+import { TASK_STATUS, TASK_TYPES } from '@/utils/taskNames'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
-import { ProgressBar, type ProgressTone } from './ui/ProgressBar'
+import { ProgressBar } from './ui/ProgressBar'
 import { TextLink } from './ui/TextLink'
-
-const TYPE_LABELS: Record<string, string> = {
-  test: 'Test task',
-  inspect: 'Inspection',
-  read_older_versions: 'Older versions',
-  list_files: 'File list',
-  sample: 'Sample rows',
-  sample_file: 'Sample rows of a file',
-  profile: 'Column profile',
-  profile_file: 'Column profile of a file',
-  speed_test: 'Speed test',
-  run_query: 'SQL query',
-  check_file: 'Index check of a file',
-  find_unused_files: 'Unused files',
-}
-
-const STATUS: Record<Task['status'], { label: string; tone: ProgressTone }> = {
-  pending: { label: 'Waiting', tone: 'neutral' },
-  running: { label: 'Running', tone: 'ocean' },
-  completed: { label: 'Completed', tone: 'seafoam' },
-  failed: { label: 'Failed', tone: 'ember' },
-  cancelled: { label: 'Cancelled', tone: 'neutral' },
-}
 
 const LEVELS: Record<TaskEvent['level'], string> = {
   info: 'text-gray-700 dark:text-gray-300',
@@ -66,7 +44,7 @@ function Progress({ task, label, withBar }: { task: Task; label: string; withBar
           label={`${label} ${task.id} progress`}
           value={task.progress_current}
           max={task.progress_total}
-          tone={STATUS[task.status].tone}
+          tone={TASK_STATUS[task.status].tone}
         />
       )}
       <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
@@ -84,8 +62,8 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
   const cancel = useCancelTask()
   const remove = useDeleteTask()
 
-  const label = TYPE_LABELS[task.task_type] ?? task.task_type
-  const status = STATUS[task.status]
+  const label = TASK_TYPES[task.task_type] ?? task.task_type
+  const status = TASK_STATUS[task.status]
   const active = isActive(task)
   const error = cancel.error ?? remove.error
   // One line is enough for what is over and went well.

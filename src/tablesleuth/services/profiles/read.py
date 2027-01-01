@@ -234,6 +234,8 @@ def read_profiles(
     Raises:
         ConnectionFailedError: There is no such column.
     """
+    # The same for all columns, which tells the newest ones from those of earlier runs.
+    started = datetime.now(UTC)
     reader = _Reader(connection, scan)
     columns = reader.columns(wanted)
     steps = len(columns) + 2
@@ -266,7 +268,7 @@ def read_profiles(
                 empty=found.get("empty"),
                 bins=spread.get(column.name),
                 top=counted[1] if counted else None,
-                read_at=datetime.now(UTC),
+                read_at=started,
             )
         )
     return profiles

@@ -284,3 +284,38 @@ test.each([
   expect(saved[0].name).toBe(name)
   expect(saved[0].text.split('\r\n')[1].startsWith(start)).toBe(true)
 })
+
+test.each(['/tables/1/profile', `/parquet?path=${encodeURIComponent(FILE.path)}`])(
+  'columns that were profiled earlier are folded: %s',
+  async (address) => {
+    const now = '2026-12-31T12:00:00Z'
+    profiles = [
+      profile({ name: 'amount', read_at: now }),
+      profile({ name: 'city', nulls: 0, distinct: 1, read_at: '2026-12-29T12:00:00Z' }),
+      profile({ name: 'code', distinct_is_exact: false, read_at: '2026-12-30T12:00:00Z' }),
+      profile({ name: 'key', read_at: now }),
+    ]
+    open(address)
+    const earlier = within(await screen.findByRole('region', { name: 'Profiled earlier' }))
+    const names = (cards: HTMLElement[]) => cards.map((each) => each.ariaLabel)
+    const folded = earlier.getAllByRole('article')
+    // The newest of them first.
+    expect(names(folded)).toEqual(['code', 'city'])
+    expect(names(screen.getAllByRole('article'))).toEqual(['amount', 'key', 'code', 'city'])
+    const isOpen = screen.getByRole('article', { name: 'key' })
+    expect(within(isOpen).getByText('Average')).toBeVisible()
+
+    expect(folded[0]).toHaveTextContent('BIGINT · 1,000 rows · 100 nulls · about 300 different')
+    expect(folded[1]).toHaveTextContent('no nulls · 1 value')
+    expect(within(folded[0]).getByText('Average')).not.toBeVisible()
+    fireEvent.click(within(folded[0]).getByText('code'))
+    expect(within(folded[0]).getByText('Average')).toBeVisible()
+  },
+)
+
+test('nothing is called earlier when all columns were read together', async () => {
+  profiles = [profile(), profile({ name: 'city' })]
+  open('/tables/1/profile')
+  expect(await screen.findAllByRole('article')).toHaveLength(2)
+  expect(screen.queryByText('Profiled earlier')).not.toBeInTheDocument()
+})

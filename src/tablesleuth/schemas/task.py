@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from tablesleuth.db import TaskStatus
 
@@ -35,6 +35,15 @@ class TaskSummary(BaseModel):
     result_summary: dict[str, Any] | None
     created_at: datetime
     completed_at: datetime | None
+
+
+class TaskPage(BaseModel):
+    """A part of the tasks that were asked for, newest first."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    total: int = Field(description="How many there are on all pages")
+    tasks: list[TaskSummary]
 
 
 class TaskDetail(TaskSummary):

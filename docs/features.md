@@ -120,6 +120,8 @@ an hour. Choose the version at the top, as for **Profile** and **Files**.
 Nulls, different values, limits, average, quartiles and the most common values of the columns that you
 choose. This reads those columns in full, and asks first when that means a large download.
 
+Profiles are kept for a week. Those from earlier are listed below the newest ones. Click one to see all of it.
+
 ## Speed
 
 Runs the same query on two versions of a table, and shows the times and how much had to be read. DuckDB
@@ -165,5 +167,6 @@ tables from the library, with up to 1,000 rows and 120 seconds.
 
 ## Tasks
 
-Everything slow runs in the background. **Tasks** shows the progress of each, and can cancel it. Those that
+Everything slow runs in the background. **Tasks** shows the progress of each, and can cancel it. Choose
+a kind or a state to find one. Those that
 are completed or cancelled take one line. The log says what a task did, what it found and how long it took.

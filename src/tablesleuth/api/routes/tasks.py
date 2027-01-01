@@ -7,12 +7,14 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import QUEUE_UNAVAILABLE
-from tablesleuth.db import BackgroundTask
-from tablesleuth.schemas.task import TaskDetail, TaskSummary
+from tablesleuth.db import BackgroundTask, TaskStatus
+from tablesleuth.schemas.task import TaskDetail, TaskPage, TaskSummary
 from tablesleuth.services import tasks
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
+# What the database can count to.
+MOST_SKIPPED = 2**63 - 1
 NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "There is no such task")
 
 
@@ -24,6 +26,18 @@ async def list_tasks(
 ) -> Sequence[BackgroundTask]:
     """List the newest tasks first."""
     return await tasks.list_tasks(session, limit, table_id)
+
+
+@router.get("/search", response_model=TaskPage)
+async def search_tasks(
+    session: Session,
+    limit: Annotated[int, Query(ge=1, le=200)] = 25,
+    offset: Annotated[int, Query(ge=0, le=MOST_SKIPPED)] = 0,
+    status: TaskStatus | None = None,
+    task_type: Annotated[str | None, Query(max_length=50)] = None,
+) -> tasks.TaskPage:
+    """List the tasks with a status and of a type, newest first, and say how many there are."""
+    return await tasks.find_tasks(session, limit, offset, status, task_type)
 
 
 @router.post("/test", response_model=TaskSummary, status_code=status.HTTP_202_ACCEPTED)

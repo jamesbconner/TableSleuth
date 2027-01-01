@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { ColumnProfile, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { LargeRead } from '@/components/LargeRead'
-import { ProfileCard } from '@/components/ProfileCard'
+import { FoldedProfile, ProfileCard } from '@/components/ProfileCard'
 import { SaveCsv } from '@/components/SaveCsv'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -11,6 +11,7 @@ import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { isActive } from '@/hooks/useTasks'
 import { isLarge, type Download } from '@/utils/download'
 import { formatCount } from '@/utils/format'
+import { byRun } from '@/utils/profiles'
 import { profilesCsv } from '@/utils/tableCsv'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
@@ -134,6 +135,33 @@ function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 
   )
 }
 
+/** What was read last, and below it what was read before that. */
+function Found({ profiles }: { profiles: ColumnProfile[] }) {
+  const { newest, earlier } = byRun(profiles)
+  const earlierId = useId()
+  return (
+    <>
+      <div className="mt-3 space-y-3">
+        {newest.map((profile) => (
+          <ProfileCard key={profile.name} profile={profile} />
+        ))}
+      </div>
+      {earlier.length > 0 && (
+        <section className="mt-6" aria-labelledby={earlierId}>
+          <h3 id={earlierId} className="text-sm font-medium text-gray-900 dark:text-gray-100">
+            Profiled earlier
+          </h3>
+          <div className="card mt-3 divide-y overflow-hidden">
+            {earlier.map((profile) => (
+              <FoldedProfile key={profile.name} profile={profile} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
 /** Lets the user choose columns, and shows what is in them. */
 export function ProfileColumns(props: Props) {
   const { columns, profiles, task, start, download, place, version } = props
@@ -149,15 +177,13 @@ export function ProfileColumns(props: Props) {
         <p className={ERROR}>The columns could not be profiled: {task.progress_message}.</p>
       )}
       {profiles.length > 0 && (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4">
           <SaveCsv
             name={[place.split('/').pop(), 'profile', version].filter(Boolean).join('-')}
             text={() => profilesCsv(place, version ?? null, profiles)}
             className="-ml-2"
           />
-          {profiles.map((profile) => (
-            <ProfileCard key={profile.name} profile={profile} />
-          ))}
+          <Found profiles={profiles} />
         </div>
       )}
     </>

@@ -45,8 +45,22 @@ function task(changes: Partial<Task> = {}): Task {
 }
 
 let tasks: Task[]
+let asked: string[]
 const server = setupServer(
-  http.get('/api/tasks', () => HttpResponse.json(tasks)),
+  http.get('/api/tasks/search', ({ request }) => {
+    const query = new URL(request.url).searchParams
+    asked.push(query.toString())
+    const found = tasks.filter(
+      (each) =>
+        each.status === (query.get('status') ?? each.status) &&
+        each.task_type === (query.get('task_type') ?? each.task_type),
+    )
+    const offset = Number(query.get('offset'))
+    return HttpResponse.json({
+      total: found.length,
+      tasks: found.slice(offset, offset + Number(query.get('limit'))),
+    })
+  }),
   http.get('/api/tasks/1', () =>
     HttpResponse.json({
       ...tasks[0],
@@ -70,6 +84,7 @@ const server = setupServer(
 beforeAll(() => server.listen())
 beforeEach(() => {
   tasks = [task()]
+  asked = []
   FakeSocket.all = []
   vi.stubGlobal('WebSocket', FakeSocket)
 })
@@ -79,12 +94,12 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-function show() {
+function show(address = '/tasks') {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[address]}>
         <Tasks />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -104,7 +119,7 @@ test('an update from the server refreshes the progress', async () => {
 
 test('a lost connection is made again, and closed with the page', async () => {
   const { unmount } = show()
-  await screen.findByText('Running')
+  await screen.findByText('Running', { selector: 'span' })
   act(() => FakeSocket.all[0].onclose?.())
   await waitFor(() => expect(FakeSocket.all).toHaveLength(2), { timeout: 3_000 })
 
@@ -121,7 +136,7 @@ test('a test task can be started from an empty list', async () => {
   show()
   expect(await screen.findByText(/No tasks yet/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Run a test task' }))
-  expect(await screen.findByText('Waiting')).toBeInTheDocument()
+  expect(await screen.findByText('Waiting', { selector: 'span' })).toBeInTheDocument()
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 })
 
@@ -164,4 +179,51 @@ test('cancelling a task that has just finished explains why and shows its state'
 
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   expect(await screen.findByText(/No tasks yet/)).toBeInTheDocument()
+})
+
+test('tasks are filtered by kind and state', async () => {
+  const over = { completed_at: '2026-12-30T12:01:00Z' }
+  tasks = [
+    task({ id: 1, status: 'failed', ...over }),
+    task({ id: 2, task_type: 'inspect', status: 'failed', ...over }),
+    task({ id: 3, task_type: 'inspect', status: 'completed', ...over }),
+  ]
+  show('/tasks?page=2')
+  const names = () => screen.queryAllByRole('listitem').map((each) => each.ariaLabel)
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Kind of task' }), {
+    target: { value: 'inspect' },
+  })
+  // A filter starts at the first page again.
+  await waitFor(() => expect(names()).toEqual(['Inspection 2', 'Inspection 3']))
+  fireEvent.change(screen.getByRole('combobox', { name: 'State' }), {
+    target: { value: 'failed' },
+  })
+  await waitFor(() => expect(names()).toEqual(['Inspection 2']))
+  expect(screen.getByRole('status')).toHaveTextContent('1 task')
+  fireEvent.change(screen.getByRole('combobox', { name: 'State' }), {
+    target: { value: 'cancelled' },
+  })
+  expect(await screen.findByText('No task matches.')).toBeInTheDocument()
+
+  // A filter must not hide the task that was just started.
+  fireEvent.click(screen.getByRole('button', { name: 'Run a test task' }))
+  expect(await screen.findByRole('listitem', { name: 'Test task 1' })).toBeInTheDocument()
+  expect(screen.getByRole('combobox', { name: 'State' })).toHaveValue('')
+})
+
+test('tasks come in pages', async () => {
+  tasks = Array.from({ length: 30 }, (_, index) => task({ id: 30 - index }))
+  show('/tasks?status=nonsense')
+  expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument()
+  // The server would refuse it.
+  expect(asked[0]).not.toContain('nonsense')
+  expect(screen.getAllByRole('listitem')).toHaveLength(25)
+  expect(screen.getByText('30 tasks')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Previous' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('link', { name: 'Next' }))
+  expect(await screen.findByRole('listitem', { name: 'Test task 5' })).toBeInTheDocument()
+  expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Previous' })).toBeInTheDocument()
 })

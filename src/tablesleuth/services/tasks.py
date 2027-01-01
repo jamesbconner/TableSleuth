@@ -9,6 +9,7 @@ import json
 import logging
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -74,6 +75,39 @@ async def list_tasks(
     if table_id is not None:
         query = query.where(BackgroundTask.table_id == table_id)
     return (await session.scalars(query)).all()
+
+
+@dataclass(frozen=True)
+class TaskPage:
+    """A part of the tasks that match, and how many there are in all."""
+
+    total: int
+    tasks: Sequence[BackgroundTask]
+
+
+async def find_tasks(
+    session: AsyncSession,
+    limit: int,
+    offset: int,
+    status: TaskStatus | None = None,
+    task_type: str | None = None,
+) -> TaskPage:
+    """Return some of the tasks with a status and of a type, the newest first, without logs."""
+    wanted = []
+    if status is not None:
+        wanted.append(BackgroundTask.status == status)
+    if task_type is not None:
+        wanted.append(BackgroundTask.task_type == task_type)
+    total = await session.scalar(select(func.count(BackgroundTask.id)).where(*wanted))
+    found = await session.scalars(
+        select(BackgroundTask)
+        .options(defer(BackgroundTask.event_log, raiseload=True))
+        .where(*wanted)
+        .order_by(BackgroundTask.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return TaskPage(total=total or 0, tasks=found.all())
 
 
 async def get_task(session: AsyncSession, task_id: int) -> BackgroundTask:
