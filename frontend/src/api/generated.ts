@@ -772,6 +772,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move Table
+         * @description Read a table from another catalog, if that has the same table. Its history is kept.
+         */
+        put: operations["move_table_api_tables__table_id__catalog_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks": {
         parameters: {
             query?: never;
@@ -928,6 +948,14 @@ export interface components {
             last: string;
             /** Count */
             count: number;
+        };
+        /**
+         * CatalogChoice
+         * @description The catalog that a table in the library is in now.
+         */
+        CatalogChoice: {
+            /** Catalog */
+            catalog: string;
         };
         /**
          * CatalogInfo
@@ -4449,6 +4477,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaintenanceStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_table_api_tables__table_id__catalog_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTable"];
                 };
             };
             /** @description Validation Error */

@@ -68,6 +68,12 @@ class LibraryTable(BaseModel):
     created_at: datetime
 
 
+class CatalogChoice(BaseModel):
+    """The catalog that a table in the library is in now."""
+
+    catalog: Annotated[str, Field(min_length=1, max_length=200)]
+
+
 class TableChanges(BaseModel):
     """What can be changed about a table in the library."""
 

@@ -160,3 +160,83 @@ async def test_maintenance_is_asked_for_the_table_in_the_library(client, monkeyp
     assert (await client.get(f"/api/tables/{path['id']}/maintenance")).status_code == 404
     assert (await client.get("/api/tables/99/maintenance")).status_code == 404
     assert len(asked) == 1
+
+
+async def _move(client, table, catalog="glue"):
+    return await client.put(f"/api/tables/{table['id']}/catalog", json={"catalog": catalog})
+
+
+async def test_a_table_moves_to_the_new_name_of_its_catalog(client, sessions, check):
+    added = await _add(client)
+    async with sessions() as session:
+        await library.save_check(session, added["id"], "There is no catalog named lake")
+    check["next"] = TableReport(result="readable", format="iceberg", table_id="one", files=4)
+    answer = await _move(client, added)
+    assert answer.status_code == 200, answer.text
+    moved = answer.json()
+    assert moved["source"] == {**ORDERS, "catalog": "glue"}
+    assert (moved["id"], moved["name"]) == (added["id"], added["name"])
+    assert (moved["report"]["files"], moved["check_error"]) == (4, None)
+    assert moved["recreated_at"] is None
+    assert (await client.get(f"/api/tables/{added['id']}")).json() == moved
+    # Its old place is free again, and its new one is taken.
+    assert (await client.post("/api/tables", json=moved["source"])).status_code == 409
+    await _add(client)
+
+
+@pytest.mark.parametrize(
+    ("known", "found", "expected"),
+    [
+        ({"table_id": "one"}, {"table_id": "two"}, 409),
+        # The same place doesn't help when the ids differ.
+        ({"table_id": "one", "location": "s3://a"}, {"table_id": "two", "location": "s3://a"}, 409),
+        ({"location": "s3://a/"}, {"table_id": "one", "location": "s3://a"}, 200),
+        ({"location": "s3://a"}, {"location": "s3://b"}, 409),
+        ({}, {}, 409),
+    ],
+)
+async def test_only_the_same_table_moves(client, check, known, found, expected):
+    check["next"] = TableReport(result="readable", format="iceberg", **known)
+    added = await _add(client)
+    check["next"] = TableReport(result="readable", format="iceberg", **found)
+    answer = await _move(client, added)
+    assert answer.status_code == expected
+    if expected == 409:
+        assert answer.json()["detail"] == "glue has another table under this name"
+        assert (await client.get(f"/api/tables/{added['id']}")).json() == added
+
+
+async def test_a_table_that_cannot_move_stays_as_it_is(client, check):
+    added = await _add(client)
+    other = await _add(client, {**ORDERS, "catalog": "glue"})
+    answer = await _move(client, added)
+    assert answer.status_code == 409
+    assert "as sales.orders" in answer.json()["detail"]
+
+    for error, status in ((NotFoundError("gone"), 404), (ConnectionFailedError("down"), 502)):
+        check["next"] = error
+        answer = await _move(client, added, "rest")
+        assert (answer.status_code, answer.json()["detail"]) == (status, str(error))
+    assert (await client.get("/api/tables")).json() == [added, other]
+
+    check["next"] = TableReport(result="readable", format="iceberg")
+    path = await _add(client, {"kind": "path", "path": "s3://lake/orders"})
+    assert (await _move(client, path)).status_code == 404
+    assert (await _move(client, {"id": 99})).status_code == 404
+
+
+async def test_a_table_that_is_added_during_the_move_wins(client, check, monkeypatch):
+    added = await _add(client)
+    report = check["next"]
+
+    async def check_table(source):
+        if not raced:
+            raced.append(source)
+            await _add(client, source.model_dump())
+        return report.model_copy()
+
+    raced = []
+    monkeypatch.setattr(library.tables, "check_table", check_table)
+    answer = await _move(client, added)
+    assert (answer.status_code, answer.json()["detail"]) == (409, "This table was just added")
+    assert (await client.get(f"/api/tables/{added['id']}")).json() == added

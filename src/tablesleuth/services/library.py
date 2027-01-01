@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import BackgroundTask, TrackedTable
@@ -26,6 +27,10 @@ NAME_LENGTH = 200
 
 class AlreadyAddedError(Exception):
     """The table is in the library already. The message is safe to show."""
+
+
+class DifferentTableError(Exception):
+    """The catalog has another table under the same name. The message is safe to show."""
 
 
 def _key(source: CatalogSource | PathSource) -> str:
@@ -73,6 +78,15 @@ async def get_table(session: AsyncSession, table_id: int) -> TrackedTable:
     return table
 
 
+async def _refuse_second(session: AsyncSession, key: str) -> None:
+    """Raise AlreadyAddedError when a table with this source is in the library."""
+    taken = await session.scalar(select(TrackedTable.name).where(TrackedTable.source_key == key))
+    # Gives the database connection back for the check that follows, which can take long.
+    await session.rollback()
+    if taken is not None:
+        raise AlreadyAddedError(f"This table is in the library already, as {taken}")
+
+
 async def add_table(session: AsyncSession, source: CatalogSource | PathSource) -> TrackedTable:
     """Check a table and add it to the library, also when it turns out to be unreadable.
 
@@ -85,12 +99,7 @@ async def add_table(session: AsyncSession, source: CatalogSource | PathSource) -
         key = _key(source)
     except LocationError as exc:
         raise ConnectionFailedError(str(exc)) from None
-    taken = await session.scalar(select(TrackedTable.name).where(TrackedTable.source_key == key))
-    # Gives the database connection back while the check runs.
-    await session.rollback()
-    if taken is not None:
-        raise AlreadyAddedError(f"This table is in the library already, as {taken}")
-
+    await _refuse_second(session, key)
     report = await tables.check_table(source)
     added = await session.scalar(
         insert(TrackedTable)
@@ -139,6 +148,48 @@ async def save_check(
         table.reported_at = now
     await session.commit()
     return table
+
+
+def _is_same(known: dict[str, Any], found: TableReport) -> bool:
+    """Tell whether a check found the table that was known before."""
+    before = known.get("table_id")
+    if before and found.table_id:
+        return bool(before == found.table_id)
+    # Old Iceberg tables can be without an id.
+    place = (known.get("location") or "").rstrip("/")
+    return bool(place) and place == (found.location or "").rstrip("/")
+
+
+async def move_table(session: AsyncSession, table_id: int, catalog: str) -> TrackedTable:
+    """Read a table from another catalog from now on, and keep everything known about it.
+
+    This is for a catalog that got another name in the user's file. The table itself is not touched.
+
+    Raises:
+        AlreadyAddedError: The table of the other catalog is in the library already.
+        ConnectionFailedError: The other catalog can't be reached.
+        DifferentTableError: The other catalog has another table under the same name.
+        NotFoundError: There is no such table or catalog, or the table is not from a catalog.
+    """
+    table = await get_table(session, table_id)
+    source, known = read_source(table.source), table.report
+    if not isinstance(source, CatalogSource):
+        raise NotFoundError("This table is not from a catalog")
+    moved = source.model_copy(update={"catalog": catalog})
+    key = _key(moved)
+    await _refuse_second(session, key)
+
+    report = await tables.check_table(moved)
+    if not _is_same(known, report):
+        raise DifferentTableError(f"{catalog} has another table under this name")
+    table = await get_table(session, table_id)
+    table.source, table.source_key = moved.model_dump(), key
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        raise AlreadyAddedError("This table was just added") from None
+    return await save_check(session, table_id, report)
 
 
 async def maintenance(session: AsyncSession, table_id: int) -> MaintenanceStatus:
