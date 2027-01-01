@@ -1,6 +1,6 @@
 # M9: Run on AWS for a few days
 
-- **Status:** proposed 2026-12-31, second version, not started. Fixes and interface changes to 1.0 come first
+- **Status:** approved 2026-12-31, not started. Fixes and interface changes to 1.0 come first
 - **Goal:** put TableSleuth on AWS with one command, use it for a few days, and remove it with another.
 - **Done when:** after `terraform apply` you open an HTTPS address, sign in, and inspect and profile a Glue
   table, an S3 Tables table and a Delta table. After `terraform destroy` nothing is left that costs money.
@@ -37,7 +37,7 @@ load balancer └─────────────────────
 several containers, which is what we have.
 
 It is new, and Terraform reaches this part of it only through AWS's second provider (`awscc`). If it doesn't
-work out in step 2, the fallback is an ordinary load balancer with a free certificate, for which you would need
+work out in step 3, the fallback is an ordinary load balancer with a free certificate, for which you would need
 a domain.
 
 ## What is lost, and when
@@ -51,8 +51,15 @@ and when AWS replaces the task,** for example after a hardware fault. It survive
 | Snapshots, schemas, files, findings | Inspect again. They are read from the tables |
 | Dismissed findings, your limits, speed tests, profiles, recorded trends | No |
 
-For a few days that seems right, and it keeps everything simple. If you want to keep them, see the first
-decision below.
+That is accepted, because it keeps everything simple. To keep something, download it before you remove the
+deployment:
+
+- **A download on the Status page,** for anyone who is signed in. It is one file with a copy of the database and
+  the settings in use. The same page runs on a PC, AWS and Azure, so it works in all three.
+- **No secrets in it.** Passwords, keys and logins of catalogs are left out, and the file says which ones.
+- **On a PC,** `make.py restore` reads the database from it, so you can look at the results after the deployment is
+  gone. Loading it into a new deployment in the cloud isn't included.
+- **It can't help when AWS replaces the task** without warning. Only what you downloaded before is kept.
 
 ## What it costs
 
@@ -96,6 +103,7 @@ There is no "pause": the load balancer would keep costing money, and the data wo
 |---|---|
 | nginx answers the health check under any name | The load balancer may ask with an IP address as the name, and gets "400" today (tried) |
 | Credentials that change while a task runs | A role's credentials are replaced every few hours. A step of an inspection keeps those it started with. Try it first, and only change it if needed |
+| The download of the database and settings | The data ends with the deployment. The image needs `pg_dump` of the same version as the database, because an older `pg_restore` can't always read a newer copy |
 
 Nothing else. The limit on wrong passwords stays: someone who keeps guessing can hold up new sign-ins, but
 the address is new each time and exists for days.
@@ -104,14 +112,16 @@ the address is new each time and exists for days.
 
 1. [ ] **Groundwork:** the health check, a test in CI that runs all containers as one unit, and
    `docs/terraform.md` with a practice run that makes one bucket and removes it
-2. [ ] **`infra/aws`:** network, role, task, address, budget. You run it, and we fix what doesn't work
-3. [ ] **Check and write down:** `docs/aws.md` with starting, using, changing the password and removing. Then
+2. [ ] **The download** on the Status page, and `make.py restore` reading it
+3. [ ] **`infra/aws`:** network, role, task, address, budget. You run it, and we fix what doesn't work
+4. [ ] **Check and write down:** `docs/aws.md` with starting, using, changing the password, downloading and removing. Then
    release 1.1
 
 ## How it is checked
 
 | What | How |
 |---|---|
+| The download | Restored on a PC, it shows the same tables, findings and trends. Searched for every password and key that was set |
 | Works | The quickstart's script against the real address, then Glue, S3 Tables and Delta |
 | Closed | Every address without signing in, HTTP, and each container's port from outside |
 | Can't write | IAM's policy simulator for the role. No attempt to write to a real table |
@@ -134,8 +144,7 @@ tables in local folders.
 - Whether the address can be limited to your own IP address
 - That a container can have a writable `/tmp` when everything else is read-only
 
-## Decisions for you
+## Decided on 2026-12-31
 
-1. **May the data be lost when a deployment ends?** Recommended: yes. Otherwise `make.py backup` and `restore`
-   have to work with AWS too, so that you can take the database home and bring it back.
-2. **Is it fine to rely on Express Mode,** which is new, to avoid needing a domain? Recommended: yes.
+1. The data may be lost when a deployment ends, but the database and settings can be downloaded before.
+2. Relying on Express Mode is fine.

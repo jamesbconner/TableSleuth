@@ -59,6 +59,12 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - Plan and progress: `tasks/m7-plan.md`
 - [x] M8 Harden and release 1.0 (released 2026-12-31)
   - Plan and progress: `tasks/m8-plan.md`
+- [ ] Fixes and interface changes to 1.0, before M9
+  - [x] Issues from before 1.0 reviewed. #66 and #50 closed, #42 open until it is clear what is missing, #46 is
+    part of M10, #47 has no plan
+  - [x] #67: unused files of Delta tables
+  - [x] #49: how often a speed test measures. More runs made a clear result less likely, so the rule changed too
+  - [ ] The user's own list
 - [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0
   - Plan: `tasks/m9-plan.md`
 - [ ] M10 Read tables in Azure storage, and run on Azure in the same way

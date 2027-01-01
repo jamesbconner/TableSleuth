@@ -35,7 +35,7 @@ RULES: Final[dict[str, Rule]] = {
     "old_snapshots": Rule("Many old snapshots", iceberg.many_old_snapshots, "iceberg"),
     "outdated_statistics": Rule("Outdated statistics", iceberg.outdated_statistics, "iceberg"),
     "aws_maintenance": Rule("Maintenance by AWS", iceberg.aws_maintenance, "iceberg"),
-    "unused_files": Rule("Unused files", delta.unused_files, "delta"),
+    "unused_files": Rule("Files of old versions", delta.unused_files, "delta"),
     "long_log": Rule("Long log since the last checkpoint", delta.long_log, "delta"),
     "worn_off_order": Rule("Clustering has worn off", delta.worn_off_order, "delta"),
     "costly_changes": Rule("Costly changes", delta.costly_changes, "delta"),

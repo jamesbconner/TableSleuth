@@ -1,6 +1,6 @@
 # M10: Azure
 
-- **Status:** proposed 2026-12-31, second version, not started. Comes after M9
+- **Status:** approved 2026-12-31, not started. Comes after M9
 - **Goal:** TableSleuth reads tables in Azure storage, from a PC as well as on Azure, and can be put on Azure for
   a few days in the same way as on AWS.
 - **Done when:** after `terraform apply` you sign in at an HTTPS address, and inspect and profile a Delta and an
@@ -75,7 +75,8 @@ As in M9, with these differences:
 | Password in the Parameter Store | A secret of the container app. Terraform keeps it in the state file on your PC, so that file is as secret as `.env` |
 
 **The data is lost at the same moments as on AWS.** Azure's documentation is clear that it can also move a copy to
-another machine at any time, and that its files are then gone. How often that happens isn't documented.
+another machine at any time, and that its files are then gone. How often that happens isn't documented. The
+download from M9 works here too.
 
 **AWS tables from Azure** would need stored AWS keys, so they aren't included. Each cloud reads its own tables.
 
@@ -122,8 +123,8 @@ accounts, and the catalogs listed above.
 - That the included address has a certificate. The documentation says that HTTPS is always used, but not in one
   sentence that this includes the default address
 
-## Decisions for you
+## Decided on 2026-12-31
 
-1. **Part A before part B?** Recommended: yes. TableSleuth on Azure has little use before it can read tables there.
-2. **Do you have an Azure subscription** where you can create a small storage account, and an app registration that
-   may only read it? Step 1 needs both.
+1. Part A comes before part B.
+2. A personal Azure subscription is created when M10 starts. Step 1 needs it, with a small storage account and an
+   app registration that may only read it. Business subscriptions aren't used.

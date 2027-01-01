@@ -236,6 +236,7 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
             compact=f"OPTIMIZE {table}",
             compact_deletes=f"REORG TABLE {table} APPLY (PURGE)",
             vacuum=f"VACUUM {table}",
+            unused_files=f"VACUUM {table} DRY RUN",
             deletion_vectors=(
                 f"ALTER TABLE {table} SET TBLPROPERTIES ('delta.enableDeletionVectors' = true)"
             ),

@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Unused files of Delta tables: those that the table's log doesn't name, such as what a failed write left
+  behind. Until now, only files that the log has as removed were found (#67)
+- Speed tests can measure each version 5, 10 or 20 times (#49)
+
+### Changed
+
+- A speed test calls one version faster when chance would show such a difference in fewer than 1 of 100
+  tests. With 5 runs, that is the same as before. With more, one slow run no longer hides a difference
+- The finding about Delta files that only old versions need is now called "Files of old versions"
+- In the API, `runs` of `GET /tables/{id}/speed-tests` is now the list of numbers to choose from
+
 ## [1.0.0] - 2026-12-31
 
 TableSleuth is now a web application that runs in Docker. It was built anew: it remembers what it

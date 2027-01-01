@@ -5,18 +5,24 @@ import os
 import shutil
 import time
 import uuid
+from urllib.parse import unquote
 
 import pytest
+from deltalake import DeltaTable
 
 from tablesleuth.db import TaskStatus
 from tablesleuth.services import tasks
 from tablesleuth.services.unused import steps
 from tablesleuth.workers import harness
 from tablesleuth.workers.unused import _find_unused
+from tests.db.conftest import TABLES
 from tests.db.test_inspections import READABLE, _edit, _newest
 
 DAY = 86_400
 MAINTAINED = "iceberg/v2_maintained"
+# In these, VACUUM may delete files at once.
+NO_RETENTION = {"cleaned_log", "clustered", "z_ordered"}
+DELTA = sorted(each.name for each in (TABLES / "delta").iterdir())
 
 
 def _age(file, days):
@@ -214,8 +220,133 @@ async def test_a_list_that_cannot_be_read(old, look, found):
     await _reason(look, found, _newest(old, MAINTAINED))
 
 
-async def test_delta_tables(old, look, found):
-    assert "Only Iceberg" in await _reason(look, found, "/fixtures/delta/clustering")
+@pytest.mark.parametrize("name", DELTA)
+async def test_no_file_of_a_delta_table_is_called_unused(old, look, found, name):
+    task = await look(f"/fixtures/delta/{name}")
+    assert task.status is TaskStatus.COMPLETED, task.progress_message
+    result = await found()
+    assert (result["files"], result["recent"], result["elsewhere"]) == (0, 0, 0), result["largest"]
+    assert result["listed"] == sum(file.is_file() for file in (old / "delta" / name).rglob("*"))
+    assert result["wait_days"] == (3 if name in NO_RETENTION else 7)
+
+
+@pytest.mark.parametrize("name", DELTA)
+async def test_planted_files_in_a_delta_table(old, look, found, name):
+    folder = old / "delta" / name
+    _plant(folder, "lost.parquet", 500)
+    _plant(folder, "day=1/lost.parquet", 700)
+    _plant(folder, "deletion_vector_lost.bin", 20)
+    _plant(folder, "_change_data/lost.parquet", 30)
+    # Could be from a write that is still going on.
+    _plant(folder, "being-written.parquet", days=2 if name in NO_RETENTION else 6)
+    # VACUUM leaves these alone too.
+    _plant(folder, ".lost.parquet.crc")
+    _plant(folder, "_other/lost.parquet")
+    _plant(folder, "_delta_log/lost.json")
+
+    await look(f"/fixtures/delta/{name}")
+    result = await found()
+    assert [each["path"] for each in result["largest"]] == [
+        "day=1/lost.parquet",
+        "lost.parquet",
+        "_change_data/lost.parquet",
+        "deletion_vector_lost.bin",
+    ]
+    assert (result["files"], result["bytes"], result["recent"]) == (4, 1250, 1)
+    assert result["command"] == f"VACUUM delta.`/fixtures/delta/{name}` DRY RUN"
+    # A second opinion, from the library that would delete them.
+    listed = DeltaTable(folder.as_posix()).vacuum(dry_run=True, full=True)
+    assert {each["path"] for each in result["largest"]} <= {unquote(path) for path in listed}
+
+
+def _log(folder, version, *actions):
+    file = folder / f"_delta_log/{version:020}.json"
+    file.write_text("\n".join(json.dumps(each) for each in actions), encoding="utf-8")
+
+
+async def test_files_that_only_old_versions_name(old, look, found):
+    """Until the log forgets them, somebody can go back to these versions."""
+    folder = old / "delta/clustered"
+    for file in (folder / "_delta_log").glob("*.crc"):
+        file.unlink()
+    gone = DeltaTable(folder.as_posix()).vacuum(dry_run=True)
+    assert gone
+    for name in gone:
+        _plant(folder, name)
+    await look("/fixtures/delta/clustered")
+    assert (await found())["files"] == 0
+
+
+async def test_changes_and_names_in_every_form(old, look, found):
+    folder = old / "delta/clustering"
+    version = len(list((folder / "_delta_log").glob("*.json")))
+    names = {
+        "_change_data/cdc-1.parquet": "_change_data/cdc-1.parquet",
+        # As Spark writes it, with the name encoded once more.
+        "area=a%20b/spark.parquet": "area=a%2520b/spark.parquet",
+        "area=a b/encoded.parquet": "area=a%20b/encoded.parquet",
+        "area=a%20b/as-it-is.parquet": "area=a%20b/as-it-is.parquet",
+        "whole.parquet": f"{folder.as_posix()}/whole.parquet",
+        "address.parquet": f"file://{'' if folder.as_posix().startswith('/') else '/'}"
+        f"{folder.as_posix()}/address.parquet",
+    }
+    for file in names:
+        _plant(folder, file)
+    _plant(folder, "area=a%20b/lost.parquet")
+    removed = [
+        {"remove": {"path": name, "deletionTimestamp": 1, "dataChange": False}}
+        for name in list(names.values())[1:]
+    ]
+    change = {"cdc": {"path": names["_change_data/cdc-1.parquet"], "size": 1}}
+    _log(folder, version, *removed, change)
+    await look("/fixtures/delta/clustering")
+    result = await found()
+    assert [each["path"] for each in result["largest"]] == ["area=a%20b/lost.parquet"]
+
+
+async def test_a_delta_table_with_its_own_retention_time(old, look, found):
+    folder = old / "delta/clustering"
+    first = folder / f"_delta_log/{0:020}.json"
+    actions = [json.loads(line) for line in first.read_text(encoding="utf-8").splitlines()]
+    [about] = [each["metaData"] for each in actions if "metaData" in each]
+    for version in range(1, 20):
+        later = folder / f"_delta_log/{version:020}.json"
+        if later.exists():
+            assert '"metaData"' not in later.read_text(encoding="utf-8")
+    for file in (folder / "_delta_log").glob("*.crc"):
+        file.unlink()
+
+    _plant(folder, "lost.parquet", days=10)
+    for setting, days, files in (("interval 30 days", 30, 0), ("interval 1 day", 3, 1)):
+        about["configuration"]["delta.deletedFileRetentionDuration"] = setting
+        _log(folder, 0, *actions)
+        await look("/fixtures/delta/clustering")
+        result = await found()
+        assert (result["wait_days"], result["files"], result["recent"]) == (days, files, 1 - files)
+
+
+async def test_a_delta_table_with_another_table_in_its_folder(old, look, found):
+    folder = old / "delta/clustering"
+    _plant(folder, "lost.parquet")
+    _plant(folder, "inside/_delta_log/00000000000000000000.json")
+    path = "/fixtures/delta/clustering"
+    assert "Another table is in the same folder" in await _reason(look, found, path)
+    shutil.rmtree(folder / "inside")
+    _plant(folder, "metadata/v1.metadata.json")
+    assert "metadata of an Iceberg table" in await _reason(look, found, path)
+
+
+async def test_a_part_of_the_log_that_cannot_be_read(old, look, found):
+    """What it names would look unused."""
+    for file in (old / "delta/v2_checkpoints/_delta_log").glob("0*.json"):
+        if int(file.name.split(".")[0]) < 2:
+            file.unlink()
+    path = "/fixtures/delta/v2_checkpoints"
+    assert (await look(path)).status is TaskStatus.COMPLETED
+    # Spoil the one list that the remaining commits don't repeat.
+    [sidecar] = (old / "delta/v2_checkpoints/_delta_log/_sidecars").glob("*02.checkpoint*")
+    sidecar.write_bytes(b"not parquet")
+    assert (await look(path)).status is TaskStatus.FAILED
 
 
 async def test_unknown_tables(client):

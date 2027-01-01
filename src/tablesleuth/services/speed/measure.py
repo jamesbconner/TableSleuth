@@ -8,8 +8,8 @@ import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from statistics import median
-from typing import Any, Final
+from statistics import median_low
+from typing import Any
 
 import duckdb
 
@@ -17,9 +17,6 @@ from tablesleuth.schemas.speed import Measured, SpeedInputs, SpeedResults
 from tablesleuth.services.connections import ConnectionFailedError
 from tablesleuth.services.queries import Report, Scan, check_value, is_simple, quote_name
 from tablesleuth.services.speed.kinds import Kind
-
-COUNTED: Final = 5
-RUNS: Final = COUNTED + 1
 
 
 @dataclass(frozen=True)
@@ -100,8 +97,8 @@ def _run(connection: duckdb.DuckDBPyConnection, version: _Version) -> None:
 
 def _middle(values: list[int | None]) -> int | None:
     known = [value for value in values if value is not None]
-    # Not the mean of two, because there is an odd number of runs.
-    return int(median(known)) if len(known) == len(values) else None
+    # One that was counted, and not the mean of two.
+    return median_low(known) if len(known) == len(values) else None
 
 
 def _summary(version: _Version) -> Measured:
@@ -121,6 +118,7 @@ def measure(
     scans: tuple[Scan, Scan],
     kind: Kind,
     inputs: SpeedInputs,
+    runs: int,
     report: Report,
 ) -> SpeedResults:
     """Run a query on two versions of a table, taking turns.
@@ -130,18 +128,19 @@ def measure(
         scans: The version before, and the one after.
         kind: Which query.
         inputs: The column and condition it is about.
+        runs: How often each version is measured.
         report: Told how many runs are done.
 
     Raises:
         ConnectionFailedError: This query can't be run on both.
     """
     before, after = (_prepare(connection, scan, kind, inputs) for scan in scans)
-    steps = 2 * RUNS
+    steps = 2 * (runs + 1)
     # The run that isn't counted also gets the result, which a measured one doesn't return.
     for done, version in enumerate((before, after)):
         report(done, steps)
         [version.answer] = connection.execute(version.query, version.arguments).fetchall()
-    for turn in range(COUNTED):
+    for turn in range(runs):
         pair = (before, after) if turn % 2 == 0 else (after, before)
         for place, version in enumerate(pair):
             report(2 * (turn + 1) + place, steps)

@@ -45,12 +45,12 @@ def unused_files(facts: TableFacts, limits: Limits) -> Problem | None:
     return Problem(
         level=level,
         evidence=[
-            Evidence("Unused files, at least", unused.files),
+            Evidence("Files, at least", unused.files),
             Evidence("Their size", unused.bytes, "bytes"),
             Evidence("Size of the current version", live, "bytes"),
         ],
         limit=(
-            f"At least {limits.unused_files} files are unused for longer than the table's "
+            f"At least {limits.unused_files} files were removed longer ago than the table's "
             f"retention time, and they are at least {limits.unused_part[0]:.0%} of what is stored"
         ),
         why="They are paid for, but the current version doesn't need them.",

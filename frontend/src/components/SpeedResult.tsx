@@ -16,7 +16,7 @@ const limits = ({ times_ms: times }: Measured) => [Math.min(...times), Math.max(
 
 /** What the test found, in one sentence. */
 function verdict({ before, after, faster }: SpeedTest['results']): string {
-  if (faster === null) return 'No clear difference: the times of the two overlap'
+  if (faster === null) return 'No clear difference: it could be chance'
   const [slow, fast] = faster === 'after' ? [before, after] : [after, before]
   const times = ABOUT.format(slow.median_ms / fast.median_ms)
   const name = faster === 'after' ? 'After' : 'Before'

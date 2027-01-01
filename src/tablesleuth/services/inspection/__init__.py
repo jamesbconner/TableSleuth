@@ -1,6 +1,7 @@
 """Reads the history, schemas and files of a table, and keeps them."""
 
 from tablesleuth.services.inspection.comparisons import FileChange, compare_files
+from tablesleuth.services.inspection.delta import vector_path
 from tablesleuth.services.inspection.file_lists import (
     FilePage,
     FileQuery,
@@ -68,5 +69,6 @@ __all__ = [
     "search",
     "snapshots_in_table",
     "start",
+    "vector_path",
     "with_addresses",
 ]

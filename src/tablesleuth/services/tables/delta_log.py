@@ -43,6 +43,8 @@ class DeltaLog:
     commits: dict[int, Commit]
     # Versions whose list of files can be put together from what is left of the log.
     readable: frozenset[int]
+    # The files of every whole checkpoint.
+    checkpoints: dict[int, tuple[str, ...]]
     # The files of the newest whole checkpoint up to this version, and its number.
     checkpoint: tuple[str, ...]
     checkpoint_version: int | None
@@ -75,12 +77,12 @@ def read_log(filesystem: FileSystem, folder: str, current: int) -> DeltaLog:
         if version in checkpoints or (version in commits and follows):
             readable.add(version)
     newest = max((version for version in checkpoints if version <= current), default=None)
-    paths = tuple(
-        file.path
-        for file in files
-        if (match := _CHECKPOINT.fullmatch(file.base_name)) and int(match[1]) == newest
-    )
-    return DeltaLog(filesystem, folder, commits, frozenset(readable), paths, newest)
+    paths: dict[int, tuple[str, ...]] = dict.fromkeys(checkpoints, ())
+    for file in files:
+        if (match := _CHECKPOINT.fullmatch(file.base_name)) and int(match[1]) in paths:
+            paths[int(match[1])] += (file.path,)
+    ours = () if newest is None else paths[newest]
+    return DeltaLog(filesystem, folder, commits, frozenset(readable), paths, ours, newest)
 
 
 def read_commit(log: DeltaLog, version: int) -> dict[str, Any]:
@@ -91,6 +93,21 @@ def read_commit(log: DeltaLog, version: int) -> dict[str, Any]:
             if b'"commitInfo"' in line and (info := json.loads(line).get("commitInfo")):
                 return dict(info)
     return {}
+
+
+def whole_log(log: DeltaLog) -> list[str]:
+    """Return the files of the log that together name every file of every version in it.
+
+    Of the checkpoints, those are enough that no earlier version leads to. The others only repeat
+    what the commits say.
+    """
+    starts = [
+        version
+        for version in sorted(log.checkpoints)
+        if version not in log.commits or (version and version - 1 not in log.readable)
+    ]
+    checkpoints = [path for version in starts for path in log.checkpoints[version]]
+    return [*checkpoints, *(each.path for each in log.commits.values())]
 
 
 def commits_since_checkpoint(log: DeltaLog) -> list[int]:

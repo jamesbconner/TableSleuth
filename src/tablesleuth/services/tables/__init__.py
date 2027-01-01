@@ -12,6 +12,7 @@ from tablesleuth.services.tables.delta_log import (
     commits_since_checkpoint,
     read_clustering,
     read_commit,
+    whole_log,
 )
 from tablesleuth.services.tables.open import OpenDelta
 
@@ -25,5 +26,6 @@ __all__ = [
     "read_clustering",
     "read_commit",
     "summary_total",
+    "whole_log",
     "writer_of",
 ]

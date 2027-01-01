@@ -20,6 +20,7 @@ const RESULT: Result = {
   listed: 1200,
   files: 2,
   bytes: 3_000_000,
+  wait_days: 3,
   recent: 0,
   elsewhere: 0,
   largest: [
@@ -113,11 +114,24 @@ test('is not offered for S3 Tables', async () => {
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
-test('leads to the findings of a Delta table', () => {
-  show({ ...TABLE, report: { ...TABLE.report, format: 'delta' } })
+test('warns that VACUUM also deletes what older versions need', async () => {
+  const command = 'VACUUM delta.`/data/orders` DRY RUN'
+  result = { ...RESULT, wait_days: 7, recent: 2, command }
+  const report = { ...TABLE.report, format: 'delta' as const }
+  show({ ...TABLE, source: { kind: 'path', path: '/data/orders' }, report })
   expect(screen.getByRole('link', { name: 'findings' })).toHaveAttribute(
     'href',
     '/tables/1/findings',
   )
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(await screen.findByText(command)).toBeInTheDocument()
+  expect(screen.getByText(/2 files less than 7 days old/)).toBeInTheDocument()
+  expect(screen.getByText(/You can’t go back to those versions/)).toBeInTheDocument()
+  expect(screen.queryByText(/dry_run/)).not.toBeInTheDocument()
+})
+
+test('names VACUUM when there is no command', async () => {
+  result = { ...RESULT, command: null }
+  show({ ...TABLE, report: { ...TABLE.report, format: 'delta' } })
+  expect(await screen.findByText('VACUUM')).toBeInTheDocument()
+  expect(screen.getByText('DRY RUN')).toBeInTheDocument()
 })

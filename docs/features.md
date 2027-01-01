@@ -39,7 +39,7 @@ What is wrong with a table, with the numbers behind it and, where there is one, 
 | Many old snapshots | Iceberg |
 | Outdated statistics | Iceberg |
 | Maintenance by AWS that fails or is off | Iceberg in S3 Tables |
-| Unused files | Delta. Iceberg has a page for them |
+| Files of old versions, past the time they are kept | Delta |
 | Long log since the last checkpoint | Delta |
 | Clustering or Z-order that has worn off | Delta |
 | Changes that copy many rows | Delta |
@@ -84,12 +84,19 @@ choose. This reads those columns in full, and asks first when that means a large
 Runs the same query on two versions of a table, and shows the times and how much had to be read. DuckDB
 runs it on your computer, so Spark or Athena can behave differently.
 
+You choose whether each version is measured 5, 10 or 20 times. One is called faster only when chance alone
+would rarely show such a difference, in fewer than 1 of 100 tests. More runs can show a smaller difference,
+but read more data.
+
 ## Unused files
 
-For Iceberg tables: files in the table's folder that no version uses. They are left behind by writes
-that failed, for example. Files younger than three days are not judged, because a write can still be
-going on. When something can't be told for certain, there is no list at all, because deleting a wrong
+Files in the table's folder that no version uses. They are left behind by writes that failed, for example.
+Files younger than three days are not judged, because a write can still be going on. For Delta tables it is
+as long as the table keeps deleted files, which is a week unless it says otherwise. When something can't be told for certain, there is no list at all, because deleting a wrong
 file destroys a table.
+
+For Delta tables, files that only older versions need are not listed here. When there are many, a
+finding says so. `VACUUM` deletes both.
 
 S3 Tables doesn't show single files, so this isn't available there. AWS removes unused ones itself.
 
