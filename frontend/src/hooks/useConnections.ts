@@ -6,6 +6,7 @@ import type {
   CatalogTable,
   HiveTable,
   TablePreview,
+  TablesBelow,
   TableSource,
 } from '@/api/types'
 
@@ -75,6 +76,25 @@ export function useTablePreview(source: TableSource) {
     queryFn: () => api.post<TablePreview>('/tables/preview', source),
     ...ONCE,
   })
+}
+
+function tablesBelow(path: string) {
+  return queryOptions({
+    queryKey: ['connections', 'below', path],
+    queryFn: () => api.get<TablesBelow>(`/tables/below?${new URLSearchParams({ path })}`),
+    ...ONCE,
+  })
+}
+
+/** The tables in a folder and in all folders in it. */
+export function useTablesBelow(path: string) {
+  return useQuery(tablesBelow(path))
+}
+
+/** Forgets what a search found, so that the next one looks again. */
+export function useForgetTablesBelow() {
+  const queryClient = useQueryClient()
+  return (path: string) => queryClient.resetQueries({ queryKey: tablesBelow(path).queryKey })
 }
 
 /** AWS and every catalog, each checked by itself so that a slow one doesn't hold up the others. */

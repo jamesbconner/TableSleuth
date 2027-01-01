@@ -592,6 +592,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/below": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Tables
+         * @description Find the Iceberg and Delta tables in a folder, and in all folders in it.
+         */
+        get: operations["find_tables_api_tables_below_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}": {
         parameters: {
             query?: never;
@@ -2624,6 +2644,29 @@ export interface components {
             services: components["schemas"]["ServiceStatus"][];
         };
         /**
+         * TableBelow
+         * @description A table that a search of folders found.
+         */
+        TableBelow: {
+            /**
+             * Name
+             * @description Its path from the folder that was searched. Empty for that one
+             */
+            name: string;
+            /** Path */
+            path: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "iceberg" | "delta";
+            /**
+             * Library Id
+             * @description The table in the library that is at this place
+             */
+            library_id: number | null;
+        };
+        /**
          * TableChanges
          * @description What can be changed about a table in the library.
          */
@@ -2782,6 +2825,21 @@ export interface components {
              * @description Newest first
              */
             steps: components["schemas"]["SchemaStep"][];
+        };
+        /**
+         * TablesBelow
+         * @description The Iceberg and Delta tables in a folder, and in all folders in it.
+         */
+        TablesBelow: {
+            /** Path */
+            path: string;
+            /**
+             * Complete
+             * @description False when there is too much to look at all of it
+             */
+            complete: boolean;
+            /** Tables */
+            tables: components["schemas"]["TableBelow"][];
         };
         /**
          * TaskDetail
@@ -4143,6 +4201,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TablePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_tables_api_tables_below_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TablesBelow"];
                 };
             };
             /** @description Validation Error */

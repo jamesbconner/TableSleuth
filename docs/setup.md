@@ -30,7 +30,8 @@ adds HTTPS, comes in a later version.
     LOCAL_TABLES_DIR=D:/lake
 
 TableSleuth can read this folder and nothing else on your computer. You can enter paths as you know
-them, such as `D:/lake/orders`, or as the containers see them, such as `/tables/orders`.
+them, such as `D:/lake/orders`, or as the containers see them, such as `/tables/orders`. Enter `/tables` under
+**Add a table** and choose **Find tables** to see all of them.
 
 A table records the paths of its files. If it was written somewhere else, tell TableSleuth where that
 place is now:

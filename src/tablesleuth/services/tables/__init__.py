@@ -15,6 +15,7 @@ from tablesleuth.services.tables.delta_log import (
     whole_log,
 )
 from tablesleuth.services.tables.open import OpenDelta
+from tablesleuth.services.tables.under import find_tables
 
 __all__ = [
     "OpenDelta",
@@ -22,6 +23,7 @@ __all__ = [
     "check_table",
     "commits_since_checkpoint",
     "count_delta",
+    "find_tables",
     "open_table",
     "read_clustering",
     "read_commit",

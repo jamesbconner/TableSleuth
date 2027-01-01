@@ -11,8 +11,9 @@ from tablesleuth.services.connections.catalogs import open_reader
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.parquet.footer import UnreadableError, read_footer
 from tablesleuth.services.parquet.isolated import describe_safely
-from tablesleuth.services.parquet.under import is_hidden, sweep, table_in, walk
-from tablesleuth.services.storage import LocationError, ReadOnlyFileIO, rules
+from tablesleuth.services.parquet.under import sweep, table_in, walk
+from tablesleuth.services.storage import ReadOnlyFileIO, rules
+from tablesleuth.services.storage.folders import actual_folder, is_hidden
 
 ENTRIES_SHOWN: Final = 1000
 
@@ -66,14 +67,6 @@ def _folder(filesystem: FileSystem, info: FileInfo, path: str) -> ParquetFolder:
     )
 
 
-def _actual(folder: str) -> str | None:
-    """Return the place of a local folder without links, or nothing if it may not be read."""
-    try:
-        return rules().resolve(folder)
-    except LocationError:
-        return None
-
-
 def _files(io: ReadOnlyFileIO, place: str, path: str, on_s3: bool) -> ParquetFiles:
     bucket, _, folder = place.partition("/")
     filesystem = io.fs_by_scheme("s3" if on_s3 else "file", bucket if on_s3 else "")
@@ -81,7 +74,7 @@ def _files(io: ReadOnlyFileIO, place: str, path: str, on_s3: bool) -> ParquetFil
         found = sweep(client, bucket, folder)
     else:
         # There are no links on S3.
-        found = walk(filesystem, place, str if on_s3 else _actual)
+        found = walk(filesystem, place, str if on_s3 else actual_folder)
     return ParquetFiles(
         kind="files",
         path=path,

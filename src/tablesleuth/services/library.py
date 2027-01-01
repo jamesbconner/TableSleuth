@@ -3,6 +3,7 @@
 import hashlib
 import json
 from collections.abc import Sequence
+from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import BackgroundTask, TrackedTable
 from tablesleuth.schemas.connections import MaintenanceStatus
-from tablesleuth.schemas.tables import CatalogSource, PathSource, TableReport, read_source
+from tablesleuth.schemas.tables import (
+    CatalogSource,
+    PathSource,
+    TableBelow,
+    TableReport,
+    TablesBelow,
+    read_source,
+)
 from tablesleuth.services import tables, task_updates
 from tablesleuth.services.connections import (
     ConnectionFailedError,
@@ -117,6 +125,42 @@ async def add_table(session: AsyncSession, source: CatalogSource | PathSource) -
     if added is None:
         raise AlreadyAddedError("This table was just added")
     return await get_table(session, added)
+
+
+def _places(table: TrackedTable) -> set[str]:
+    """Return where a table is, as far as that is known."""
+    source = read_source(table.source)
+    known = [table.report.get("location"), source.path if isinstance(source, PathSource) else None]
+    found = set()
+    for location in filter(None, known):
+        # The location can be on another computer, and then no folder here is that table.
+        with suppress(LocationError):
+            found.add(rules().resolve(location).rstrip("/"))
+    return found
+
+
+async def find_tables(session: AsyncSession, path: str) -> TablesBelow:
+    """Find the tables in a folder and in all folders in it, and those that the library has.
+
+    Raises:
+        ConnectionFailedError: It can't be read, or may not be.
+        NotFoundError: There is no folder.
+    """
+    found = await tables.find_tables(path)
+    known = {place: each.id for each in await list_tables(session) for place in _places(each)}
+    return TablesBelow(
+        path=path,
+        complete=found.complete,
+        tables=[
+            TableBelow(
+                name=each.name,
+                path=f"{path.rstrip('/')}/{each.name}".rstrip("/"),
+                format=each.format,
+                library_id=known.get(each.place),
+            )
+            for each in found.tables
+        ],
+    )
 
 
 def _was_recreated(old: dict[str, Any], new: TableReport) -> bool:

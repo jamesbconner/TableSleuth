@@ -1,19 +1,24 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { CatalogBrowser } from '@/components/CatalogBrowser'
 import { TablePreview } from '@/components/TablePreview'
+import { TablesBelow } from '@/components/TablesBelow'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { useForgetTablesBelow } from '@/hooks/useConnections'
 import { useAddTable } from '@/hooks/useLibrary'
+import { belowLink } from '@/utils/belowLink'
 import { PageHeading } from '@/components/ui/PageHeading'
 
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
 
 function PathForm() {
-  const [path, setPath] = useState('')
+  const [params] = useSearchParams()
+  const [path, setPath] = useState(params.get('under') ?? '')
   const [shown, setShown] = useState({ path: '', times: 0 })
   const add = useAddTable()
   const navigate = useNavigate()
+  const forget = useForgetTablesBelow()
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -21,6 +26,12 @@ function PathForm() {
       { kind: 'path', path: path.trim() },
       { onSuccess: (table) => navigate(`/tables/${table.id}`) },
     )
+  }
+
+  function find() {
+    setShown({ path: '', times: 0 })
+    void forget(path.trim())
+    void navigate(belowLink(path.trim()))
   }
 
   return (
@@ -51,10 +62,14 @@ function PathForm() {
           >
             Show details
           </Button>
+          <Button variant="quiet" disabled={!path.trim()} onClick={find}>
+            Find tables
+          </Button>
         </div>
         <p id="path-help" className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-          The folder of an Iceberg or Delta table, or an Iceberg metadata file. A local path must be
-          inside your tables folder.
+          The folder of an Iceberg or Delta table, or an Iceberg metadata file. <b>Find tables</b>{' '}
+          lists every table in a folder and the folders in it. A local path must be inside your
+          tables folder.
         </p>
         {add.error && (
           <p
@@ -69,6 +84,7 @@ function PathForm() {
         // A new one each time, so that one that failed is tried again.
         <TablePreview key={shown.times} source={{ kind: 'path', path: shown.path }} />
       )}
+      {!shown.path && <TablesBelow />}
     </>
   )
 }
