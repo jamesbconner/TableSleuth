@@ -48,3 +48,9 @@
 - **What happened:** The plans for AWS and Azure replaced PostgreSQL and Redis with managed services and assumed a service that runs all year. The user wants the same containers, put there for a few days and then removed.
 - **Rule:** Hosting changes where the application runs, not what it is made of. Keep the containers of `docker-compose.yml`, and offer services of a cloud only as a later feature. Before designing a deployment, state how long it lives, who starts and removes it, and what may be lost.
 - **Check:** Does the plan replace a part of the application that nobody asked to replace?
+
+## "Set the version" means the number in the application (2027-01-01)
+
+- **What happened:** The user asked to set the version to 1.0.1. I only wrote that number in the plan, the issues and the pull requests, with the commit message "Call this round 1.0.1 after all". The application stayed at 1.0.0, and the user found out one pull request later.
+- **Rule:** When the user names a version, change it in the files that `CONTRIBUTING.md` lists, in the pull request they are talking about. If something speaks against that, ask before doing anything else. Mentioning it in the report is not enough.
+- **Check:** Does `src/tablesleuth/__init__.py` have the version that the user named?
