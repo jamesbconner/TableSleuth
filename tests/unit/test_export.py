@@ -69,7 +69,8 @@ async def test_the_database_arrives_whole_and_no_secret_does(dump):
     with zipfile.ZipFile(io.BytesIO(content)) as file:
         assert file.testzip() is None
         found = {name: file.read(name) for name in file.namelist()}
-    assert found.pop("database.dump") == b"db5432mesleuth" + bytes(range(256)) * 5000
+    database = found.pop("database.dump")
+    assert database == b"db5432mesleuth" + bytes(range(256)) * 5000
     assert set(found) == {"README.txt", "settings.env", "pyiceberg.yaml"}
     everything = b"".join(found.values()).decode()
     assert not [secret for secret in SECRETS if secret in everything]
