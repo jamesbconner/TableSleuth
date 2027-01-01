@@ -32,10 +32,14 @@ the **Tables** page and the table's own page say so. Choose the catalog's new na
 table only moves when the catalog has the same one: its id has to match, or its location when it has no id.
 Everything known about it stays.
 
+The **Tables** page lists them with their open findings. Click a column's heading to sort by it: with **Open
+findings**, the tables that need the most attention come first. The order is remembered in your browser.
+
 ## Dashboard
 
-The open findings of all tables, tables that could not be checked, what inspections noticed lately, and
-running tasks.
+How many tables there are, how large they are together, how many findings are open and how many tables could
+not be checked. Each number leads to its list. Below are the worst open findings, the tables that could not be
+checked, what inspections noticed lately, and running tasks.
 
 ![The dashboard](images/dashboard.png)
 
@@ -153,5 +157,5 @@ tables from the library, with up to 1,000 rows and 120 seconds.
 
 ## Tasks
 
-Everything slow runs in the background. **Tasks** shows the progress of each, and can cancel it. The log
-says what a task did, what it found and how long it took.
+Everything slow runs in the background. **Tasks** shows the progress of each, and can cancel it. Those that
+are completed or cancelled take one line. The log says what a task did, what it found and how long it took.

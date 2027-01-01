@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type {
+  Dashboard,
   CatalogTable,
   LibraryTable,
   MaintenanceStatus,
@@ -50,6 +51,7 @@ function source(name: string): TableSource {
 }
 
 let library: LibraryTable[]
+let dashboard: Partial<Dashboard>
 const server = setupServer(
   http.get('/api/tasks', () => HttpResponse.json([])),
   http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
@@ -57,6 +59,7 @@ const server = setupServer(
     HttpResponse.json({ total: 0, unread: 0, snapshots: [] }),
   ),
   http.get('/api/catalogs', () => HttpResponse.json([])),
+  http.get('/api/dashboard', () => HttpResponse.json(dashboard)),
   http.get('/api/tables', () => HttpResponse.json(library)),
   http.get('/api/tables/1', () =>
     library.length > 0
@@ -90,6 +93,8 @@ beforeEach(() => {
     },
   )
   library = [table()]
+  dashboard = { by_table: [], not_checked: [] }
+  window.localStorage.clear()
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -143,6 +148,79 @@ test('the list shows what is known, and the filter goes in the address', async (
   expect(screen.queryByRole('link', { name: 'sales.orders' })).not.toBeInTheDocument()
   fireEvent.change(filter, { target: { value: 'nothing' } })
   expect(screen.getByText('No table matches this filter.')).toBeInTheDocument()
+})
+
+/** The names in the list, in their order. */
+function names() {
+  return screen.getAllByRole('rowheader').map((each) => each.textContent)
+}
+
+test('the list is sorted by a column, and remembers it', async () => {
+  library = [
+    table({ id: 1, name: 'b10', report: { bytes: 5 } }),
+    table({ id: 2, name: 'B9', report: { bytes: null } }),
+    table({ id: 3, name: 'a', report: { bytes: 70 } }),
+    table({ id: 4, name: 'c', report: { bytes: 5 } }),
+  ]
+  const router = show('/tables?q=lake')
+  await screen.findByRole('link', { name: 'a' })
+  expect(names()).toEqual(['a', 'B9', 'b10', 'c'])
+  expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+
+  const size = screen.getByRole('button', { name: 'Size' })
+  fireEvent.click(size)
+  expect(names()).toEqual(['a', 'b10', 'c', 'B9'])
+  expect(router.state.location.search).toBe('?q=lake&sort=bytes&descending=true')
+  fireEvent.click(size)
+  // What is not known stays at the end.
+  expect(names()).toEqual(['b10', 'c', 'a', 'B9'])
+  expect(router.state.location.search).toBe('?q=lake&sort=bytes')
+
+  cleanup()
+  show('/tables')
+  await screen.findByRole('link', { name: 'a' })
+  expect(names()).toEqual(['b10', 'c', 'a', 'B9'])
+  cleanup()
+  // The address counts more.
+  show('/tables?sort=name&descending=true')
+  await screen.findByRole('link', { name: 'a' })
+  expect(names()).toEqual(['c', 'b10', 'B9', 'a'])
+})
+
+test('the list shows open findings, and the worst can come first', async () => {
+  const all = ['clean', 'many low', 'one high', 'gone', 'new']
+  library = all.map((name, index) => table({ id: index + 1, name }))
+  dashboard = {
+    by_table: [
+      { table_id: 2, low: 60, medium: 0, high: 0 },
+      { table_id: 3, low: 0, medium: 1, high: 1 },
+      { table_id: 4, low: 0, medium: 2, high: 0 },
+    ],
+    // One that can no longer be opened still has the findings from before.
+    not_checked: [
+      { table_id: 4, table_name: 'gone', reason: 'Access denied' },
+      { table_id: 5, table_name: 'new', reason: 'No inspection' },
+    ],
+  }
+  show('/tables?sort=findings&descending=true')
+  const link = await screen.findByRole('link', { name: '1 high, 1 medium' })
+  expect(link).toHaveAttribute('href', '/tables/3/findings')
+  expect(names()).toEqual(['one high', 'gone', 'many low', 'clean', 'new'])
+  const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(`^${name}`) }))
+  expect(row('clean').getByText('None')).toBeInTheDocument()
+  expect(row('new').getByText('Not checked')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Open findings' }))
+  expect(names()).toEqual(['clean', 'many low', 'gone', 'one high', 'new'])
+})
+
+test('unknown findings are not shown as none', async () => {
+  server.use(http.get('/api/dashboard', () => new HttpResponse(null, { status: 500 })))
+  library = [table({ report: { rows: 1 } })]
+  show('/tables')
+  expect(await screen.findByText('Unknown')).toBeInTheDocument()
 })
 
 test('the list shows each catalog with its kind', async () => {

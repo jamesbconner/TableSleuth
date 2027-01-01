@@ -128,6 +128,27 @@ async def test_tables_that_were_not_checked_are_named(client, tables, inspect, s
     }
 
 
+async def test_the_sizes_of_the_tables_are_added_up(client, sessions, table_ids):
+    shown = await _dashboard(client)
+    assert (shown["bytes"], shown["sizes_unknown"]) == (0, 2)
+
+    async def set_size(table_id, size):
+        report = {"result": "readable", "format": "iceberg", "bytes": size}
+        async with sessions() as session:
+            await session.execute(
+                update(TrackedTable).where(TrackedTable.id == table_id).values(report=report)
+            )
+            await session.commit()
+
+    await set_size(table_ids[0], 3_000_000_000)
+    await set_size(table_ids[1], None)
+    shown = await _dashboard(client)
+    assert (shown["bytes"], shown["sizes_unknown"]) == (3_000_000_000, 1)
+    await set_size(table_ids[1], 5)
+    shown = await _dashboard(client)
+    assert (shown["bytes"], shown["sizes_unknown"]) == (3_000_000_005, 0)
+
+
 async def test_the_worst_findings_come_first(client, sessions, table_ids):
     def finding(table_id, level, **others):
         return {
@@ -158,6 +179,10 @@ async def test_the_worst_findings_come_first(client, sessions, table_ids):
         await session.commit()
     shown = await _dashboard(client)
     assert shown["levels"] == {"low": 61, "medium": 1, "high": 2}
+    assert shown["by_table"] == [
+        {"table_id": first, "low": 1, "medium": 0, "high": 1},
+        {"table_id": second, "low": 60, "medium": 1, "high": 1},
+    ]
     assert len(shown["findings"]) == 50
     assert [each["title"] for each in shown["findings"][:4]] == [
         f"high {second}",

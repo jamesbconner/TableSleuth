@@ -19,6 +19,9 @@ vi.mock('@/api/taskUpdates', () => ({
 
 const EMPTY: DashboardData = {
   tables: 0,
+  bytes: 0,
+  sizes_unknown: 0,
+  by_table: [],
   levels: { low: 0, medium: 0, high: 0 },
   findings: [],
   changes: [],
@@ -108,6 +111,9 @@ test('shows findings, unchecked tables and changes, each with its table', async 
   const at = '2026-12-01T10:00:00Z'
   dashboard = {
     tables: 2,
+    bytes: 15_900_000_000,
+    sizes_unknown: 1,
+    by_table: [{ table_id: 1, low: 60, medium: 0, high: 1 }],
     levels: { low: 60, medium: 0, high: 1 },
     findings: [
       {
@@ -126,8 +132,19 @@ test('shows findings, unchecked tables and changes, each with its table', async 
     not_checked: [{ table_id: 2, table_name: 'sales.returns', reason: 'Access denied' }],
   }
   open('/')
-  const findings = within(await screen.findByRole('region', { name: 'Open findings' }))
-  expect(findings.getByText('1 high, 60 low. Showing the worst 1.')).toBeInTheDocument()
+  const numbers = within(await screen.findByRole('list', { name: 'All tables' }))
+  const links = numbers.getAllByRole('link')
+  expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['Tables2', '/tables'],
+    [
+      'Size of the current versions15.9 GBWithout 1 table of unknown size',
+      '/tables?sort=bytes&descending=true',
+    ],
+    ['Open findings611 high, 60 low', '/tables?sort=findings&descending=true'],
+    ['Tables not checked1', '#unchecked'],
+  ])
+  const findings = within(screen.getByRole('region', { name: 'Open findings' }))
+  expect(findings.getByText('Showing the worst 1.')).toBeInTheDocument()
   expect(findings.getByText('Many small files')).toBeInTheDocument()
   expect(findings.getByRole('link', { name: 'sales.orders' })).toHaveAttribute(
     'href',
@@ -137,6 +154,16 @@ test('shows findings, unchecked tables and changes, each with its table', async 
   expect(unchecked.getByText('Access denied.')).toBeInTheDocument()
   expect(screen.getByText('Resolved: Deleted rows')).toBeInTheDocument()
   expect(screen.getByText('1 new version')).toBeInTheDocument()
+})
+
+test('a size that is not known is not shown as zero', async () => {
+  dashboard = { ...EMPTY, tables: 2, sizes_unknown: 2 }
+  open('/')
+  const size = await screen.findByRole('link', { name: /^Size/ })
+  expect(size).toHaveTextContent(/Unknown$/)
+  // There is no list to go to.
+  expect(screen.queryByRole('link', { name: /^Tables not checked/ })).not.toBeInTheDocument()
+  expect(screen.getByText('Tables not checked')).toBeInTheDocument()
 })
 
 test('shows running tasks, and loads the findings again when one ends', async () => {
@@ -149,7 +176,7 @@ test('shows running tasks, and loads the findings again when one ends', async ()
   dashboard = { ...dashboard, levels: { low: 0, medium: 3, high: 0 } }
   tasks = [{ ...TASK, status: 'completed' }]
   updates.changed()
-  expect(await screen.findByText(/^3 medium\./)).toBeInTheDocument()
+  expect(await screen.findByText('3 medium')).toBeInTheDocument()
   expect(screen.queryByText('Running now')).not.toBeInTheDocument()
 })
 

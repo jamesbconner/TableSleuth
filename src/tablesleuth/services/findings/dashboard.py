@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
 
-from sqlalchemy import ColumnElement, and_, case, func, select
+from sqlalchemy import BigInteger, ColumnElement, and_, case, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import Finding, Inspection, TrackedTable
@@ -50,12 +50,27 @@ class NotChecked:
 
 
 @dataclass(frozen=True)
+class TableLevels:
+    """How many open findings of each level a table has."""
+
+    table_id: int
+    low: int
+    medium: int
+    high: int
+
+
+@dataclass(frozen=True)
 class Dashboard:
     """What matters about all tables."""
 
     tables: int
+    # Of the tables whose size is known.
+    bytes: int
+    sizes_unknown: int
     # How many open findings there are of each level.
     levels: dict[str, int]
+    # Only tables that have any.
+    by_table: list[TableLevels]
     # The worst ones.
     findings: list[OpenFinding]
     changes: list[RecentChange]
@@ -71,10 +86,33 @@ _OPEN: Final[ColumnElement[bool]] = and_(Finding.seen, Finding.dismissed_level.i
 _TITLE: Final = Finding.content["title"].astext
 
 
-async def _open_findings(session: AsyncSession) -> tuple[dict[str, int], list[OpenFinding]]:
-    joined = select(Finding).join(TrackedTable, _OF_TABLE).where(_OPEN).subquery()
-    rows = await session.execute(select(joined.c.level, func.count()).group_by(joined.c.level))
-    counts = {level: count for level, count in rows}  # noqa: C416 - mypy knows rows only as rows
+async def _size(session: AsyncSession) -> tuple[int, int]:
+    """Return how large the tables are together, and of how many the size is not known."""
+    size = cast(TrackedTable.report["bytes"].astext, BigInteger)
+    found = await session.execute(
+        select(func.coalesce(func.sum(size), 0), func.count().filter(size.is_(None))).select_from(
+            TrackedTable
+        )
+    )
+    total, unknown = found.one()
+    return int(total), unknown
+
+
+async def _levels(session: AsyncSession) -> list[TableLevels]:
+    def count(level: str) -> ColumnElement[int]:
+        return func.count().filter(Finding.level == level)
+
+    found = await session.execute(
+        select(Finding.table_id, count("low"), count("medium"), count("high"))
+        .join(TrackedTable, _OF_TABLE)
+        .where(_OPEN)
+        .group_by(Finding.table_id)
+        .order_by(Finding.table_id)
+    )
+    return [TableLevels(*row) for row in found]
+
+
+async def _worst_findings(session: AsyncSession) -> list[OpenFinding]:
     found = await session.execute(
         select(
             Finding.table_id,
@@ -94,7 +132,7 @@ async def _open_findings(session: AsyncSession) -> tuple[dict[str, int], list[Op
         )
         .limit(FINDINGS_SHOWN)
     )
-    return {level: counts.get(level, 0) for level in LEVELS}, [OpenFinding(*row) for row in found]
+    return [OpenFinding(*row) for row in found]
 
 
 async def _findings_by_time(
@@ -159,11 +197,15 @@ async def _not_checked(session: AsyncSession) -> list[NotChecked]:
 
 async def get_dashboard(session: AsyncSession) -> Dashboard:
     """Return what matters about all tables."""
-    levels, findings = await _open_findings(session)
+    size, unknown = await _size(session)
+    by_table = await _levels(session)
     return Dashboard(
         tables=await session.scalar(select(func.count()).select_from(TrackedTable)) or 0,
-        levels=levels,
-        findings=findings,
+        bytes=size,
+        sizes_unknown=unknown,
+        levels={level: sum(getattr(each, level) for each in by_table) for level in LEVELS},
+        by_table=by_table,
+        findings=await _worst_findings(session),
         changes=await _changes(session),
         not_checked=await _not_checked(session),
     )

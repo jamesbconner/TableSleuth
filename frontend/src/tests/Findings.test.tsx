@@ -128,7 +128,7 @@ test('dismissing sends the note, and moves the finding', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
   fireEvent.change(screen.getByLabelText('Why, if you like'), { target: { value: 'Tiny table' } })
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-  expect(await screen.findByText('Your note: Tiny table')).toBeInTheDocument()
+  expect(await screen.findByText('Your note: Tiny table')).toBeVisible()
   expect(sent).toEqual([['5', { dismissed: true, note: 'Tiny table' }]])
   expect(screen.getByText(/No open findings/)).toBeInTheDocument()
 
@@ -136,6 +136,7 @@ test('dismissing sends the note, and moves the finding', async () => {
     shown.findings = [finding(5, 'Small files')]
     return HttpResponse.json(shown.findings[0])
   }
+  fireEvent.click(screen.getByRole('heading', { name: 'Small files' }))
   fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
   expect(await screen.findByText('Medium')).toBeInTheDocument()
   expect(sent[1]).toEqual(['5', { dismissed: false }])
@@ -155,7 +156,10 @@ test('a resolved finding keeps its numbers, without telling what to do', async (
   shown.findings = [finding(5, 'Small files', { state: 'resolved', resolved_at: TIME })]
   open()
   const card = within(await screen.findByRole('article', { name: 'Small files' }))
-  expect(card.getByText('2,520')).toBeInTheDocument()
+  expect(card.getByText(/resolved by/)).toBeVisible()
+  expect(card.getByText('2,520')).not.toBeVisible()
+  fireEvent.click(card.getByRole('heading'))
+  expect(card.getByText('2,520')).toBeVisible()
   expect(card.queryByText(COMMAND)).not.toBeInTheDocument()
   expect(card.queryByRole('button')).not.toBeInTheDocument()
 })

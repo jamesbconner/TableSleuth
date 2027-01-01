@@ -139,6 +139,24 @@ test('the log opens on request', async () => {
   expect(await card.findByText('Counting to 20')).toBeInTheDocument()
 })
 
+test('a finished task takes one line, and a failed one says why', async () => {
+  const over = { completed_at: '2026-12-30T12:01:00Z', progress_message: 'Read 37 files' }
+  tasks = [
+    task({ status: 'completed', ...over }),
+    task({ id: 2, status: 'failed', ...over, progress_message: 'Access denied' }),
+  ]
+  show()
+  const short = within(await screen.findByRole('listitem', { name: 'Test task 1' }))
+  expect(short.getByText('Completed')).toBeInTheDocument()
+  expect(short.queryByText(/Read 37 files/)).not.toBeInTheDocument()
+  expect(screen.getByRole('listitem', { name: 'Test task 2' })).toHaveTextContent('Access denied')
+  expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+
+  fireEvent.click(short.getByRole('button', { name: 'Show log' }))
+  expect(short.getByText(/Read 37 files/)).toBeInTheDocument()
+  expect(await short.findByText('Counting to 20')).toBeInTheDocument()
+})
+
 test('cancelling a task that has just finished explains why and shows its state', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))

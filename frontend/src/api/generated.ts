@@ -1346,7 +1346,22 @@ export interface components {
              * @description How many are in the library
              */
             tables: number;
+            /**
+             * Bytes
+             * @description The size of their current versions, where that is known
+             */
+            bytes: number;
+            /**
+             * Sizes Unknown
+             * @description Of how many tables the size is not known
+             */
+            sizes_unknown: number;
             levels: components["schemas"]["LevelCounts"];
+            /**
+             * By Table
+             * @description Only tables that have open findings
+             */
+            by_table: components["schemas"]["TableLevelsInfo"][];
             /**
              * Findings
              * @description The worst 50 that are open
@@ -2738,6 +2753,20 @@ export interface components {
              * @description Open ones first, and the worst of those
              */
             findings: components["schemas"]["FindingInfo"][];
+        };
+        /**
+         * TableLevelsInfo
+         * @description How many open findings of each level a table has.
+         */
+        TableLevelsInfo: {
+            /** Low */
+            low: number;
+            /** Medium */
+            medium: number;
+            /** High */
+            high: number;
+            /** Table Id */
+            table_id: number;
         };
         /**
          * TablePreview

@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SortHead } from '@/components/ui/SortHead'
 import { TextLink } from '@/components/ui/TextLink'
 import { FILES_PAGE, useAllFiles, useFiles, useFileSearch, useListFiles } from '@/hooks/useFiles'
 import { isActive } from '@/hooks/useTasks'
@@ -111,7 +112,7 @@ interface HeadProps {
   children: string
 }
 
-function SortHead({ search, column, className = '', children }: HeadProps) {
+function FileSortHead({ search, column, className, children }: HeadProps) {
   const { params, change } = search
   const sorted = (params.get('sort') ?? 'path') === column
   const descending = params.get('descending') === 'true'
@@ -119,21 +120,15 @@ function SortHead({ search, column, className = '', children }: HeadProps) {
   const first = column === 'rows' || column === 'bytes'
   const next = sorted ? !descending : first
   return (
-    <th
-      className={`px-4 py-2 font-medium ${className}`}
-      aria-sort={sorted ? (descending ? 'descending' : 'ascending') : undefined}
+    <SortHead
+      className={className}
+      sorted={sorted ? (descending ? 'descending' : 'ascending') : undefined}
+      onSort={() =>
+        change({ sort: column === 'path' ? '' : column, descending: next ? 'true' : '' })
+      }
     >
-      <button
-        type="button"
-        className="rounded hover:text-gray-900 dark:hover:text-gray-100"
-        onClick={() =>
-          change({ sort: column === 'path' ? '' : column, descending: next ? 'true' : '' })
-        }
-      >
-        {children}
-        <span aria-hidden>{sorted ? (descending ? ' ↓' : ' ↑') : ''}</span>
-      </button>
-    </th>
+      {children}
+    </SortHead>
   )
 }
 
@@ -227,22 +222,22 @@ function FileTable({
         <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
           <thead className="border-b text-xs text-gray-600 dark:text-gray-400">
             <tr>
-              <SortHead search={search} column="path" className="text-left">
+              <FileSortHead search={search} column="path" className="text-left">
                 File
-              </SortHead>
-              <SortHead
+              </FileSortHead>
+              <FileSortHead
                 search={search}
                 column="partition"
                 className="hidden text-left md:table-cell"
               >
                 Partition
-              </SortHead>
-              <SortHead search={search} column="rows" className="text-right">
+              </FileSortHead>
+              <FileSortHead search={search} column="rows" className="text-right">
                 Rows
-              </SortHead>
-              <SortHead search={search} column="bytes" className="text-right">
+              </FileSortHead>
+              <FileSortHead search={search} column="bytes" className="text-right">
                 Size
-              </SortHead>
+              </FileSortHead>
             </tr>
           </thead>
           <tbody className="divide-y">

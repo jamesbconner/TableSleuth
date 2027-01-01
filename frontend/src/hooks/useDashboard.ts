@@ -7,7 +7,7 @@ import { isActive } from './useTasks'
 export const DASHBOARD_KEY = ['dashboard']
 
 /** What matters about all tables. It is loaded again when one of the given tasks ends. */
-export function useDashboard(tasks: Task[] | undefined) {
+export function useDashboard(tasks?: Task[]) {
   const queryClient = useQueryClient()
   const ended = tasks
     ?.filter((task) => !isActive(task))

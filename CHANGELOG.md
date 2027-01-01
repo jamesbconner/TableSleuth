@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.9] - 2027-01-01
+
+### Added
+
+- The **Dashboard** starts with the number of tables, their size, the open findings and the tables that were not
+  checked. Each number leads to its list
+- The **Tables** page can be sorted by every column except the state, and has a new column with the open findings.
+  It remembers the order
+
+### Changed
+
+- Dismissed and resolved findings are rows that open when they are clicked
+- Tasks that are completed or cancelled take one line. **Show log** shows the rest
+
 ## [1.0.8] - 2027-01-01
 
 ### Changed
