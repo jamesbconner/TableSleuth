@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { api } from '@/api/client'
-import type { ParquetFile, ParquetFolder } from '@/api/types'
+import type { ParquetFile, ParquetFiles, ParquetFolder } from '@/api/types'
 
 /** What the address says to open, and how. */
 const NAMES = ['path', 'catalog', 'table', 'row_group']
@@ -11,9 +11,11 @@ export function useParquet() {
   const [params, setParams] = useSearchParams()
   const query = new URLSearchParams([...params].filter(([name]) => NAMES.includes(name)))
   const path = params.get('path') ?? ''
+  const view = params.get('view') === 'folder' ? ('folder' as const) : undefined
+  if (!view) query.set('deep', 'true')
   const { data, error } = useQuery({
     queryKey: ['parquet', path, query.toString()],
-    queryFn: () => api.get<ParquetFile | ParquetFolder>(`/parquet?${query}`),
+    queryFn: () => api.get<ParquetFile | ParquetFolder | ParquetFiles>(`/parquet?${query}`),
     enabled: path !== '',
     // Each time reads from the user's storage.
     staleTime: 60_000,
@@ -37,6 +39,8 @@ export function useParquet() {
 
   return {
     path,
+    view,
+    under: params.get('under') ?? '',
     group: params.get('row_group') ?? '',
     owner: { catalog: params.get('catalog') ?? '', table: params.get('table') ?? '' },
     found: data,

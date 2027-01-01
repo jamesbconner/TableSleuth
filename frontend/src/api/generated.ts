@@ -1899,6 +1899,44 @@ export interface components {
             variants: components["schemas"]["ParquetVariant"][];
         };
         /**
+         * ParquetFiles
+         * @description The Parquet files in a folder, and in all folders in it. They are known by their names.
+         */
+        ParquetFiles: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "files";
+            /** Path */
+            path: string;
+            /**
+             * Table
+             * @description Set when the folder is a table, whose own log says which files count
+             */
+            table: ("iceberg" | "delta") | null;
+            /**
+             * Complete
+             * @description Whether these are all files. Looking has limits
+             */
+            complete: boolean;
+            /**
+             * Bytes
+             * @description Of the files in this list
+             */
+            bytes: number;
+            /**
+             * Others
+             * @description Files found whose names are not those of Parquet files
+             */
+            others: number;
+            /**
+             * Entries
+             * @description Up to 1,000. Names start below the folder
+             */
+            entries: components["schemas"]["FolderEntry"][];
+        };
+        /**
          * ParquetFolder
          * @description What is directly in a folder.
          */
@@ -3435,6 +3473,8 @@ export interface operations {
                 catalog?: string | null;
                 /** @description The table in the library it is from */
                 table?: number | null;
+                /** @description List the Parquet files in all folders below this one */
+                deep?: boolean;
             };
             header?: never;
             path?: never;
@@ -3448,7 +3488,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParquetFile"] | components["schemas"]["ParquetFolder"];
+                    "application/json": components["schemas"]["ParquetFile"] | components["schemas"]["ParquetFolder"] | components["schemas"]["ParquetFiles"];
                 };
             };
             /** @description Validation Error */

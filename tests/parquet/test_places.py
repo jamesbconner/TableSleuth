@@ -1,15 +1,17 @@
 """Tests for opening files and folders, locally and on S3."""
 
 import io
+from types import SimpleNamespace
 
 import boto3
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from botocore import UNSIGNED
 from moto.server import ThreadedMotoServer
 
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
-from tablesleuth.services.parquet import places
+from tablesleuth.services.parquet import places, under
 from tablesleuth.services.storage import LocationRules, aws, iceberg_io
 
 
@@ -54,6 +56,58 @@ async def test_a_folder_is_listed(folder, monkeypatch):
     monkeypatch.setattr(places, "ENTRIES_SHOWN", 1)
     found = await places.look("/lake")
     assert (len(found.entries), found.files) == (1, 2)
+
+
+def _make(folder, *names):
+    for name in names:
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(b"12345")
+
+
+async def test_files_are_found_in_every_folder_below(folder):
+    _make(folder, "b.parquet", "y=1/m=2/a.parquet", "y=1/c.PARQ", "y=2/notes.txt", "y=2/000000_0")
+    _make(folder, "_tmp/x.parquet", "y=1/.part.parquet", "y=1/_SUCCESS")
+    found = await places.look("/lake/", deep=True)
+    assert [(each.name, each.path, each.bytes) for each in found.entries] == [
+        ("b.parquet", "/lake/b.parquet", 5),
+        ("y=1/c.PARQ", "/lake/y=1/c.PARQ", 5),
+        ("y=1/m=2/a.parquet", "/lake/y=1/m=2/a.parquet", 5),
+    ]
+    assert (found.kind, found.complete, found.bytes, found.others) == ("files", True, 15, 2)
+    assert found.table is None
+    (folder / "y=1" / "_delta_log").mkdir()
+    assert (await places.look("/lake/y=1", deep=True)).table == "delta"
+
+
+@pytest.mark.parametrize(("limit", "shown", "complete"), [(3, 3, True), (2, 2, False)])
+async def test_the_number_of_files_has_a_limit(folder, monkeypatch, limit, shown, complete):
+    _make(folder, "a/deep/1.parquet", "b/2.parquet", "z.parquet")
+    monkeypatch.setattr(under, "FILES_SHOWN", limit)
+    found = await places.look("/lake", deep=True)
+    assert (len(found.entries), found.complete) == (shown, complete)
+    assert found.bytes == 5 * shown
+    # Those that are less deep are found first.
+    assert ("a/deep/1.parquet" in [each.name for each in found.entries]) is complete
+
+
+async def test_looking_for_files_ends_in_time(folder, monkeypatch):
+    _make(folder, "1.parquet", "a/2.parquet")
+    times = iter([0.0, under.SECONDS + 1])
+    monkeypatch.setattr(under, "time", SimpleNamespace(monotonic=lambda: next(times)))
+    found = await places.look("/lake", deep=True)
+    assert ([each.name for each in found.entries], found.complete) == (["1.parquet"], False)
+
+
+async def test_links_do_not_lead_out_of_the_folder_or_in_circles(folder, tmp_path):
+    _make(folder, "in/a.parquet")
+    _make(tmp_path, "secret/b.parquet")
+    try:
+        (folder / "in" / "circle").symlink_to(folder, target_is_directory=True)
+        (folder / "out").symlink_to(tmp_path / "secret", target_is_directory=True)
+    except OSError:
+        pytest.skip("Windows needs extra rights to create links")
+    found = await places.look("/lake", deep=True)
+    assert [each.name for each in found.entries] == ["in/a.parquet"]
 
 
 @pytest.mark.parametrize(("inside", "table"), [("_delta_log", "delta"), ("metadata", "iceberg")])
@@ -104,3 +158,65 @@ async def test_names_on_s3_are_taken_as_they_are(s3):
     assert (await places.look("s3a://lake")).folders == 1
     with pytest.raises(NotFoundError):
         await places.look("s3://lake/other")
+
+
+@pytest.fixture(params=["sweep", "walk"])
+def way(request, monkeypatch):
+    """Both ways to search on S3. The second is for a sign-in through a role."""
+    if request.param == "walk":
+        monkeypatch.setattr(iceberg_io.ReadOnlyFileIO, "s3_client", lambda self, bucket: None)
+    return request.param
+
+
+async def test_files_on_s3_are_found_in_every_folder_below(s3, way):
+    names = ["y=1/a b%20c.parquet", "y=2/m=1/q?x#y.parquet", "top.parquet"]
+    for name in [*names, "_tmp/x.parquet", "y=1/_SUCCESS", "y=1/000000_0", "y=3/", "metadata/v1"]:
+        s3.put_object(Bucket="lake", Key=f"{way}/{name}", Body=b"12345")
+    found = await places.look(f"s3a://lake/{way}/", deep=True)
+    assert [(each.name, each.path, each.bytes) for each in found.entries] == [
+        (name, f"s3a://lake/{way}/{name}", 5) for name in sorted(names)
+    ]
+    assert (found.complete, found.others, found.table) == (True, 2, "iceberg")
+    assert all(each.changed_at for each in found.entries)
+    # A whole bucket, which the other tests also use.
+    everything = await places.look("s3://lake", deep=True)
+    assert f"{way}/top.parquet" in [each.name for each in everything.entries]
+    assert everything.table is None
+
+
+async def test_a_sweep_of_s3_stops_at_the_limit(s3, monkeypatch):
+    for number in range(5):
+        s3.put_object(Bucket="lake", Key=f"many/{number}.parquet", Body=b"12345")
+    given = iceberg_io.ReadOnlyFileIO.s3_client
+    asked = []
+
+    def in_small_pages(self, bucket):
+        client = given(self, bucket)
+
+        def small(params, **_):
+            if params.get("MaxKeys") != 1:
+                params["MaxKeys"] = 2
+                asked.append(params)
+
+        client.meta.events.register("provide-client-params.s3.ListObjectsV2", small)
+        return client
+
+    monkeypatch.setattr(iceberg_io.ReadOnlyFileIO, "s3_client", in_small_pages)
+    found = await places.look("s3://lake/many", deep=True)
+    assert (len(found.entries), found.complete, len(asked)) == (5, True, 3)
+
+    asked.clear()
+    monkeypatch.setattr(under, "FILES_SHOWN", 1)
+    found = await places.look("s3://lake/many", deep=True)
+    assert ([each.name for each in found.entries], found.complete) == (["0.parquet"], False)
+    assert len(asked) == 1
+
+
+def test_the_client_for_s3_signs_in_as_the_catalog_says():
+    own = {"s3.access-key-id": "own", "s3.secret-access-key": "key", "s3.region": "eu-west-1"}
+    client = iceberg_io.ReadOnlyFileIO(own).s3_client("lake")
+    assert client.meta.region_name == "eu-west-1"
+    assert client._request_signer._credentials.access_key == "own"
+    client = iceberg_io.ReadOnlyFileIO({"s3.anonymous": "true", "s3.region": "x"}).s3_client("lake")
+    assert client.meta.config.signature_version is UNSIGNED
+    assert iceberg_io.ReadOnlyFileIO({**own, "client.role-arn": "arn"}).s3_client("lake") is None
