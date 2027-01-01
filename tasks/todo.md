@@ -57,10 +57,12 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
   - 0.6 registered each snapshot as a table in a local SQLite catalog, so that two versions could be queried side by side under their own names without changing the real table. 1.0 keeps that ability: two named, fixed snapshots per test, held only for the test and never written to a catalog
 - [x] M7 Trends, unused files, Iceberg v3 readiness and the SQL console. No scheduled inspections in 1.0
   - Plan and progress: `tasks/m7-plan.md`
-- [ ] M8 Harden and release 1.0
+- [x] M8 Harden and release 1.0 (released 2026-12-31)
   - Plan and progress: `tasks/m8-plan.md`
-- [ ] M9 Host on AWS (after 1.0)
-- [ ] M10 Host on Azure, including Azure storage (after 1.0)
+- [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0
+  - Plan: `tasks/m9-plan.md`
+- [ ] M10 Read tables in Azure storage, and run on Azure in the same way
+  - Plan: `tasks/m10-plan.md`
 
 ## Bugs found while planning (both reproduced on 0.6.1)
 - [x] (code removed in M4) `DeltaAdapter.list_snapshots` replays JSON commits from version 0 and ignores checkpoints, so file counts are too low once old commits are cleaned up
