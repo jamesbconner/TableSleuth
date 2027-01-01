@@ -243,7 +243,28 @@ test('without two versions, earlier tests are shown with theirs', async () => {
     'href',
     '/tables/1/history',
   )
-  expect(within(screen.getByRole('article')).getByRole('link', { name: '1' })).toBeInTheDocument()
+  const row = within(screen.getByRole('article', { name: 'Find rows: id = 5' }))
+  expect(row.getByText('After is about 2.5 times as fast')).toBeVisible()
+  expect(row.getByText(/^Before/, { selector: 'p' })).toHaveTextContent('Before 1, after 2')
+  expect(row.getByText('Middle time')).not.toBeVisible()
+
+  fireEvent.click(row.getByRole('heading'))
+  expect(row.getByText('Middle time')).toBeVisible()
+  expect(row.getByRole('link', { name: '1' })).toBeVisible()
+  fireEvent.click(row.getByRole('heading'))
+  expect(row.getByText('Middle time')).not.toBeVisible()
+})
+
+test('only the newest test of the chosen versions is open', async () => {
+  tests = [result({}, 3), result({}, 2), { ...result(), before: snapshot('0') }]
+  open()
+  const newest = await screen.findByRole('region', { name: 'Which version is faster to read' })
+  expect(within(newest).getByText('Middle time')).toBeVisible()
+  for (const name of ['Earlier tests of these versions', 'Tests of other versions']) {
+    const folded = within(screen.getByRole('region', { name }))
+    expect(folded.getAllByRole('article')).toHaveLength(1)
+    expect(folded.getByText('Middle time')).not.toBeVisible()
+  }
 })
 
 test('all tests are saved, also those of other versions', async () => {

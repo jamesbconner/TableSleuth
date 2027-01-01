@@ -117,6 +117,8 @@ You choose whether each version is measured 5, 10 or 20 times. One is called fas
 would rarely show such a difference, in fewer than 1 of 100 tests. More runs can show a smaller difference,
 but read more data.
 
+Earlier tests are listed below the newest one. Click one to see everything that it measured.
+
 ## Unused files
 
 Files in the table's folder that no version uses. They are left behind by writes that failed, for example.

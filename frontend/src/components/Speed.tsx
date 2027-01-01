@@ -4,7 +4,7 @@ import type { LibraryTable, SpeedChoice, SpeedRequest, SpeedTests, Task } from '
 import { RunningTask } from '@/components/InspectionStatus'
 import { LargeRead } from '@/components/LargeRead'
 import { SaveCsv } from '@/components/SaveCsv'
-import { SpeedResult } from '@/components/SpeedResult'
+import { FoldedSpeedResult, SpeedResult } from '@/components/SpeedResult'
 import { TwoVersions } from '@/components/TwoVersions'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -188,6 +188,38 @@ function NewTest({ table, tests, before, after, task }: NewTestProps) {
   )
 }
 
+interface EarlierTestsProps {
+  id: string
+  title: string
+  table: LibraryTable
+  kinds: SpeedTests['kinds']
+  tests: SpeedTests['tests']
+  versionsAreKnown: boolean
+}
+
+/** Folded, because each test is long and the page can have 50 of them. */
+function EarlierTests({ id, title, table, tests, ...more }: EarlierTestsProps) {
+  if (tests.length === 0) return null
+  return (
+    <section className="mt-6" aria-labelledby={id}>
+      <h2 id={id} className={HEADING}>
+        {title}
+      </h2>
+      <div className="card mt-3 divide-y overflow-hidden">
+        {tests.map((test) => (
+          <FoldedSpeedResult
+            key={test.id}
+            id={table.id}
+            test={test}
+            format={table.report.format}
+            {...more}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 interface Props {
   table: LibraryTable
   /** The newest task that tested these two versions. */
@@ -211,6 +243,8 @@ export function Speed({ table, testing }: Props) {
   const ofThese = found.tests.filter(
     (test) => test.before.snapshot_id === before && test.after.snapshot_id === after,
   )
+  // They come with the newest first.
+  const [newest, ...earlier] = ofThese
   const others = found.tests.filter((test) => !ofThese.includes(test))
   const history = <TextLink to={`/tables/${table.id}/history`}>in the history</TextLink>
   return (
@@ -241,38 +275,33 @@ export function Speed({ table, testing }: Props) {
             task={testing(before, after)}
           />
         )}
-        <div className="mt-4 space-y-3">
-          {ofThese.map((test) => (
+        {newest && (
+          <div className="mt-4">
             <SpeedResult
-              key={test.id}
-              id={table.id}
-              test={test}
+              key={newest.id}
+              test={newest}
               kinds={found.kinds}
               format={table.report.format}
-              versionsAreKnown
             />
-          ))}
-        </div>
-      </section>
-      {others.length > 0 && (
-        <section className="mt-6" aria-labelledby="earlier">
-          <h2 id="earlier" className={HEADING}>
-            {isChosen ? 'Tests of other versions' : 'Earlier tests'}
-          </h2>
-          <div className="mt-3 space-y-3">
-            {others.map((test) => (
-              <SpeedResult
-                key={test.id}
-                id={table.id}
-                test={test}
-                kinds={found.kinds}
-                format={table.report.format}
-                versionsAreKnown={false}
-              />
-            ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
+      <EarlierTests
+        id="earlier"
+        title="Earlier tests of these versions"
+        table={table}
+        kinds={found.kinds}
+        tests={earlier}
+        versionsAreKnown
+      />
+      <EarlierTests
+        id="others"
+        title={isChosen ? 'Tests of other versions' : 'Earlier tests'}
+        table={table}
+        kinds={found.kinds}
+        tests={others}
+        versionsAreKnown={false}
+      />
     </>
   )
 }

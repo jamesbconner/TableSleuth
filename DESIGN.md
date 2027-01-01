@@ -90,6 +90,8 @@ font.
 - **Focus**: every control shows the same ocean ring when reached by keyboard. It is set once, in
   `index.css`. When a question or form closes, the focus returns to the button that opened it
   (`useReturnFocus`).
+- **Foldout** (`ui/Foldout`): a row that opens when it is clicked, for earlier results that would make a page
+  long. The closed row already says what matters.
 - **PageHeading**: the one title of a page. It also names the browser's tab.
 - **Link**: underlined inside a paragraph, where only the color would tell it from the text.
 

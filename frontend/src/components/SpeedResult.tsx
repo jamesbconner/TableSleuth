@@ -1,9 +1,11 @@
 import type { Measured, SpeedKind, SpeedTest } from '@/api/types'
 import { TwoVersions } from '@/components/TwoVersions'
+import { Foldout } from '@/components/ui/Foldout'
 import { deletedRows } from '@/utils/compare'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
+const SMALL = 'text-xs text-gray-600 dark:text-gray-400'
 const NUMBER = 'px-4 py-2 text-right tabular-nums whitespace-nowrap'
 const HEAD = 'px-4 py-2 font-medium'
 const ABOUT = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 })
@@ -87,12 +89,10 @@ interface Props {
   test: SpeedTest
   kinds: SpeedKind[]
   format: 'iceberg' | 'delta'
-  /** Whether the page already says which versions these are. */
-  versionsAreKnown: boolean
 }
 
-/** What one speed test measured. */
-export function SpeedResult({ id, test, kinds, format, versionsAreKnown }: Props) {
+/** Everything that was measured, below what it means. */
+function Measurements({ test, kinds, format }: Omit<Props, 'id'>) {
   const { before, after } = test.results
   const kind = kinds.find((each) => each.name === test.kind)
   const isDelta = format === 'delta'
@@ -111,23 +111,7 @@ export function SpeedResult({ id, test, kinds, format, versionsAreKnown }: Props
     [kind?.answer ?? 'Result', formatCount(before.answer), formatCount(after.answer)],
   ]
   return (
-    <article aria-labelledby={`test-${test.id}`} className="card px-4 py-3 text-sm">
-      <h3 id={`test-${test.id}`} className="text-gray-700 dark:text-gray-300">
-        {question(test, kinds)}
-      </h3>
-      <p className="mt-1 text-base font-medium text-gray-900 dark:text-gray-100">
-        {verdict(test.results)}
-      </p>
-      <p className={NOTE}>{reasons(test)}</p>
-      {!test.results.same_answer && (
-        <p className={`mt-1 ${NOTE}`}>
-          The two versions gave different results, so a part of the difference can come from the
-          data itself.
-        </p>
-      )}
-      {!versionsAreKnown && (
-        <TwoVersions id={id} before={test.before} after={test.after} className="rounded border" />
-      )}
+    <>
       <div className="mt-3 space-y-1">
         <Times name="Before" measured={before} longest={longest} />
         <Times name="After" measured={after} longest={longest} />
@@ -157,6 +141,77 @@ export function SpeedResult({ id, test, kinds, format, versionsAreKnown }: Props
         {test.engine}
         {isDelta && '. DuckDB doesn’t count what it reads of Delta’s log'}
       </p>
+    </>
+  )
+}
+
+function Meaning({ test }: { test: SpeedTest }) {
+  return (
+    <>
+      <p className={NOTE}>{reasons(test)}</p>
+      {!test.results.same_answer && (
+        <p className={`mt-1 ${NOTE}`}>
+          The two versions gave different results, so a part of the difference can come from the
+          data itself.
+        </p>
+      )}
+    </>
+  )
+}
+
+/** What one speed test measured. The page already says which versions these are. */
+export function SpeedResult(result: Omit<Props, 'id'>) {
+  const { test, kinds } = result
+  return (
+    <article aria-labelledby={`test-${test.id}`} className="card px-4 py-3 text-sm">
+      <h3 id={`test-${test.id}`} className="text-gray-700 dark:text-gray-300">
+        {question(test, kinds)}
+      </h3>
+      <p className="mt-1 text-base font-medium text-gray-900 dark:text-gray-100">
+        {verdict(test.results)}
+      </p>
+      <Meaning test={test} />
+      <Measurements {...result} />
+    </article>
+  )
+}
+
+interface FoldedProps extends Props {
+  /** Whether the page already says which versions these are. */
+  versionsAreKnown: boolean
+}
+
+/** An earlier speed test: what it found in a few words, and the rest when it is opened. */
+export function FoldedSpeedResult({ id, versionsAreKnown, ...result }: FoldedProps) {
+  const { test, kinds } = result
+  const summary = (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 id={`test-${test.id}`} className="text-gray-700 dark:text-gray-300">
+          {question(test, kinds)}
+        </h3>
+        <time dateTime={test.created_at} className={SMALL}>
+          {new Date(test.created_at).toLocaleString()}
+        </time>
+      </div>
+      <p className="font-medium text-gray-900 dark:text-gray-100">{verdict(test.results)}</p>
+      {!versionsAreKnown && (
+        <p className={SMALL}>
+          Before <span className="font-mono break-all">{test.before.snapshot_id}</span>, after{' '}
+          <span className="font-mono break-all">{test.after.snapshot_id}</span>
+        </p>
+      )}
+    </>
+  )
+  return (
+    <article aria-labelledby={`test-${test.id}`} className="text-sm">
+      <Foldout summary={summary}>
+        <Meaning test={test} />
+        {!versionsAreKnown && (
+          <TwoVersions id={id} before={test.before} after={test.after} className="rounded border" />
+        )}
+        <Measurements {...result} />
+      </Foldout>
     </article>
   )
 }

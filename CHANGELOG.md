@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.8] - 2027-01-01
+
+### Changed
+
+- On the **Speed** page, only the newest test of the chosen versions is shown in full. Earlier tests are rows
+  with the query, the result and the time, and open when they are clicked
+
 ## [1.0.7] - 2027-01-01
 
 ### Added
