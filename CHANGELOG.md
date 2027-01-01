@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.1] - 2027-01-01
+
 ### Added
 
 - Unused files of Delta tables: those that the table's log doesn't name, such as what a failed write left
