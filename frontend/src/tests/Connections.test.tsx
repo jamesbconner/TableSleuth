@@ -1,25 +1,32 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
 import { Connections } from '@/components/Connections'
+import { ConnectionSummary } from '@/components/ConnectionSummary'
 
-const server = setupServer()
+const server = setupServer(
+  http.get('/api/local-folders', () => HttpResponse.json({ state: 'not_set_up', error: null })),
+)
 
 beforeAll(() => server.listen())
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-function show() {
+function show(content = <Connections />) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <Connections />
-      </MemoryRouter>
+      <MemoryRouter>{content}</MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+/** Shows the line of the dashboard instead. */
+function showSummary() {
+  show(<ConnectionSummary />)
+  return within(screen.getByRole('region', { name: 'Connections' }))
 }
 
 function row(name: string) {
@@ -99,6 +106,7 @@ test('explains how to start when nothing is set up', async () => {
   )
   show()
   expect(await screen.findByText('No credentials')).toBeInTheDocument()
+  expect(await screen.findByText('Nothing in it')).toBeInTheDocument()
   expect(await screen.findByText(/No catalogs yet/)).toBeInTheDocument()
 })
 
@@ -110,4 +118,44 @@ test('reports a mistake in the catalog file', async () => {
   show()
   expect(await screen.findByText(/mistake near line 3/)).toBeInTheDocument()
   expect(screen.queryByText(/No catalogs yet/)).not.toBeInTheDocument()
+})
+
+test('the dashboard sums up the connections, and leads to the details', async () => {
+  server.use(
+    http.get('/api/aws', () => HttpResponse.json({ state: 'ok', error: null })),
+    http.get('/api/local-folders', () =>
+      HttpResponse.json({ state: 'failed', error: 'The folder can’t be read' }),
+    ),
+    http.get('/api/catalogs', () =>
+      HttpResponse.json([
+        { name: 'lake', kind: 'glue' },
+        { name: 'other', kind: 'rest' },
+      ]),
+    ),
+    http.get('/api/catalogs/lake/namespaces', () => HttpResponse.json([['a']])),
+    http.get('/api/catalogs/other/namespaces', fail('Not reachable')),
+  )
+  const line = showSummary()
+  expect(line.getByText('Checking…')).toBeInTheDocument()
+  expect(await line.findByText('Connected, 1 catalog')).toBeInTheDocument()
+  expect(await line.findByText('other: Not reachable')).toBeInTheDocument()
+  expect(line.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+    'AWS Connected, 1 catalog',
+    'Local The folder can’t be read',
+    'REST other: Not reachable',
+  ])
+  expect(line.queryByText('Checking…')).not.toBeInTheDocument()
+  expect(line.getByRole('link')).toHaveAttribute('href', '/status')
+})
+
+test('the dashboard says when there are no connections, or the catalog file is wrong', async () => {
+  server.use(
+    http.get('/api/aws', () => HttpResponse.json({ state: 'not_set_up', error: null })),
+    http.get('/api/catalogs', () => HttpResponse.json([])),
+  )
+  expect(await showSummary().findByText('None set up yet')).toBeInTheDocument()
+  cleanup()
+  server.use(http.get('/api/catalogs', fail('The catalog file has a mistake near line 3')))
+  expect(await showSummary().findByText(/mistake near line 3/)).toBeInTheDocument()
+  expect(screen.queryByText('None set up yet')).not.toBeInTheDocument()
 })

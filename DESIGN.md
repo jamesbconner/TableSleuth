@@ -88,6 +88,7 @@ font.
 - **Button** (`ui/Button`): `primary` for the one main action on a page, `quiet` for actions on a row.
 - **Card** (`.card`): the surface for a list item or a section.
 - **Badge**: a state in one word.
+- **Dot** (`ui/Dot`): whether a connection or service works. The text next to it says the same.
 - **Progress bar**: always comes with a `<progress>` element for screen readers.
 - **Focus**: every control shows the same ocean ring when reached by keyboard. It is set once, in
   `index.css`. When a question or form closes, the focus returns to the button that opened it

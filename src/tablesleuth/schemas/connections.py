@@ -39,6 +39,15 @@ class AwsStatus(BaseModel):
     error: str | None = None
 
 
+class LocalStatus(BaseModel):
+    """Whether the local folders with tables can be read."""
+
+    state: Literal["ok", "failed", "not_set_up"] = Field(
+        description="Not set up means that there is nothing in them"
+    )
+    error: str | None = None
+
+
 JobState = Literal["successful", "failed", "disabled", "not_yet_run", "unknown"]
 
 

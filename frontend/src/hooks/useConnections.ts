@@ -5,6 +5,7 @@ import type {
   Catalog,
   CatalogTable,
   HiveTable,
+  LocalStatus,
   TablePreview,
   TablesBelow,
   TableSource,
@@ -97,12 +98,17 @@ export function useForgetTablesBelow() {
   return (path: string) => queryClient.resetQueries({ queryKey: tablesBelow(path).queryKey })
 }
 
-/** AWS and every catalog, each checked by itself so that a slow one doesn't hold up the others. */
+/** AWS, the local folders and every catalog, each checked by itself so that a slow one doesn't hold up the others. */
 export function useConnections() {
   const queryClient = useQueryClient()
   const aws = useQuery({
     queryKey: ['connections', 'aws'],
     queryFn: () => api.get<AwsStatus>('/aws'),
+    ...ONCE,
+  })
+  const local = useQuery({
+    queryKey: ['connections', 'local'],
+    queryFn: () => api.get<LocalStatus>('/local-folders'),
     ...ONCE,
   })
   const catalogs = useCatalogs()
@@ -112,9 +118,10 @@ export function useConnections() {
 
   return {
     aws,
+    local,
     catalogs,
     namespaces,
-    isChecking: [aws, catalogs, ...namespaces].some((query) => query.isFetching),
+    isChecking: [aws, local, catalogs, ...namespaces].some((query) => query.isFetching),
     checkAgain: () => queryClient.invalidateQueries({ queryKey: ['connections'] }),
   }
 }

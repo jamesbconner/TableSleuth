@@ -1,14 +1,5 @@
-import clsx from 'clsx'
 import type { ReactNode } from 'react'
-
-export type State = 'checking' | 'ok' | 'failed' | 'off'
-
-const DOTS: Record<State, string> = {
-  checking: 'bg-gray-400',
-  ok: 'bg-[var(--color-seafoam-500)]',
-  failed: 'bg-[var(--color-ember-500)]',
-  off: 'bg-gray-400',
-}
+import { Dot, type State } from '@/components/ui/Dot'
 
 interface Props {
   name: string
@@ -26,7 +17,7 @@ export function StatusRow({ name, detail, state, text, children }: Props) {
         {name} {detail && <span className="ml-1 text-gray-500 dark:text-gray-400">{detail}</span>}
       </dt>
       <dd className="flex items-center gap-2 font-medium text-gray-900 dark:text-gray-100">
-        <span aria-hidden className={clsx('h-2 w-2 shrink-0 rounded-full', DOTS[state])} />
+        <Dot state={state} />
         {text}
       </dd>
       {children && <dd className="col-span-2 min-w-0">{children}</dd>}

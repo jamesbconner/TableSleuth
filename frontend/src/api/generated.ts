@@ -248,6 +248,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/local-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Local Status
+         * @description Report whether the local folders with tables can be read.
+         */
+        get: operations["local_status_api_local_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalogs": {
         parameters: {
             query?: never;
@@ -1772,6 +1792,20 @@ export interface components {
             values: number[];
             /** Defaults */
             defaults: number[];
+        };
+        /**
+         * LocalStatus
+         * @description Whether the local folders with tables can be read.
+         */
+        LocalStatus: {
+            /**
+             * State
+             * @description Not set up means that there is nothing in them
+             * @enum {string}
+             */
+            state: "ok" | "failed" | "not_set_up";
+            /** Error */
+            error?: string | null;
         };
         /**
          * MaintenanceJob
@@ -3560,6 +3594,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AwsStatus"];
+                };
+            };
+        };
+    };
+    local_status_api_local_folders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalStatus"];
                 };
             };
         };

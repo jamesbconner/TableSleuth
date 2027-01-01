@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Dashboard as DashboardData, Task } from '@/api/types'
 import { Changes } from '@/components/Changes'
+import { ConnectionSummary } from '@/components/ConnectionSummary'
 import { TaskCard } from '@/components/TaskCard'
 import { ButtonLink } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
@@ -178,6 +179,7 @@ export default function Dashboard() {
       )}
       {!error && !data && <p className={`mt-1 ${NOTE}`}>Loading…</p>}
       {data && data.tables > 0 && <Numbers data={data} />}
+      <ConnectionSummary />
       <Running tasks={tasks?.filter(isActive) ?? []} live={live} />
       {data && data.tables > 0 && (
         <>

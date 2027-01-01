@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.10] - 2027-01-01
+
+### Added
+
+- The **Dashboard** says which connections are set up, AWS, local and REST, and whether they work
+- **Status** shows whether the folder with local tables can be read
+
 ## [1.0.9] - 2027-01-01
 
 ### Added
