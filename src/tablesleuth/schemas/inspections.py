@@ -5,6 +5,8 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from tablesleuth.schemas.tables import TableReport
+
 # The largest number that JavaScript holds exactly.
 MAX_BYTES: Final = 2**53 - 1
 # A number, or "current".
@@ -203,6 +205,18 @@ class ColumnInfo(BaseModel):
     required: bool
     comment: str | None
     default: str | None
+
+
+class TablePreview(BaseModel):
+    """What a table is, before it is added to the library."""
+
+    report: TableReport
+    changed_at: datetime | None = Field(
+        description="When the current version was written. Empty if there is none or it is unknown"
+    )
+    columns: list[ColumnInfo] = Field(
+        description="Each followed by the fields inside it. Empty when the table can't be read"
+    )
 
 
 class SchemaChange(BaseModel):

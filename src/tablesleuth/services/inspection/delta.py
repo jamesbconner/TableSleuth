@@ -86,6 +86,13 @@ def _fields(table: DeltaTable) -> list[dict[str, Any]]:
     return list(json.loads(table.schema().to_json())["fields"])
 
 
+def read_current(delta: OpenDelta) -> tuple[datetime | None, list[dict[str, Any]]]:
+    """Return when the opened version was written, if the log still says, and its columns."""
+    version = delta.table.version()
+    known = version in delta.log.commits
+    return read_version(delta, version).committed_at if known else None, _fields(delta.table)
+
+
 class VersionReader:
     """Reads the totals of versions. Going up one by one is far cheaper than opening each."""
 

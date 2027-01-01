@@ -7,8 +7,9 @@ A clear "can't read this" is better than a wrong number. So values that aren't k
 
 ## Adding tables
 
-**Tables → Add a table** opens a table from a catalog or by its path. All tables of a namespace can be
-added at once. Each one gets a report first:
+**Tables → Add a table** opens a table from a catalog or by its path. Choose its name, or **Show details** for a
+path, to see its format, rows, size, last change and columns before you add it. All tables of a namespace can
+be added at once. Each one gets a report first:
 
 | State | Meaning |
 |---|---|

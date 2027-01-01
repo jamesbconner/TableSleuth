@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import type { Inspection, LibraryTable } from '@/api/types'
@@ -15,11 +14,11 @@ import { Profile } from '@/components/Profile'
 import { Sample } from '@/components/Sample'
 import { Schema } from '@/components/Schema'
 import { Speed } from '@/components/Speed'
+import { TableFacts } from '@/components/TableFacts'
 import { TableTabs } from '@/components/TableTabs'
 import { UnusedFiles } from '@/components/UnusedFiles'
 import { Version3 } from '@/components/Version3'
 import { Button } from '@/components/ui/Button'
-import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
 import { Notice } from '@/components/ui/Notice'
 import { PageHeading } from '@/components/ui/PageHeading'
@@ -29,8 +28,6 @@ import { useRemoveTable, useRenameTable, useTable } from '@/hooks/useLibrary'
 import { useLostCatalogs } from '@/hooks/useLostCatalogs'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { isActive } from '@/hooks/useTasks'
-import { formatBytes, formatCount } from '@/utils/format'
-import { sourceAddress } from '@/utils/source'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
@@ -46,7 +43,6 @@ const SECTIONS = [
   'version-3',
   'compare',
 ]
-const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
 
 function pageTitle(name: string, section = 'overview'): string {
   const words = section === 'unused' ? 'unused files' : section.replace('-', ' ')
@@ -118,44 +114,24 @@ function RemoveQuestion({ id, onDone }: { id: number; onDone: () => void }) {
 
 function Report({ table }: { table: LibraryTable }) {
   const { report, source } = table
-  const unreadable = report.result === 'unreadable'
+  const { format, format_version: version, result } = report
   return (
-    <dl className="card mt-4 divide-y">
-      <Fact name="Format">
-        {FORMATS[report.format]}
-        {report.format_version && `, ${report.format === 'iceberg' ? 'version ' : ''}`}
-        {report.format_version}
-        {report.format === 'iceberg' && report.format_version && !unreadable && (
+    <TableFacts
+      report={report}
+      source={source}
+      note={
+        format === 'iceberg' &&
+        version &&
+        result !== 'unreadable' && (
           <>
             {'. '}
             <TextLink to={`/tables/${table.id}/version-3`}>
-              {report.format_version === '3'
-                ? 'Which engines can read it'
-                : 'What version 3 would change'}
+              {version === '3' ? 'Which engines can read it' : 'What version 3 would change'}
             </TextLink>
           </>
-        )}
-      </Fact>
-      <Fact name={source.kind === 'catalog' ? 'In the catalog' : 'Path'}>
-        <span className={clsx(source.kind === 'path' && 'font-mono')}>{sourceAddress(source)}</span>
-      </Fact>
-      {source.kind === 'catalog' && report.location && (
-        <Fact name="Location">
-          <span className="font-mono">{report.location}</span>
-        </Fact>
-      )}
-      {!unreadable && (
-        <>
-          <Fact name="Rows">{formatCount(report.rows)}</Fact>
-          <Fact name="Data files">{formatCount(report.files)}</Fact>
-          <Fact name="Size">{formatBytes(report.bytes)}</Fact>
-          <Fact name="Last written by">{report.last_writer ?? 'Unknown'}</Fact>
-        </>
-      )}
-      {report.format_version && (
-        <Fact name="Features in use">{report.features.join(', ') || 'None'}</Fact>
-      )}
-    </dl>
+        )
+      }
+    />
   )
 }
 

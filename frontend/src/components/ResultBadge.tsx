@@ -8,12 +8,17 @@ const RESULTS: Record<LibraryTable['report']['result'], [Tone, string]> = {
   unreadable: ['ember', 'Not readable'],
 }
 
+type Result = LibraryTable['report']['result']
+
+/** Whether a table can be read, when it was just opened. */
+export function ReportBadge({ result }: { result: Result }) {
+  const [tone, label] = RESULTS[result]
+  return <Badge tone={tone}>{label}</Badge>
+}
+
 /** Whether a table could be read the last time, and still has a catalog to read it from. */
 export function ResultBadge({ table }: { table: LibraryTable }) {
   const isLost = useLostCatalogs([table]).tables.length > 0
-  const [tone, label] =
-    table.check_error || isLost
-      ? (['ember', 'Can’t be opened'] as const)
-      : RESULTS[table.report.result]
-  return <Badge tone={tone}>{label}</Badge>
+  if (table.check_error || isLost) return <Badge tone="ember">Can’t be opened</Badge>
+  return <ReportBadge result={table.report.result} />
 }

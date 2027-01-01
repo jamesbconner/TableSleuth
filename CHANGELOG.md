@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.3] - 2027-01-01
+
+### Added
+
+- Adding a table shows what it is first: its format, rows, size, last change and columns. Choose its name in a
+  catalog, or **Show details** for a path (#128)
+
+### Changed
+
+- The filter for the tables of a namespace is in the address, and is still there when you come back
+
 ## [1.0.2] - 2027-01-01
 
 ### Added

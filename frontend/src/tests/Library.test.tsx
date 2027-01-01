@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { LibraryTable, MaintenanceStatus, TableSource } from '@/api/types'
+import type { LibraryTable, MaintenanceStatus, TablePreview, TableSource } from '@/api/types'
 import AddTable from '@/pages/AddTable'
 import TableDetail from '@/pages/TableDetail'
 import Tables from '@/pages/Tables'
@@ -363,6 +363,105 @@ test('a path that has no table says so, and a good one opens the table', async (
   fireEvent.click(add)
   await waitFor(() => expect(router.state.location.pathname).toBe('/tables/1'))
   expect(library[0].source).toEqual({ kind: 'path', path: 's3://lake/orders' })
+})
+
+function preview(changes: Partial<TablePreview> = {}): TablePreview {
+  const column = { required: false, comment: null, default: null }
+  return {
+    report: table().report,
+    changed_at: '2026-12-29T12:00:00Z',
+    columns: [
+      { ...column, path: 'id', type: 'long' },
+      { ...column, path: 'buyer', type: 'struct' },
+      { ...column, path: 'buyer.name', type: 'string' },
+    ],
+    ...changes,
+  }
+}
+
+test('a table of a catalog is shown before it is added, and the filter stays', async () => {
+  library = []
+  const asked: unknown[] = []
+  haveCatalog(['orders', ...Array.from({ length: 10 }, (_, number) => `other${number}`)])
+  server.use(
+    http.post('/api/tables/preview', async ({ request }) => {
+      asked.push(await request.json())
+      return HttpResponse.json(preview())
+    }),
+  )
+  const router = show('/tables/add?catalog=lake&namespace=sales')
+  const filter = await screen.findByRole('searchbox', { name: 'Filter this list' })
+  fireEvent.change(filter, { target: { value: 'ord' } })
+  expect(asked).toEqual([])
+  fireEvent.click(screen.getByRole('link', { name: 'orders' }))
+
+  const shown = within(await screen.findByRole('region', { name: 'orders' }))
+  expect(await shown.findByText('15.9 GB')).toBeInTheDocument()
+  expect(shown.getByText('Readable')).toBeInTheDocument()
+  expect(shown.getByText('Last changed').nextSibling).toHaveTextContent(
+    new Date('2026-12-29T12:00:00Z').toLocaleString(),
+  )
+  expect(shown.getByRole('rowheader', { name: 'buyer.name' })).toBeInTheDocument()
+  expect(asked).toEqual([source('orders')])
+  expect(library).toEqual([])
+
+  fireEvent.click(shown.getByRole('button', { name: 'Add orders' }))
+  expect(await shown.findByRole('link', { name: 'In the library' })).toBeInTheDocument()
+  await act(() => router.navigate(-1))
+  expect(await screen.findByRole('searchbox', { name: 'Filter this list' })).toHaveValue('ord')
+  expect(screen.queryByText('other1')).not.toBeInTheDocument()
+})
+
+test('a table can not be selected while all are being added', async () => {
+  library = []
+  let answer = () => {}
+  haveCatalog(['one', 'two'])
+  server.use(
+    http.post('/api/tables', async () => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      return HttpResponse.json(table(), { status: 201 })
+    }),
+  )
+  show('/tables/add?catalog=lake&namespace=sales')
+  fireEvent.click(await screen.findByRole('button', { name: 'Add all 2' }))
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'one' })).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => {
+    answer()
+    expect(screen.getByRole('link', { name: 'one' })).toBeInTheDocument()
+  })
+})
+
+test('a path is shown before it is added, and tried again after an error', async () => {
+  library = []
+  const unreadable = { ...table().report, result: 'unreadable' as const, problems: ['It is odd'] }
+  const answers = [
+    HttpResponse.json({ detail: 'No permission' }, { status: 502 }),
+    HttpResponse.json(preview({ changed_at: null })),
+    HttpResponse.json(preview({ changed_at: null, columns: [], report: unreadable })),
+  ]
+  server.use(http.post('/api/tables/preview', () => answers.shift()))
+  const router = show('/tables/add')
+  const path = screen.getByRole('textbox', { name: 'Path of the table' })
+  const details = screen.getByRole('button', { name: 'Show details' })
+  expect(details).toBeDisabled()
+  fireEvent.change(path, { target: { value: ' s3://lake/orders ' } })
+  fireEvent.click(details)
+  expect(await screen.findByRole('alert')).toHaveTextContent('No permission.')
+  fireEvent.click(details)
+  expect(await screen.findByText('Nothing was written yet')).toBeInTheDocument()
+  expect(screen.getByText('s3://lake/orders')).toBeInTheDocument()
+
+  // What is shown belongs to the path that was asked for.
+  fireEvent.change(path, { target: { value: 's3://lake/odd' } })
+  expect(screen.queryByText('Nothing was written yet')).not.toBeInTheDocument()
+  fireEvent.click(details)
+  expect(await screen.findByText('It is odd.')).toBeInTheDocument()
+  expect(screen.getByText('Not readable')).toBeInTheDocument()
+  expect(screen.queryByText('Last changed')).not.toBeInTheDocument()
+  expect(screen.queryByRole('searchbox', { name: 'Filter columns' })).not.toBeInTheDocument()
+  expect(library).toEqual([])
+  expect(router.state.location.pathname).toBe('/tables/add')
 })
 
 test('a table in S3 Tables shows how its maintenance is going', async () => {

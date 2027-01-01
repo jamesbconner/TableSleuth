@@ -1,6 +1,6 @@
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import type { AwsStatus, Catalog, HiveTable } from '@/api/types'
+import type { AwsStatus, Catalog, HiveTable, TablePreview, TableSource } from '@/api/types'
 
 // Every check calls the user's catalogs, so it only runs when the page opens or on request.
 const ONCE = { staleTime: 60_000, retry: false, refetchOnWindowFocus: false } as const
@@ -57,6 +57,15 @@ export function useHiveTables(catalog: string, namespace: string[], enabled: boo
         `/catalogs/${encodeURIComponent(catalog)}/hive-tables?${repeated('namespace', namespace)}`,
       ),
     enabled,
+    ...ONCE,
+  })
+}
+
+/** What a table is, without adding it to the library. */
+export function useTablePreview(source: TableSource) {
+  return useQuery({
+    queryKey: ['connections', 'preview', source],
+    queryFn: () => api.post<TablePreview>('/tables/preview', source),
     ...ONCE,
   })
 }

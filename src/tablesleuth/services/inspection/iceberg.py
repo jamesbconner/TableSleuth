@@ -66,14 +66,23 @@ def _snapshot(snapshot: Snapshot) -> SnapshotFacts:
     )
 
 
+def _fields(schema: Schema) -> list[dict[str, Any]]:
+    return list(schema.model_dump(mode="json", by_alias=True)["fields"])
+
+
+def read_current(table: Table) -> tuple[datetime | None, list[dict[str, Any]]]:
+    """Return when the current snapshot was written, if there is one, and the table's columns."""
+    current = table.current_snapshot()
+    return _snapshot(current).committed_at if current else None, _fields(table.schema())
+
+
 def read_history(table: Table) -> History:
     """Return the snapshots and schemas in a table's metadata, which is already loaded."""
     current = table.current_snapshot()
     return History(
         snapshots=[_snapshot(each) for each in table.snapshots()],
         schemas=[
-            SchemaFacts(schema_id, schema.model_dump(mode="json", by_alias=True)["fields"])
-            for schema_id, schema in table.schemas().items()
+            SchemaFacts(schema_id, _fields(schema)) for schema_id, schema in table.schemas().items()
         ],
         current=str(current.snapshot_id) if current else None,
         present=[str(each.snapshot_id) for each in table.snapshots()],

@@ -552,6 +552,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Table
+         * @description Describe a table without adding it. Nothing is stored.
+         */
+        post: operations["preview_table_api_tables_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}": {
         parameters: {
             query?: never;
@@ -2644,6 +2664,23 @@ export interface components {
             findings: components["schemas"]["FindingInfo"][];
         };
         /**
+         * TablePreview
+         * @description What a table is, before it is added to the library.
+         */
+        TablePreview: {
+            report: components["schemas"]["TableReport"];
+            /**
+             * Changed At
+             * @description When the current version was written. Empty if there is none or it is unknown
+             */
+            changed_at: string | null;
+            /**
+             * Columns
+             * @description Each followed by the fields inside it. Empty when the table can't be read
+             */
+            columns: components["schemas"]["ColumnInfo"][];
+        };
+        /**
          * TableReport
          * @description Whether TableSleuth can read a table, and what it found out while opening it.
          */
@@ -4020,6 +4057,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryTable"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_table_api_tables_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogSource"] | components["schemas"]["PathSource"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TablePreview"];
                 };
             };
             /** @description Validation Error */

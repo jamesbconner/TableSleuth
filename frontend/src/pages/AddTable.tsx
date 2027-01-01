@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { CatalogBrowser } from '@/components/CatalogBrowser'
+import { TablePreview } from '@/components/TablePreview'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAddTable } from '@/hooks/useLibrary'
@@ -10,6 +11,7 @@ const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
 
 function PathForm() {
   const [path, setPath] = useState('')
+  const [shown, setShown] = useState({ path: '', times: 0 })
   const add = useAddTable()
   const navigate = useNavigate()
 
@@ -22,36 +24,52 @@ function PathForm() {
   }
 
   return (
-    <form className="card mt-3 px-4 py-3" onSubmit={submit}>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          aria-label="Path of the table"
-          aria-describedby="path-help"
-          placeholder="s3://bucket/folder/table"
-          className="min-w-0 flex-1 basis-64 font-mono"
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={2000}
-          value={path}
-          onChange={(event) => setPath(event.target.value)}
-        />
-        <Button type="submit" disabled={!path.trim() || add.isPending}>
-          {add.isPending ? 'Checking…' : 'Add'}
-        </Button>
-      </div>
-      <p id="path-help" className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-        The folder of an Iceberg or Delta table, or an Iceberg metadata file. A local path must be
-        inside your tables folder.
-      </p>
-      {add.error && (
-        <p
-          role="alert"
-          className="mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]"
-        >
-          {add.error.message}.
+    <>
+      <form className="card mt-3 px-4 py-3" onSubmit={submit}>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            aria-label="Path of the table"
+            aria-describedby="path-help"
+            placeholder="s3://bucket/folder/table"
+            className="min-w-0 flex-1 basis-64 font-mono"
+            spellCheck={false}
+            autoComplete="off"
+            maxLength={2000}
+            value={path}
+            onChange={(event) => {
+              setPath(event.target.value)
+              setShown({ path: '', times: 0 })
+            }}
+          />
+          <Button type="submit" disabled={!path.trim() || add.isPending}>
+            {add.isPending ? 'Checking…' : 'Add'}
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={!path.trim()}
+            onClick={() => setShown(({ times }) => ({ path: path.trim(), times: times + 1 }))}
+          >
+            Show details
+          </Button>
+        </div>
+        <p id="path-help" className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+          The folder of an Iceberg or Delta table, or an Iceberg metadata file. A local path must be
+          inside your tables folder.
         </p>
+        {add.error && (
+          <p
+            role="alert"
+            className="mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]"
+          >
+            {add.error.message}.
+          </p>
+        )}
+      </form>
+      {shown.path && (
+        // A new one each time, so that one that failed is tried again.
+        <TablePreview key={shown.times} source={{ kind: 'path', path: shown.path }} />
       )}
-    </form>
+    </>
   )
 }
 
@@ -60,7 +78,7 @@ export default function AddTable() {
     <>
       <PageHeading title="Add a table">Add a table</PageHeading>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-        TableSleuth checks whether it can read the table. It never changes one.
+        Choose a table to see what it is before you add it. TableSleuth never changes one.
       </p>
       <h2 className={`${HEADING} mt-6`}>From a catalog</h2>
       <CatalogBrowser />
