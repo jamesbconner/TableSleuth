@@ -76,6 +76,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
       - [x] CSV files of history, file lists, profiles and speed tests
 - [x] 1.0.6: Delta tables that are registered in Glue are listed and added like the Iceberg ones
 - [x] 1.0.7: a search for the Iceberg and Delta tables in a folder
+- [x] 1.0.8: earlier speed tests are folded
 - [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0
   - Plan: `tasks/m9-plan.md`
 - [ ] M10 Read tables in Azure storage, and run on Azure in the same way
