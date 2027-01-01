@@ -3,15 +3,17 @@ import { useLocation } from 'react-router'
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
 import { FilePath } from '@/components/FilePath'
 import { RunningTask } from '@/components/InspectionStatus'
+import { SaveCsv } from '@/components/SaveCsv'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { TextLink } from '@/components/ui/TextLink'
-import { FILES_PAGE, useFiles, useFileSearch, useListFiles } from '@/hooks/useFiles'
+import { FILES_PAGE, useAllFiles, useFiles, useFileSearch, useListFiles } from '@/hooks/useFiles'
 import { isActive } from '@/hooks/useTasks'
 import { KINDS, kindName, shortPath } from '@/utils/files'
 import { formatBytes, formatCount } from '@/utils/format'
+import { filesCsv } from '@/utils/tableCsv'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
@@ -194,6 +196,9 @@ function FileTable({
   search: Search
 }) {
   const { page, params } = search
+  const { snapshot_id: version } = found.snapshot
+  // By its id, because another version can become the current one meanwhile.
+  const readAll = useAllFiles(table.id, version, params)
   const pages = Math.ceil(found.total / FILES_PAGE)
   const all = Object.values(found.contents).reduce((sum, count) => sum + count, 0)
   const filtered = ['content', 'partition', 'search', 'min_bytes', 'max_bytes'].some((name) =>
@@ -203,13 +208,21 @@ function FileTable({
   return (
     <>
       <Filters search={search} contents={found.contents} />
-      <p className={`mt-3 ${NOTE}`} role="status">
-        {filtered
-          ? `${formatCount(found.total)} of ${formatCount(all)} match, ${formatBytes(found.bytes)}`
-          : `${Object.entries(found.contents)
-              .map(([kind, count]) => kindName(kind, count))
-              .join(', ')}, ${formatBytes(found.bytes)}`}
-      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-2">
+        <p className={NOTE} role="status">
+          {filtered
+            ? `${formatCount(found.total)} of ${formatCount(all)} match, ${formatBytes(found.bytes)}`
+            : `${Object.entries(found.contents)
+                .map(([kind, count]) => kindName(kind, count))
+                .join(', ')}, ${formatBytes(found.bytes)}`}
+        </p>
+        {found.total > 0 && (
+          <SaveCsv
+            name={`${table.name}-files-${version}`}
+            text={async () => filesCsv(await readAll())}
+          />
+        )}
+      </div>
       {found.files.length > 0 && (
         <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
           <thead className="border-b text-xs text-gray-600 dark:text-gray-400">

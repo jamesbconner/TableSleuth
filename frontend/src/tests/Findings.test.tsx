@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Finding, LibraryTable, TableFindings } from '@/api/types'
 import TableDetail from '@/pages/TableDetail'
+import { catchSaved } from './savedFiles'
 
 class FakeSocket {
   close() {}
@@ -209,20 +210,9 @@ test('the keyboard stays where it was', async () => {
 test('findings can be saved', async () => {
   open()
   const button = await screen.findByRole('button', { name: 'Save as CSV' })
-  const saved: Blob[] = []
-  vi.stubGlobal('URL', {
-    ...URL,
-    createObjectURL: (blob: Blob) => saved.push(blob) && 'blob:x',
-    revokeObjectURL: () => {},
-  })
-  const names: string[] = []
-  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    names.push(this.download)
-  })
+  const saved = catchSaved()
   fireEvent.click(button)
-  click.mockRestore()
-  expect(names).toEqual(['orders-findings.csv'])
-  expect(await saved[0].text()).toContain('orders,Small files,')
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0].name).toBe('orders-findings.csv')
+  expect(saved[0].text).toContain('orders,Small files,')
 })

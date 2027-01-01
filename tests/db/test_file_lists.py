@@ -55,8 +55,10 @@ async def test_the_files_of_every_version(
             assert (await pages(snapshot_id)).json()["stored"] is False
             task = await list_files(snapshot_id)
             assert task.status is TaskStatus.COMPLETED
-        page = (await pages(snapshot_id)).json()
+        # As many as the page asks for when it saves the list.
+        page = (await pages(snapshot_id, limit=10_000)).json()
         assert page["snapshot"] == snapshot
+        assert len(page["files"]) == page["total"]
         contents = page["contents"]
         data_files = contents.get("data", 0)
         assert data_files == snapshot["data_files"]

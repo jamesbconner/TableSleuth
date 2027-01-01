@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import type { LibraryTable, Snapshot, TableRef, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
+import { SaveCsv } from '@/components/SaveCsv'
 import { Trends } from '@/components/Trends'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
-import { useReadOlder, useSnapshots } from '@/hooks/useInspection'
+import { useReadOlder, useSnapshots, useWholeHistory } from '@/hooks/useInspection'
 import { useDetails } from '@/hooks/useSchema'
 import { isActive } from '@/hooks/useTasks'
 import { compareAddress, speedAddress } from '@/utils/compare'
 import { formatBytes, formatCount } from '@/utils/format'
+import { historyCsv } from '@/utils/tableCsv'
 
 const NOTE = 'mt-1 text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-1 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
@@ -234,6 +236,7 @@ interface Props {
 /** Every snapshot that inspections have found, newest first. */
 export function History({ table, older, inspecting }: Props) {
   const history = useSnapshots(table.id)
+  const readAll = useWholeHistory(table.id)
   const { data, error } = history
   const snapshots = data?.pages.flatMap((page) => page.snapshots) ?? []
   const first = data?.pages[0]
@@ -259,9 +262,18 @@ export function History({ table, older, inspecting }: Props) {
       )}
       {first && first.total > 0 && (
         <>
-          <p className={NOTE}>
-            {formatCount(first.total)} {first.total === 1 ? names.slice(0, -1) : names}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {formatCount(first.total)} {first.total === 1 ? names.slice(0, -1) : names}
+            </p>
+            <SaveCsv
+              name={`${table.name}-history`}
+              text={async () => {
+                const { snapshots: all, refs } = await readAll()
+                return historyCsv(table.name, all, refs)
+              }}
+            />
+          </div>
           <OlderVersions id={table.id} unread={first.unread} task={older} />
           <Trends id={table.id} names={names} />
           <SnapshotTable id={table.id} snapshots={snapshots} names={names} />

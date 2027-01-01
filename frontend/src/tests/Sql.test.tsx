@@ -8,6 +8,7 @@ import type { ConsoleRequest, ConsoleState } from '@/api/types'
 import { NavBar } from '@/components/NavBar'
 import Sql from '@/pages/Sql'
 import { ThemeProvider } from '@/stores/theme'
+import { catchSaved } from './savedFiles'
 
 vi.mock('@/api/taskUpdates', () => ({ listenForTaskUpdates: () => () => undefined }))
 
@@ -150,17 +151,11 @@ test('runs a query on two versions of a table, and saves the rows', async () => 
     },
   ])
 
-  let saved: Blob | undefined
-  URL.createObjectURL = (blob) => {
-    saved = blob as Blob
-    return 'blob:x'
-  }
-  URL.revokeObjectURL = vi.fn()
-  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  const saved = catchSaved()
   fireEvent.click(screen.getByRole('button', { name: 'Save as CSV' }))
-  expect(click).toHaveBeenCalledOnce()
-  expect(saved?.type).toContain('text/csv')
-  click.mockRestore()
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0].name).toMatch(/^query-\d+\.csv$/)
+  expect(saved[0].type).toContain('text/csv')
 })
 
 test('asks before a large download', async () => {

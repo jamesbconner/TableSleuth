@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
 import TableDetail from '@/pages/TableDetail'
+import { catchSaved } from './savedFiles'
 
 class FakeSocket {
   static last: FakeSocket
@@ -229,4 +230,51 @@ test('a data file opens with the settings of its table', async () => {
   expect(links.map((link) => link.getAttribute('href'))).toEqual([
     '/parquet?path=s3%3A%2F%2Flake%2Forders%2Fdata%2Fa.parquet&table=1',
   ])
+})
+
+/** Gives the files in pages of two, whatever the page asks for, and can change the second page. */
+function inPages(files: SnapshotFile[], second: Partial<FilesOfSnapshot> = {}) {
+  server.use(
+    http.get('/api/tables/1/snapshots/:version/files', ({ request, params }) => {
+      const { search, searchParams } = new URL(request.url)
+      asked.push(`${String(params.version)}${search}`)
+      const offset = Number(searchParams.get('offset'))
+      const page = { ...found, total: files.length, files: files.slice(offset, offset + 2) }
+      return HttpResponse.json(offset ? { ...page, ...second } : page)
+    }),
+  )
+}
+
+test('every file that the filters let through is saved, not only this page', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e']
+  inPages(names.map((name) => file(name, { partition_label: name === 'c' ? '' : 'day=1' })))
+  show('?search=day&sort=bytes&page=2')
+  const saved = catchSaved()
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as CSV' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0].name).toBe('orders-files-77.csv')
+  const lines = saved[0].text.split('\r\n')
+  expect(lines).toHaveLength(7)
+  expect(lines[3]).toBe('data file,s3://lake/orders/data/c,,,PARQUET,10,5000000')
+  // By its id, so that all pages are of the same version.
+  expect(asked.slice(1)).toEqual(
+    [0, 2, 4].map((offset) => `77?search=day&sort=bytes&limit=10000&offset=${offset}`),
+  )
+})
+
+test.each([
+  ['The list changed while it was read', { total: 4 }],
+  ['The list changed while it was read', { files: [] }],
+  ['This list is no longer kept', { stored: false, total: 0, files: [] }],
+])('a part of the files is never saved: %s', async (reason, second) => {
+  inPages(
+    ['a', 'b', 'c'].map((name) => file(name)),
+    second,
+  )
+  show()
+  const saved = catchSaved()
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as CSV' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+  expect(saved).toEqual([])
+  expect(screen.getByRole('button', { name: 'Save as CSV' })).toBeEnabled()
 })

@@ -3,6 +3,7 @@ import type { ColumnProfile, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { LargeRead } from '@/components/LargeRead'
 import { ProfileCard } from '@/components/ProfileCard'
+import { SaveCsv } from '@/components/SaveCsv'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import type { StartProfile } from '@/hooks/useProfile'
@@ -10,6 +11,7 @@ import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { isActive } from '@/hooks/useTasks'
 import { isLarge, type Download } from '@/utils/download'
 import { formatCount } from '@/utils/format'
+import { profilesCsv } from '@/utils/tableCsv'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
@@ -80,6 +82,9 @@ interface Props {
   task: Task | undefined
   start: StartProfile
   download: Download
+  /** The table's name or the file's path, and which version of a table. */
+  place: string
+  version?: string
 }
 
 function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 'download'>) {
@@ -130,7 +135,8 @@ function Choice({ columns, start, download }: Pick<Props, 'columns' | 'start' | 
 }
 
 /** Lets the user choose columns, and shows what is in them. */
-export function ProfileColumns({ columns, profiles, task, start, download }: Props) {
+export function ProfileColumns(props: Props) {
+  const { columns, profiles, task, start, download, place, version } = props
   const running = task && isActive(task)
   return (
     <>
@@ -144,6 +150,11 @@ export function ProfileColumns({ columns, profiles, task, start, download }: Pro
       )}
       {profiles.length > 0 && (
         <div className="mt-4 space-y-3">
+          <SaveCsv
+            name={[place.split('/').pop(), 'profile', version].filter(Boolean).join('-')}
+            text={() => profilesCsv(place, version ?? null, profiles)}
+            className="-ml-2"
+          />
           {profiles.map((profile) => (
             <ProfileCard key={profile.name} profile={profile} />
           ))}

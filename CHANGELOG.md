@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.5] - 2027-01-01
+
+### Added
+
+- **Save as CSV** for a table's history, the files of a version, column profiles and speed tests. The files
+  hold exact numbers, and everything that the filters let through, not only the page that is shown (#129)
+
+### Changed
+
+- In the API, `GET /tables/{id}/snapshots/{id}/files` gives up to 10,000 files at once. It was 500
+
 ## [1.0.4] - 2027-01-01
 
 ### Added

@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Snapshot, SpeedChoice, SpeedTest, Task } from '@/api/types'
 import TableDetail from '@/pages/TableDetail'
+import { catchSaved } from './savedFiles'
 
 const updates = vi.hoisted(() => ({ changed: () => {} }))
 vi.mock('@/api/taskUpdates', () => ({
@@ -243,4 +244,15 @@ test('without two versions, earlier tests are shown with theirs', async () => {
     '/tables/1/history',
   )
   expect(within(screen.getByRole('article')).getByRole('link', { name: '1' })).toBeInTheDocument()
+})
+
+test('all tests are saved, also those of other versions', async () => {
+  tests = [result({}, 2), { ...result(), before: snapshot('0') }]
+  open()
+  const saved = catchSaved()
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as CSV' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0].name).toBe('orders-speed.csv')
+  const lines = saved[0].text.split('\r\n').slice(1, -1)
+  expect(lines.map((line) => line.split(',')[1])).toEqual(['2', '2', '1', '1'])
 })

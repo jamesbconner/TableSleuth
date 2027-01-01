@@ -56,6 +56,22 @@ returns when it gets worse. **Limits** decides for all tables when something cou
 **Save as CSV** writes a table's findings to a file, also the dismissed and resolved ones, and what
 could not be checked.
 
+## Saving as CSV
+
+Findings, history, files, profiles, speed tests and the results of the SQL page each have a **Save as CSV**
+button. The numbers in the file are exact, where the page rounds them.
+
+- **History** has every version, also those that the page has not loaded yet.
+- **Files** has every file that the filters let through, on all pages, in the order that is shown. Paths are
+  written as the table's metadata has them.
+- **Profile** has one row for each column that was profiled. Long values are cut, and the limits in the
+  spread are rounded, as on the page.
+- **Speed** has two rows for each of the 50 newest tests, one for each version.
+
+An apostrophe stands before text that a spreadsheet would run as a formula. Excel rounds numbers of more than
+15 digits when it opens a CSV, and ids of Iceberg snapshots are longer. To keep them, load the file with
+**Data → From Text/CSV** and choose **Text** for that column.
+
 ## History
 
 Every snapshot or version, with its files, rows and size, also those that the table has dropped since

@@ -1,10 +1,10 @@
 import type { ConsoleResult } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { RowTable } from '@/components/RowTable'
-import { Button } from '@/components/ui/Button'
+import { SaveCsv } from '@/components/SaveCsv'
 import { useQueryResult } from '@/hooks/useConsole'
 import { isActive } from '@/hooks/useTasks'
-import { saveCsv, toCsv } from '@/utils/csv'
+import { toCsv } from '@/utils/csv'
 import { formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
@@ -21,9 +21,7 @@ function Rows({ result, id }: { result: ConsoleResult; id: number }) {
             `There are more rows than these ${formatCount(result.rows.length)}. `}
           Long values are cut, and end with “…”.
         </p>
-        <Button variant="quiet" onClick={() => saveCsv(`query-${id}.csv`, toCsv(result))}>
-          Save as CSV
-        </Button>
+        <SaveCsv name={`query-${id}`} text={() => toCsv(result)} />
         <p className={`basis-full text-xs ${QUIET}`}>
           In the CSV, an apostrophe stands before text that a spreadsheet would run as a formula.
         </p>

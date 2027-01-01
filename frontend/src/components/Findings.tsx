@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Finding, LibraryTable } from '@/api/types'
 import { LevelBadge } from '@/components/LevelBadge'
+import { SaveCsv } from '@/components/SaveCsv'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Command } from '@/components/ui/Command'
@@ -9,7 +10,6 @@ import { Notice } from '@/components/ui/Notice'
 import { TextLink } from '@/components/ui/TextLink'
 import { useChangeFinding, useFindings } from '@/hooks/useFindings'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
-import { saveCsv } from '@/utils/csv'
 import { findingsCsv } from '@/utils/findingsCsv'
 import { formatBytes, formatCount } from '@/utils/format'
 
@@ -217,10 +217,6 @@ function Group({ title, findings, id, moved, onMove }: GroupProps) {
   )
 }
 
-function fileName(table: string): string {
-  return table.replace(/[^\w.-]+/g, '-')
-}
-
 /** What is wrong with a table, worst first, and what became of earlier findings. */
 export function Findings({ table, inspecting }: { table: LibraryTable; inspecting: boolean }) {
   const { data, error } = useFindings(table.id)
@@ -262,15 +258,11 @@ export function Findings({ table, inspecting }: { table: LibraryTable; inspectin
         its name in your Spark. <TextLink to="/limits">Change the limits</TextLink>
       </p>
       {data.findings.length > 0 && (
-        <Button
-          variant="quiet"
+        <SaveCsv
+          name={`${table.name}-findings`}
+          text={() => findingsCsv(table.name, data)}
           className="mt-2 -ml-2"
-          onClick={() =>
-            saveCsv(`${fileName(table.name)}-findings.csv`, findingsCsv(table.name, data))
-          }
-        >
-          Save as CSV
-        </Button>
+        />
       )}
       <Group title="Open" findings={open} {...group} />
       <Group title="Dismissed" findings={inState('dismissed')} {...group} />

@@ -1,5 +1,6 @@
-import type { Measured, Snapshot, SpeedKind, SpeedTest } from '@/api/types'
+import type { Measured, SpeedKind, SpeedTest } from '@/api/types'
 import { TwoVersions } from '@/components/TwoVersions'
+import { deletedRows } from '@/utils/compare'
 import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
@@ -33,7 +34,7 @@ function reasons(test: SpeedTest): string | null {
     ['fewer files', fast.files, slow.files],
     ['less data', fast.bytes, slow.bytes],
     ['fewer requests', fast.requests, slow.requests],
-    ['fewer deletes', deletes(test[faster]), deletes(test[slower])],
+    ['fewer deletes', deletedRows(test[faster]), deletedRows(test[slower])],
   ]
   const less = counted
     .filter(([, some, more]) => some !== null && more !== null && some < more)
@@ -41,10 +42,6 @@ function reasons(test: SpeedTest): string | null {
   if (less.length === 0) return 'Nothing that was counted explains it.'
   const last = less.pop()
   return `It has ${less.length ? `${less.join(', ')} and ` : ''}${last} to read.`
-}
-
-function deletes({ stored_rows: stored, rows }: Snapshot): number | null {
-  return stored === null || rows === null ? null : stored - rows
 }
 
 /** One dot for each run, on the same scale for both versions. */
@@ -108,8 +105,8 @@ export function SpeedResult({ id, test, kinds, format, versionsAreKnown }: Props
     ['Requests to storage', formatCount(before.requests), formatCount(after.requests)],
     [
       'Deleted rows in the version',
-      formatCount(deletes(test.before)),
-      formatCount(deletes(test.after)),
+      formatCount(deletedRows(test.before)),
+      formatCount(deletedRows(test.after)),
     ],
     [kind?.answer ?? 'Result', formatCount(before.answer), formatCount(after.answer)],
   ]

@@ -90,7 +90,7 @@ class FileSearch(BaseModel):
     max_bytes: int | None = Field(None, ge=0, le=MAX_BYTES, description="Smaller than this")
     sort: Literal["path", "partition", "rows", "bytes"] = "path"
     descending: bool = False
-    limit: int = Field(50, ge=1, le=500)
+    limit: int = Field(50, ge=1, le=10_000)
     offset: int = Field(0, ge=0, le=MAX_BYTES)
 
 
