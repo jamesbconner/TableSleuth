@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
 import { FilePath } from '@/components/FilePath'
@@ -7,7 +6,7 @@ import { SaveCsv } from '@/components/SaveCsv'
 import { VersionHead } from '@/components/VersionHead'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { SearchBox } from '@/components/ui/SearchBox'
 import { Select } from '@/components/ui/Select'
 import { SortHead } from '@/components/ui/SortHead'
 import { TextLink } from '@/components/ui/TextLink'
@@ -34,30 +33,6 @@ const SIZES: [label: string, min: string, max: string][] = [
 
 type Search = ReturnType<typeof useFileSearch>
 
-function SearchBox({ search }: { search: Search }) {
-  const inAddress = search.params.get('search') ?? ''
-  const [text, setText] = useState(inAddress)
-  const { change } = search
-  // Waits for a pause in typing, because each change asks the server.
-  useEffect(() => {
-    const timer = setTimeout(() => text !== inAddress && change({ search: text }), 300)
-    return () => clearTimeout(timer)
-    // Only typing starts it: the address also changes for other reasons.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text])
-  return (
-    <Input
-      type="search"
-      aria-label="Filter files"
-      placeholder="Filter by path or partition"
-      className="min-w-0 flex-1 basis-60"
-      maxLength={500}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-    />
-  )
-}
-
 function Filters({ search, contents }: { search: Search; contents: Record<string, number> }) {
   const { params, change } = search
   const partition = params.get('partition')
@@ -67,7 +42,13 @@ function Filters({ search, contents }: { search: Search; contents: Record<string
   )
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <SearchBox search={search} />
+      <SearchBox
+        label="Filter files"
+        placeholder="Filter by path or partition"
+        className="min-w-0 flex-1 basis-60"
+        value={params.get('search') ?? ''}
+        onChange={(text) => change({ search: text })}
+      />
       {Object.keys(contents).length > 1 && (
         <Select
           aria-label="Kind"

@@ -2,9 +2,9 @@ import clsx from 'clsx'
 import { useId, useState } from 'react'
 import type { Task, TaskEvent } from '@/api/types'
 import { isActive, useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
-import { Badge, type Tone } from './ui/Badge'
+import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
-import { ProgressBar } from './ui/ProgressBar'
+import { ProgressBar, type ProgressTone } from './ui/ProgressBar'
 import { TextLink } from './ui/TextLink'
 
 const TYPE_LABELS: Record<string, string> = {
@@ -22,7 +22,7 @@ const TYPE_LABELS: Record<string, string> = {
   find_unused_files: 'Unused files',
 }
 
-const STATUS: Record<Task['status'], { label: string; tone: Tone }> = {
+const STATUS: Record<Task['status'], { label: string; tone: ProgressTone }> = {
   pending: { label: 'Waiting', tone: 'neutral' },
   running: { label: 'Running', tone: 'ocean' },
   completed: { label: 'Completed', tone: 'seafoam' },

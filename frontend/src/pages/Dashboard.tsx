@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Dashboard as DashboardData, Task } from '@/api/types'
-import { LevelBadge } from '@/components/LevelBadge'
+import { Changes } from '@/components/Changes'
 import { TaskCard } from '@/components/TaskCard'
 import { ButtonLink } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
@@ -79,6 +79,7 @@ function describeRecent({ found, resolved, new_versions: versions }: DashboardDa
 function Numbers({ data }: { data: DashboardData }) {
   const { tables, levels, recent, not_checked: unchecked } = data
   const open = levels.high + levels.medium + levels.low
+  const changes = recent.found + recent.resolved + recent.new_versions
   return (
     <ul aria-label="All tables" className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <NumberCard label="Tables" value={formatCount(tables)} to="/tables" />
@@ -89,55 +90,17 @@ function Numbers({ data }: { data: DashboardData }) {
         to="/findings"
       />
       <NumberCard
+        label="Changes in past 7 days"
+        value={formatCount(changes)}
+        note={describeRecent(recent)}
+        to={changes > 0 ? '#changes' : undefined}
+      />
+      <NumberCard
         label="Tables not checked"
         value={formatCount(unchecked.length)}
         to={unchecked.length > 0 ? '#unchecked' : undefined}
       />
-      <NumberCard
-        label="Noticed in the last 7 days"
-        value={formatCount(recent.found + recent.resolved + recent.new_versions)}
-        note={describeRecent(recent)}
-        to={data.changes.length > 0 ? '#changes' : undefined}
-      />
     </ul>
-  )
-}
-
-function OpenFindings({ data }: { data: DashboardData }) {
-  const { findings, levels } = data
-  const total = levels.high + levels.medium + levels.low
-  return (
-    <section className="mt-6" aria-labelledby="open">
-      <h2 id="open" className={HEADING}>
-        Open findings
-      </h2>
-      {total === 0 && <p className={`mt-1 ${NOTE}`}>None in the tables that were checked.</p>}
-      {total > findings.length && (
-        <p className={`mt-1 ${NOTE}`}>Showing the worst {findings.length}.</p>
-      )}
-      {findings.length > 0 && (
-        <ul className="card mt-3 divide-y">
-          {findings.map((each) => (
-            <li
-              key={`${each.table_id} ${each.rule} ${each.subject}`}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm"
-            >
-              <span className="w-16 shrink-0">
-                <LevelBadge level={each.level} />
-              </span>
-              <span className="text-gray-900 sm:w-64 dark:text-gray-100">{each.title}</span>
-              <TableName id={each.table_id} name={each.table_name} />
-              <time
-                dateTime={each.first_seen_at}
-                className="text-xs text-gray-600 sm:ml-auto dark:text-gray-400"
-              >
-                Since {new Date(each.first_seen_at).toLocaleDateString()}
-              </time>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   )
 }
 
@@ -148,51 +111,12 @@ function NotChecked({ tables }: { tables: DashboardData['not_checked'] }) {
       <h2 id="unchecked" className={`scroll-mt-20 ${HEADING}`}>
         Not checked
       </h2>
-      <p className={`mt-1 ${NOTE}`}>These can have problems that are not shown above.</p>
+      <p className={`mt-1 ${NOTE}`}>These can have problems that TableSleuth doesn’t know of.</p>
       <ul className="card mt-3 divide-y">
         {tables.map((each) => (
           <li key={each.table_id} className="px-4 py-2.5 text-sm">
             <TableName id={each.table_id} name={each.table_name} />
             <p className={`break-words ${NOTE}`}>{each.reason}.</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function describe({ kind, title, versions }: DashboardData['changes'][number]): string {
-  if (kind === 'found') return `Found: ${title}`
-  if (kind === 'resolved') return `Resolved: ${title}`
-  return `${formatCount(versions)} new ${versions === 1 ? 'version' : 'versions'}`
-}
-
-function Changes({ data: { changes, recent: counts } }: { data: DashboardData }) {
-  const recent = counts.found + counts.resolved + counts.new_versions
-  if (changes.length === 0) return null
-  return (
-    <section className="mt-6" aria-labelledby="changes">
-      <h2 id="changes" className={`scroll-mt-20 ${HEADING}`}>
-        What inspections noticed lately
-      </h2>
-      {recent > changes.length && (
-        <p className={`mt-1 ${NOTE}`}>Showing the newest {changes.length}.</p>
-      )}
-      <ul className="card mt-3 divide-y">
-        {changes.map((each, index) => (
-          <li
-            // Two findings of a table can have the same time, title and all.
-            key={index}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm"
-          >
-            <span className="text-gray-900 sm:w-84 dark:text-gray-100">{describe(each)}</span>
-            <TableName id={each.table_id} name={each.table_name} />
-            <time
-              dateTime={each.at}
-              className="text-xs text-gray-600 tabular-nums sm:ml-auto dark:text-gray-400"
-            >
-              {new Date(each.at).toLocaleString()}
-            </time>
           </li>
         ))}
       </ul>
@@ -256,9 +180,8 @@ export default function Dashboard() {
       <Running tasks={tasks?.filter(isActive) ?? []} live={live} />
       {data && data.tables > 0 && (
         <>
-          <OpenFindings data={data} />
+          <Changes />
           <NotChecked tables={data.not_checked} />
-          <Changes data={data} />
         </>
       )}
     </>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Dashboard } from '@/api/types'
 import { FindingContent, FindingHeading } from '@/components/FindingContent'
+import { LevelCounts } from '@/components/LevelBadge'
 import { ButtonLink } from '@/components/ui/Button'
 import { Foldout } from '@/components/ui/Foldout'
 import { PageHeading } from '@/components/ui/PageHeading'
@@ -9,7 +10,6 @@ import { useDashboard } from '@/hooks/useDashboard'
 import { useFindings } from '@/hooks/useFindings'
 import { useLiveTasks, useTasks } from '@/hooks/useTasks'
 import { formatCount } from '@/utils/format'
-import { formatLevels } from '@/utils/levels'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 
@@ -53,7 +53,7 @@ function TableRow({ table }: { table: Dashboard['by_table'][number] }) {
             <h2 className="min-w-0 text-sm font-medium break-words text-gray-900 dark:text-gray-100">
               {name}
             </h2>
-            <span className={NOTE}>{formatLevels(table)}</span>
+            <LevelCounts levels={table} />
           </div>
         }
         action={

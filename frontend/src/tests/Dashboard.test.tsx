@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { Dashboard as DashboardData, Limit, Task } from '@/api/types'
+import type { Dashboard as DashboardData, Limit, RecentChanges, Task } from '@/api/types'
 import Dashboard from '@/pages/Dashboard'
 import Findings from '@/pages/Findings'
 import Limits from '@/pages/Limits'
@@ -23,8 +23,6 @@ const EMPTY: DashboardData = {
   recent: { found: 0, resolved: 0, new_versions: 0 },
   by_table: [],
   levels: { low: 0, medium: 0, high: 0 },
-  findings: [],
-  changes: [],
   not_checked: [],
 }
 
@@ -66,8 +64,14 @@ const LIMITS: Limit[] = [
 
 let dashboard: DashboardData
 let tasks: Task[]
+let changes: RecentChanges
+let asked: string[]
 const server = setupServer(
   http.get('/api/dashboard', () => HttpResponse.json(dashboard)),
+  http.get('/api/changes', ({ request }) => {
+    asked.push(new URL(request.url).search)
+    return HttpResponse.json(changes)
+  }),
   http.get('/api/tasks', () => HttpResponse.json(tasks)),
   http.get('/api/limits', () => HttpResponse.json(LIMITS)),
 )
@@ -76,6 +80,9 @@ beforeAll(() => server.listen())
 beforeEach(() => {
   dashboard = EMPTY
   tasks = []
+  changes = { total: 0, changes: [] }
+  asked = []
+  window.localStorage.clear()
 })
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
@@ -96,6 +103,7 @@ function open(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return router
 }
 
 test('an empty library asks for a table', async () => {
@@ -107,28 +115,21 @@ test('an empty library asks for a table', async () => {
   expect(screen.queryByText('Open findings')).not.toBeInTheDocument()
 })
 
-test('shows findings, unchecked tables and changes, each with its table', async () => {
+test('shows unchecked tables and changes, each with its table', async () => {
   const table = { table_id: 1, table_name: 'sales.orders' }
   const at = '2026-12-01T10:00:00Z'
+  changes = {
+    total: 12,
+    changes: [
+      { ...table, kind: 'resolved', at, title: 'Deleted rows', versions: null },
+      { ...table, kind: 'new_versions', at, title: null, versions: 1 },
+    ],
+  }
   dashboard = {
     tables: 2,
     recent: { found: 3, resolved: 0, new_versions: 9 },
     by_table: [{ ...table, low: 60, medium: 0, high: 1 }],
     levels: { low: 60, medium: 0, high: 1 },
-    findings: [
-      {
-        ...table,
-        rule: 'small_files',
-        level: 'high',
-        title: 'Many small files',
-        subject: '',
-        first_seen_at: at,
-      },
-    ],
-    changes: [
-      { ...table, kind: 'resolved', at, title: 'Deleted rows', versions: null },
-      { ...table, kind: 'new_versions', at, title: null, versions: 1 },
-    ],
     not_checked: [{ table_id: 2, table_name: 'sales.returns', reason: 'Access denied' }],
   }
   open('/')
@@ -137,28 +138,70 @@ test('shows findings, unchecked tables and changes, each with its table', async 
   expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['Tables2', '/tables'],
     ['Open findings611 high, 60 low', '/findings'],
+    ['Changes in past 7 days123 found, 9 with new versions', '#changes'],
     ['Tables not checked1', '#unchecked'],
-    ['Noticed in the last 7 days123 found, 9 with new versions', '#changes'],
   ])
-  const findings = within(screen.getByRole('region', { name: 'Open findings' }))
-  expect(findings.getByText('Showing the worst 1.')).toBeInTheDocument()
-  expect(findings.getByText('Many small files')).toBeInTheDocument()
-  expect(findings.getByRole('link', { name: 'sales.orders' })).toHaveAttribute(
+  const list = within(await screen.findByRole('list', { name: 'Changes in past 7 days' }))
+  expect(list.getAllByRole('link', { name: 'sales.orders' })[0]).toHaveAttribute(
     'href',
     '/tables/1/findings',
   )
+  // They have their own page.
+  expect(screen.queryByRole('region', { name: 'Open findings' })).not.toBeInTheDocument()
   const unchecked = within(screen.getByRole('region', { name: 'Not checked' }))
   expect(unchecked.getByText('Access denied.')).toBeInTheDocument()
   expect(screen.getByText('Resolved: Deleted rows')).toBeInTheDocument()
   expect(screen.getByText('1 new version')).toBeInTheDocument()
-  expect(screen.getByText('Showing the newest 2.')).toBeInTheDocument()
+  expect(screen.getByText('Showing the newest 2 of 12.')).toBeInTheDocument()
+})
+
+test('changes can be filtered by table, and their number is remembered', async () => {
+  const change = { table_id: 1, table_name: 'orders', at: '2026-12-01T10:00:00Z', title: null }
+  changes = { total: 30, changes: [{ ...change, kind: 'new_versions', versions: 2 }] }
+  dashboard = { ...EMPTY, tables: 1, recent: { found: 0, resolved: 0, new_versions: 30 } }
+  const router = open('/')
+  expect(await screen.findByText('Showing the newest 1 of 30.')).toBeInTheDocument()
+  expect(asked).toEqual(['?limit=10&search='])
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Show' }), { target: { value: '50' } })
+  await waitFor(() => expect(asked[1]).toBe('?limit=50&search='))
+
+  changes = { total: 0, changes: [] }
+  const filter = screen.getByRole('searchbox', { name: 'Filter changes by table' })
+  fireEvent.change(filter, { target: { value: 'x y' } })
+  expect(await screen.findByText('No table with this name has changes.')).toBeInTheDocument()
+  // Not for every letter.
+  expect(asked.slice(2)).toEqual(['?limit=50&search=x+y'])
+  expect(router.state.location.search).toBe('?q=x+y')
+
+  cleanup()
+  open('/?q=ord')
+  expect(await screen.findByRole('combobox', { name: 'Show' })).toHaveValue('50')
+  expect(screen.getByRole('searchbox', { name: 'Filter changes by table' })).toHaveValue('ord')
+  await waitFor(() => expect(asked[3]).toBe('?limit=50&search=ord'))
+})
+
+test('high, medium and low findings look different', async () => {
+  dashboard = {
+    ...EMPTY,
+    tables: 1,
+    levels: { low: 3, medium: 2, high: 1 },
+    by_table: [{ table_id: 1, table_name: 'orders', low: 3, medium: 2, high: 1 }],
+  }
+  open('/findings')
+  const looks = [
+    (await screen.findByText('1 high')).className,
+    screen.getByText('2 medium').className,
+    screen.getByText('3 low').className,
+  ]
+  expect(new Set(looks).size).toBe(3)
 })
 
 test('a number without a list leads nowhere', async () => {
   dashboard = { ...EMPTY, tables: 2 }
   open('/')
   const numbers = within(await screen.findByRole('list', { name: 'All tables' }))
-  expect(numbers.getByText('Noticed in the last 7 days')).toBeInTheDocument()
+  expect(numbers.getByText('Changes in past 7 days')).toBeInTheDocument()
   expect(numbers.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Tables2',
     'Open findings0',
@@ -166,7 +209,7 @@ test('a number without a list leads nowhere', async () => {
 })
 
 test('the findings of all tables are shown by table, and loaded when one is opened', async () => {
-  const asked: string[] = []
+  const loaded: string[] = []
   const finding = (id: number, title: string, state: string) => ({
     id,
     state,
@@ -185,7 +228,7 @@ test('the findings of all tables are shown by table, and loaded when one is open
   })
   server.use(
     http.get('/api/tables/:id/findings', ({ params }) => {
-      asked.push(`${params.id as string}`)
+      loaded.push(`${params.id as string}`)
       return HttpResponse.json({
         checked_at: '2026-12-01T10:00:00Z',
         unchecked: [],
@@ -215,14 +258,14 @@ test('the findings of all tables are shown by table, and loaded when one is open
     'href',
     '/tables/3/findings',
   )
-  expect(asked).toEqual([])
+  expect(loaded).toEqual([])
 
   fireEvent.click(names[0])
   const shown = within(await screen.findByRole('article', { name: 'Small files' }))
   expect(shown.getByText('2,520')).toBeVisible()
   expect(shown.getByText(/Compact the table/)).toBeVisible()
   expect(screen.queryByText('Long log')).not.toBeInTheDocument()
-  expect(asked).toEqual(['3'])
+  expect(loaded).toEqual(['3'])
 })
 
 test('the page of findings says so when there are none', async () => {
@@ -236,7 +279,7 @@ test('shows running tasks, and loads the findings again when one ends', async ()
   tasks = [TASK]
   open('/')
   expect(await screen.findByRole('region', { name: 'Running now' })).toBeInTheDocument()
-  expect(await screen.findByText('None in the tables that were checked.')).toBeInTheDocument()
+  expect(await screen.findByText('Changes in past 7 days', { selector: 'h2' })).toBeVisible()
 
   dashboard = { ...dashboard, levels: { low: 0, medium: 3, high: 0 } }
   tasks = [{ ...TASK, status: 'completed' }]

@@ -1,11 +1,13 @@
 """Endpoints for what is wrong with tables."""
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import http_error
 from tablesleuth.db import Finding
-from tablesleuth.schemas.dashboard import DashboardInfo
+from tablesleuth.schemas.dashboard import DashboardInfo, RecentChangeInfo, RecentChanges
 from tablesleuth.schemas.findings import (
     FindingChanges,
     FindingInfo,
@@ -36,8 +38,22 @@ async def list_findings(session: Session, table_id: int) -> TableFindings:
 
 @router.get("/dashboard")
 async def get_dashboard(session: Session) -> DashboardInfo:
-    """Return the open findings of all tables, and what changed lately."""
+    """Count the open findings of all tables and what changed lately."""
     return DashboardInfo.model_validate(await findings.get_dashboard(session))
+
+
+@router.get("/changes")
+async def list_changes(
+    session: Session,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    search: Annotated[str, Query(max_length=500, description="Part of a table's name")] = "",
+) -> RecentChanges:
+    """List what inspections noticed in the last 7 days, newest first."""
+    counts = await findings.count_changes(session, search)
+    found = await findings.list_changes(session, limit, search)
+    return RecentChanges(
+        total=counts.total, changes=[RecentChangeInfo.model_validate(each) for each in found]
+    )
 
 
 @router.patch("/findings/{finding_id}", response_model=FindingInfo)

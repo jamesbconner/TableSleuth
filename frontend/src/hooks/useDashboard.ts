@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { api } from '@/api/client'
-import type { Dashboard, Task } from '@/api/types'
+import type { Dashboard, RecentChanges, Task } from '@/api/types'
 import { TABLES_KEY } from './useLibrary'
 import { isActive } from './useTasks'
 
@@ -30,5 +30,17 @@ export function useDashboard(tasks?: Task[]) {
     queryFn: () => api.get<Dashboard>('/dashboard'),
     // Findings change on other pages too.
     staleTime: 0,
+  })
+}
+
+/** The newest changes, of tables with a text in their name. Loaded again with the dashboard. */
+export function useChanges(limit: number, search: string) {
+  const query = new URLSearchParams({ limit: `${limit}`, search })
+  return useQuery({
+    queryKey: [...DASHBOARD_KEY, 'changes', limit, search],
+    queryFn: () => api.get<RecentChanges>(`/changes?${query}`),
+    staleTime: 0,
+    // So that the page doesn't jump while the next ones load.
+    placeholderData: keepPreviousData,
   })
 }

@@ -13,16 +13,6 @@ class _OfTable(BaseModel):
     table_name: str
 
 
-class OpenFindingInfo(_OfTable):
-    """An open finding of one of the tables."""
-
-    rule: str
-    level: Literal["low", "medium", "high"]
-    title: str
-    subject: str = Field(description="What it is about, if a rule can find several things")
-    first_seen_at: datetime
-
-
 class RecentChangeInfo(_OfTable):
     """Something that an inspection noticed."""
 
@@ -30,6 +20,13 @@ class RecentChangeInfo(_OfTable):
     at: datetime
     title: str | None = Field(description="Of the finding")
     versions: int | None = Field(description="How many are new")
+
+
+class RecentChanges(BaseModel):
+    """What inspections noticed in the last 7 days."""
+
+    total: int = Field(description="How many there are, also those that are not in the list")
+    changes: list[RecentChangeInfo] = Field(description="Newest first")
 
 
 class NotCheckedInfo(_OfTable):
@@ -70,7 +67,5 @@ class DashboardInfo(BaseModel):
     by_table: list[TableLevelsInfo] = Field(
         description="Only tables that have open findings, the worst first"
     )
-    findings: list[OpenFindingInfo] = Field(description="The worst 50 that are open")
     recent: RecentCountsInfo
-    changes: list[RecentChangeInfo] = Field(description="The newest 10")
     not_checked: list[NotCheckedInfo]

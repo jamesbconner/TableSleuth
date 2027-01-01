@@ -8,14 +8,18 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- The **Dashboard** starts with the number of tables, the open findings, the tables that were not checked, and what
-  inspections noticed in the last 7 days. Each number leads to its list
-- The new page **Findings** has a row for each table with open findings. It opens to show them
+- The **Dashboard** starts with the number of tables, open findings, changes in the past 7 days and tables that were
+  not checked. Each number leads to its list
+- The changes on the dashboard can be filtered by table, and you choose how many are shown
+- The new page **Findings** has a row for each table with open findings. It opens to show them. They are no longer on
+  the dashboard
 - The **Tables** page can be sorted by every column except the state, and has a new column with the open findings.
   It remembers the order
 
 ### Changed
 
+- High findings are orange and medium ones are yellow. Before, both had the same color
+- The API has the changes at `/api/changes`. `/api/dashboard` no longer has `findings` and `changes`
 - Dismissed and resolved findings are rows that open when they are clicked
 - Tasks that are completed or cancelled take one line. **Show log** shows the rest
 

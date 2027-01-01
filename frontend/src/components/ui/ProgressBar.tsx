@@ -7,11 +7,13 @@ const TONES = {
   ember: 'bg-[var(--color-ember-500)]',
 }
 
+export type ProgressTone = keyof typeof TONES
+
 interface Props {
   label: string
   value: number
   max: number
-  tone: keyof typeof TONES
+  tone: ProgressTone
 }
 
 /** A bar, with a `<progress>` element for screen readers. Shows nothing while the end is unknown. */

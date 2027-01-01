@@ -1,5 +1,6 @@
 """Finds out what is wrong with a table, and keeps track of it."""
 
+from tablesleuth.services.findings.changes import count_changes, list_changes
 from tablesleuth.services.findings.dashboard import get_dashboard
 from tablesleuth.services.findings.facts import (
     DeltaFacts,
@@ -38,10 +39,12 @@ __all__ = [
     "Unused",
     "Verdict",
     "commands_for",
+    "count_changes",
     "dismiss",
     "get_dashboard",
     "judge",
     "last_check",
+    "list_changes",
     "list_findings",
     "load_limits",
     "restore",

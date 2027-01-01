@@ -50,10 +50,12 @@ Each accent has one meaning:
 |---|---|---|
 | **Ocean** (blue) | Primary, in progress | Main buttons, focus rings, running tasks |
 | **Seafoam** (green) | Good, done | Completed tasks, connected services, resolved findings |
-| **Ember** (orange) | Needs attention | Failed tasks, unreachable services, open findings |
+| **Ember** (orange) | Needs attention | Failed tasks, unreachable services |
 | Gray | Neutral | Waiting or cancelled tasks, secondary text |
 
 - A badge has a pale background with dark text of the same color, and the reverse in dark mode.
+- Findings have a color for each level: high is strong ember, medium is sand (yellow), low is gray. Sand is
+  used for nothing else.
 - Color never carries meaning alone. A state always has a word beside it.
 - Jidou uses red for failed tasks and two kinds of focus ring. TableSleuth does not.
 
