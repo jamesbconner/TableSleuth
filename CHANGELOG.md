@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.2] - 2027-01-01
+
+### Added
+
+- The Parquet page shows all Parquet files below a path, also those in folders further down. A file leads back
+  to the list it was chosen from (#130)
+
 ## [1.0.1] - 2027-01-01
 
 ### Added
@@ -16,8 +23,6 @@ All notable changes to this project will be documented in this file.
 - The Tables page shows each catalog with its kind, also on a small screen. It says which tables name a
   catalog that `.pyiceberg.yaml` no longer has, for example because it was renamed, and can move them to the
   new name. Everything known about them is kept (#131)
-- The Parquet page shows all Parquet files below a path, also those in folders further down. A file leads back
-  to the list it was chosen from (#130)
 
 ### Changed
 
