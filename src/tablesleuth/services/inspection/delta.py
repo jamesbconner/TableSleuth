@@ -117,7 +117,7 @@ class VersionReader:
         )
 
 
-def _vector_path(vector: dict[str, Any]) -> str | None:
+def vector_path(vector: dict[str, Any]) -> str | None:
     """Return the file with a deletion vector, or None when the log itself holds it."""
     name = str(vector["pathOrInlineDv"])
     if vector["storageType"] == "i":
@@ -174,7 +174,7 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
             found.append(
                 {
                     "content": "deletion vector",
-                    "path": _vector_path(vector),
+                    "path": vector_path(vector),
                     "inline_id": _inline_id(vector),
                     "applies_to": file["path"],
                     "format": None,

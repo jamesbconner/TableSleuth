@@ -259,4 +259,4 @@ async def test_asking_for_older_versions(client, queue, table_ids):
     ],
 )  # fmt: skip
 def test_the_file_of_a_deletion_vector(vector, path):
-    assert delta._vector_path(vector) == path
+    assert delta.vector_path(vector) == path

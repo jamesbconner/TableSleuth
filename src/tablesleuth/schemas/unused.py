@@ -21,6 +21,7 @@ class UnusedFiles(BaseModel):
     listed: int = Field(description="Files in the folder")
     files: int = Field(description="Files that nothing uses")
     bytes: int = Field(description="Their size")
+    wait_days: int = Field(3, description="Files must be this old to be judged")
     recent: int = Field(description="Files that nothing uses yet, and that are too new to judge")
     elsewhere: int = Field(description="Files that the table uses outside its folder")
     largest: list[UnusedFile] = Field(description="Only the largest are listed")

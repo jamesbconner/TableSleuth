@@ -25,7 +25,7 @@ async def get_unused_files(session: Session, table_id: int) -> UnusedFiles | Non
 
 @router.post("", response_model=TaskSummary, status_code=status.HTTP_202_ACCEPTED)
 async def find_unused_files(session: Session, table_id: int) -> BackgroundTask:
-    """Look for unused files of an Iceberg table in the background. Nothing is deleted."""
+    """Look for a table's unused files in the background. Nothing is deleted."""
     try:
         return await unused.start(session, table_id)
     except NotFoundError as exc:

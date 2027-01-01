@@ -1,4 +1,4 @@
-"""Tells which files in an Iceberg table's folder nothing uses.
+"""Tells which files in a table's folder nothing uses, and what an Iceberg table uses.
 
 A file on this list may get deleted, so a wrong one can destroy a table. Where something can't be
 told for certain there is no list at all.
@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from pyarrow.fs import FileSelector, FileType
+from pyiceberg.io import FileIO
 from pyiceberg.serializers import FromInputFile
 from pyiceberg.table import Table
 from pyiceberg.table.metadata import TableMetadata
@@ -71,13 +72,13 @@ def check_allowed(table: Table) -> None:
         )
 
 
-def list_folder(table: Table) -> Folder:
+def list_folder(table_location: str, io: FileIO) -> Folder:
     """List every file in a table's folder."""
-    location = rules().resolve(table.location()).rstrip("/")
+    location = rules().resolve(table_location).rstrip("/")
     scheme, bucket, path = ReadOnlyFileIO.parse_location(location)
     # A listing has no scheme.
     start = "" if scheme == "file" else f"{scheme}://"
-    found = table.io.fs_by_scheme(scheme, bucket).get_file_info(FileSelector(path, recursive=True))  # type: ignore[attr-defined]
+    found = io.fs_by_scheme(scheme, bucket).get_file_info(FileSelector(path, recursive=True))  # type: ignore[attr-defined]
     now = datetime.now(UTC)
     files = [
         StoredFile(start + each.path, each.size or 0, each.mtime or now)
@@ -187,7 +188,11 @@ def _is_judged(path: str, folder: Folder, partitions: Collection[str]) -> bool:
 
 
 def compare(
-    folder: Folder, used: Collection[str], partitions: Collection[str], now: datetime
+    folder: Folder,
+    used: Collection[str],
+    partitions: Collection[str],
+    now: datetime,
+    wait: timedelta = WAIT,
 ) -> Comparison:
     """Compare what is in a folder with everything that the table names.
 
@@ -196,6 +201,7 @@ def compare(
         used: Every file that the table names.
         partitions: The names of its partition fields. Their folders are never hidden.
         now: The time.
+        wait: How old a file must be to be judged.
 
     Raises:
         NotCertainError: The table seems to name the same files in another way.
@@ -213,7 +219,7 @@ def compare(
             "The table names files that are not where it says, and files with the same names are "
             "in its folder. They may be the same ones"
         )
-    unused = [each for each in unnamed if now - each.written_at >= WAIT]
+    unused = [each for each in unnamed if now - each.written_at >= wait]
     return Comparison(
         unused=sorted(unused, key=lambda each: (-each.bytes, each.path)),
         recent=len(unnamed) - len(unused),

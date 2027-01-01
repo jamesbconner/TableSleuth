@@ -1,7 +1,9 @@
 """Looks for unused files, from opening the table to keeping the result."""
 
 import asyncio
-from datetime import UTC, datetime
+import math
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from pyiceberg.table import Table
@@ -9,14 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tablesleuth.db import BackgroundTask, TaskStatus
-from tablesleuth.schemas.tables import read_source
+from tablesleuth.schemas.tables import TableFormat, read_source
 from tablesleuth.schemas.unused import UnusedFile, UnusedFiles
 from tablesleuth.services import inspection, library
-from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.findings import commands_for
-from tablesleuth.services.tables import open_table
-from tablesleuth.services.unused import find
+from tablesleuth.services.storage import ReadOnlyFileIO
+from tablesleuth.services.tables import OpenDelta, open_table, whole_log
+from tablesleuth.services.unused import delta, find
 
 FIND_UNUSED: Final = "find_unused_files"
 # Storage gives a thousand names at a time, so a large folder takes minutes.
@@ -55,20 +57,63 @@ async def latest(session: AsyncSession, table_id: int) -> UnusedFiles | None:
     return UnusedFiles.model_validate(summary)
 
 
-async def _reopen(table: Table, source: dict[str, Any]) -> Table:
+@dataclass(frozen=True)
+class _Used:
+    """What a table uses, and how to judge the rest."""
+
+    files: set[str]
+    # Folders that start like a hidden one, but aren't.
+    not_hidden: set[str]
+    wait: timedelta
+
+
+def _list_folder(opened: Table | OpenDelta) -> find.Folder:
+    if isinstance(opened, Table):
+        return find.list_folder(opened.location(), opened.io)
+    return find.list_folder(opened.location, ReadOnlyFileIO())
+
+
+def _identity(opened: Table | OpenDelta) -> tuple[str, str]:
+    if isinstance(opened, Table):
+        return opened.location(), ""
+    return opened.location, str(opened.table.metadata().id)
+
+
+async def _reopen(table: Table | OpenDelta, source: dict[str, Any]) -> Table | OpenDelta:
     """Open the table again, after its folder was listed.
 
     Otherwise a file that was there before, and was added to the table meanwhile, looks unused.
     """
     again = (await open_table(read_source(source))).table
-    if not isinstance(again, Table) or again.location() != table.location():
+    if again is None or _identity(again) != _identity(table):
         raise find.NotCertainError("The table changed too much while its files were listed")
     return again
 
 
-async def _used_by(
+async def _used_by_delta(
+    name: str, table: OpenDelta, folder: find.Folder, reporter: inspection.Reporter
+) -> _Used:
+    """Return every file that the log names, for the current version or an older one."""
+    delta.check_alone(folder)
+    about = table.table.metadata()
+    wait = delta.waiting_time(about.configuration)
+    log = table.log
+
+    def read(path: str) -> delta.Named:
+        return delta.read_named(log.filesystem, log.folder, path)
+
+    message = "Reading which files are used"
+    named = await inspection.read_all(name, reporter, whole_log(log), read, message)
+    sidecars = sorted({path for each in named for path in each.sidecars})
+    named += await inspection.read_all(name, reporter, sidecars, read, message)
+    names = {file for each in named for file in each.files}
+    files = await asyncio.to_thread(delta.locations, folder, names)
+    return _Used(files, {*about.partition_columns, delta.CHANGE_DATA}, wait)
+
+
+async def _used_by_iceberg(
     name: str, table: Table, folder: find.Folder, reporter: inspection.Reporter
-) -> set[str]:
+) -> _Used:
     """Return every file that any snapshot, statistics or newer metadata file names."""
     unnamed = await asyncio.to_thread(find.other_metadata, table, folder)
     others = await inspection.read_all(
@@ -101,13 +146,15 @@ async def _used_by(
         lambda each: [file.file_path for file in inspection.live_files(table, each)],
         "Reading which files are used",
     )
-    return {
+    used = {
         *(each.manifest_list for each in [*own, *snapshots]),
         *manifests,
         *(path for each in files for path in each),
         *find.statistics_of(table.metadata),
         *statistics,
     }
+    partitions = {field.name for spec in table.specs().values() for field in spec.fields}
+    return _Used(used, partitions, find.WAIT)
 
 
 async def find_unused(
@@ -117,28 +164,33 @@ async def find_unused(
 
     Raises:
         ConnectionFailedError: The table can't be reached, or not everything could be read.
-        NotFoundError: The table is gone, or not an Iceberg table that can be read.
+        NotFoundError: The table is gone, or can't be read.
         NotCertainError: It can't be told which files are unused.
     """
     entry, opened, _ = await inspection.open_snapshots(sessions, task_id, reporter)
-    if not isinstance(opened, Table):
-        raise NotFoundError("Only Iceberg tables are looked at here")
-    find.check_allowed(opened)
+    if isinstance(opened, Table):
+        find.check_allowed(opened)
     await reporter.progress(0, 0, "Listing the table's folder")
-    folder = await call(entry.name, lambda: find.list_folder(opened), LIST_SECONDS)
+    folder = await call(entry.name, lambda: _list_folder(opened), LIST_SECONDS)
     await reporter.log(f"Files in the folder: {len(folder.files):,}")
     table = await _reopen(opened, entry.source)
-    used = await _used_by(entry.name, table, folder, reporter)
+    if isinstance(table, Table):
+        used = await _used_by_iceberg(entry.name, table, folder, reporter)
+    else:
+        used = await _used_by_delta(entry.name, table, folder, reporter)
     now = datetime.now(UTC)
     await reporter.progress(0, 0, "Comparing")
-    partitions = {field.name for spec in table.specs().values() for field in spec.fields}
-    found = await asyncio.to_thread(find.compare, folder, used, partitions, now)
+    found = await asyncio.to_thread(
+        find.compare, folder, used.files, used.not_hidden, now, used.wait
+    )
+    table_format: TableFormat = "iceberg" if isinstance(table, Table) else "delta"
     return UnusedFiles(
         table_uuid=library.uuid_of(entry),
         checked_at=now,
         listed=len(folder.files),
         files=len(found.unused),
         bytes=sum(each.bytes for each in found.unused),
+        wait_days=math.ceil(used.wait / timedelta(days=1)),
         recent=found.recent,
         elsewhere=found.elsewhere,
         largest=[
@@ -149,5 +201,5 @@ async def find_unused(
             )
             for each in found.unused[:FILES_SHOWN]
         ],
-        command=commands_for(read_source(entry.source), "iceberg").unused_files,
+        command=commands_for(read_source(entry.source), table_format).unused_files,
     ).model_dump(mode="json")
