@@ -68,7 +68,7 @@ export function Changes() {
         id="changes"
         className="scroll-mt-20 text-sm font-medium text-gray-900 dark:text-gray-100"
       >
-        Changes in past 7 days
+        Table changes in past 7 days
       </h2>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <SearchBox

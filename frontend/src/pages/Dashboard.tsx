@@ -68,9 +68,10 @@ function NumberCard({ label, value, note, to }: NumberCardProps) {
 
 function describeRecent({ found, resolved, new_versions: versions }: DashboardData['recent']) {
   return [
-    found > 0 && `${formatCount(found)} found`,
-    resolved > 0 && `${formatCount(resolved)} resolved`,
-    versions > 0 && `${formatCount(versions)} with new versions`,
+    found > 0 && `${formatCount(found)} new ${found === 1 ? 'finding' : 'findings'}`,
+    resolved > 0 && `${formatCount(resolved)} resolved ${resolved === 1 ? 'finding' : 'findings'}`,
+    versions > 0 &&
+      `${formatCount(versions)} ${versions === 1 ? 'inspection' : 'inspections'} with new versions`,
   ]
     .filter(Boolean)
     .join(', ')
@@ -90,7 +91,7 @@ function Numbers({ data }: { data: DashboardData }) {
         to="/findings"
       />
       <NumberCard
-        label="Changes in past 7 days"
+        label="Table changes in past 7 days"
         value={formatCount(changes)}
         note={describeRecent(recent)}
         to={changes > 0 ? '#changes' : undefined}

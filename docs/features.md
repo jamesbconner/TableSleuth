@@ -37,8 +37,8 @@ findings**, the tables that need the most attention come first. The order is rem
 
 ## Dashboard
 
-How many tables there are, how many findings are open, how much changed in the past 7 days, and how many tables
-could not be checked. Each number leads to its list.
+How many tables there are, how many findings are open, how many changes the tables had in the past
+7 days, and how many tables could not be checked. Each number leads to its list.
 
 Below are running tasks, the changes, and the tables that could not be checked. A change is a new finding, a
 resolved one, or an inspection that found new versions. Filter them by the name of the table, and choose how many

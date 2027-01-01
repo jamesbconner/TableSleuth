@@ -127,7 +127,7 @@ test('shows unchecked tables and changes, each with its table', async () => {
   }
   dashboard = {
     tables: 2,
-    recent: { found: 3, resolved: 0, new_versions: 9 },
+    recent: { found: 3, resolved: 1, new_versions: 9 },
     by_table: [{ ...table, low: 60, medium: 0, high: 1 }],
     levels: { low: 60, medium: 0, high: 1 },
     not_checked: [{ table_id: 2, table_name: 'sales.returns', reason: 'Access denied' }],
@@ -138,10 +138,13 @@ test('shows unchecked tables and changes, each with its table', async () => {
   expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     ['Tables2', '/tables'],
     ['Open findings611 high, 60 low', '/findings'],
-    ['Changes in past 7 days123 found, 9 with new versions', '#changes'],
+    [
+      'Table changes in past 7 days133 new findings, 1 resolved finding, 9 inspections with new versions',
+      '#changes',
+    ],
     ['Tables not checked1', '#unchecked'],
   ])
-  const list = within(await screen.findByRole('list', { name: 'Changes in past 7 days' }))
+  const list = within(await screen.findByRole('list', { name: 'Table changes in past 7 days' }))
   expect(list.getAllByRole('link', { name: 'sales.orders' })[0]).toHaveAttribute(
     'href',
     '/tables/1/findings',
@@ -201,7 +204,7 @@ test('a number without a list leads nowhere', async () => {
   dashboard = { ...EMPTY, tables: 2 }
   open('/')
   const numbers = within(await screen.findByRole('list', { name: 'All tables' }))
-  expect(numbers.getByText('Changes in past 7 days')).toBeInTheDocument()
+  expect(numbers.getByText('Table changes in past 7 days')).toBeInTheDocument()
   expect(numbers.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Tables2',
     'Open findings0',
@@ -279,7 +282,7 @@ test('shows running tasks, and loads the findings again when one ends', async ()
   tasks = [TASK]
   open('/')
   expect(await screen.findByRole('region', { name: 'Running now' })).toBeInTheDocument()
-  expect(await screen.findByText('Changes in past 7 days', { selector: 'h2' })).toBeVisible()
+  expect(await screen.findByText('Table changes in past 7 days', { selector: 'h2' })).toBeVisible()
 
   dashboard = { ...dashboard, levels: { low: 0, medium: 3, high: 0 } }
   tasks = [{ ...TASK, status: 'completed' }]

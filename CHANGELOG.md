@@ -8,8 +8,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- The **Dashboard** starts with the number of tables, open findings, changes in the past 7 days and tables that were
-  not checked. Each number leads to its list
+- The **Dashboard** starts with the number of tables, open findings, table changes in the past 7 days and tables
+  that were not checked. Each number leads to its list
 - The changes on the dashboard can be filtered by table, and you choose how many are shown
 - The new page **Findings** has a row for each table with open findings. It opens to show them. They are no longer on
   the dashboard
