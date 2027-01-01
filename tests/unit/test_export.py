@@ -28,6 +28,9 @@ catalog:
     header.X-Own: t0ken
   old:
     uri: https://me:t0ken@lake.example
+  slash:
+    uri: https://me:pa/t0ken@lake.example
+    s3.proxy-uri: me:t0ken@proxy:8080
   signed:
     uri: https://lake.example?key=t0ken
 """
@@ -78,6 +81,17 @@ async def test_the_password_of_the_database_is_passed_on(dump):
     dump("import os; print(os.environ['PGPASSWORD'])")
     with zipfile.ZipFile(io.BytesIO(await _download())) as file:
         assert file.read("database.dump").strip() == b"the-db-password"
+
+
+async def test_an_encrypted_connection_stays_encrypted(dump, monkeypatch):
+    dump("import os; print(os.environ['PGSSLMODE'])")
+    address = "postgresql+asyncpg://me:x@db/sleuth"
+    monkeypatch.setattr(archive.settings, "database_url", f"{address}?ssl=verify-full")
+    with zipfile.ZipFile(io.BytesIO(await _download())) as file:
+        assert file.read("database.dump").strip() == b"verify-full"
+    monkeypatch.setattr(archive.settings, "database_url", f"{address}?direct_tls=true")
+    with pytest.raises(CopyFailedError, match="direct_tls"):
+        await open_copy()
 
 
 async def test_a_copy_that_breaks_off_is_no_file(dump):

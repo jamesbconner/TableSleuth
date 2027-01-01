@@ -53,8 +53,9 @@ def _is_harmless(name: str, value: Any) -> bool:
     if name.lower() not in HARMLESS or not isinstance(value, (str, int, float)):
         return False
     text = str(value)
-    # An address can have a login in front of the server, or a key after a question mark.
-    return without_secrets({name: text})[name] == text and not ("://" in text and "?" in text)
+    # An address can have a login before an @, or a key after a question mark. What comes before the
+    # @ can have any form, so this leaves out too much rather than too little.
+    return without_secrets({name: text})[name] == text and not {"@", "?"} & set(text)
 
 
 def _yaml(text: str) -> str:

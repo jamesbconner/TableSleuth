@@ -133,6 +133,9 @@ To restore one, or to make a copy without the browser, you need Python and
     uv run python make.py backup
     uv run python make.py restore backups/FILE
 
+**Only restore files that you made yourself.** One that somebody else made or changed can run code in your
+database.
+
 `FILE` can be either kind. Restoring first saves the current database, and changes nothing if the backup can't
 be read. It doesn't touch your `.env` and `config/`: copy what you need from `settings.env` and
 `pyiceberg.yaml` in the ZIP file yourself.

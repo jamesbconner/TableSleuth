@@ -225,6 +225,8 @@ def backup() -> None:
 def restore(file: Path, yes: bool) -> None:
     """Replace the application's database by one from a backup, or from the Status page's download.
 
+    Only use files that you made yourself. One from somebody else can run code in the database.
+
     Until the backup has been read and brought up to date, the current one stays as it is.
     """
     with _dump_in(file) as dump:
@@ -239,6 +241,7 @@ def _restore(file: Path, yes: bool) -> None:
             "This is not a whole backup, or the application isn't running here"
         )
     if not yes:
+        click.echo("Only go on with a file of your own: it can run code in the database.")
         click.confirm("Everything in the application is replaced. Go on?", abort=True)
     click.echo(f"The current database is saved as {_back_up().relative_to(ROOT)}")
     compose = ("docker", "compose")

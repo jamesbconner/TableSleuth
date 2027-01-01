@@ -40,7 +40,9 @@ To see the data on a PC, start TableSleuth there, with this version or a newer o
 
     uv run python make.py restore THIS-FILE.zip
 
-That doesn't change your settings. Copy what you need from the other two files yourself.
+Only do that with a file that you downloaded yourself: one that somebody else made or changed can
+run code in your database. Your settings stay as they are. Copy what you need from the other two
+files yourself.
 
 Left out, because it is secret or could be:
 
@@ -58,14 +60,23 @@ class CopyFailedError(Exception):
 
 
 def _login(address: str) -> dict[str, str]:
-    """Return a database's address as PostgreSQL's programs read it, out of sight of others."""
+    """Return a database's address as PostgreSQL's programs read it, out of sight of others.
+
+    Raises:
+        CopyFailedError: It has an option that can't be passed on. Without it, the connection could
+            be less safe than the user wants.
+    """
     url = make_url(address)
+    if unknown := sorted(set(url.query) - {"ssl"}):
+        raise CopyFailedError(f"DATABASE_URL has options that pg_dump doesn't get: {unknown}")
     found = {
         "PGHOST": url.host,
         "PGPORT": url.port,
         "PGUSER": url.username,
         "PGPASSWORD": url.password,
         "PGDATABASE": url.database,
+        # The driver's name for it. The values are the same.
+        "PGSSLMODE": url.query.get("ssl"),
     }
     return {name: str(value) for name, value in found.items() if value is not None}
 
