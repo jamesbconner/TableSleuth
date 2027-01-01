@@ -112,7 +112,7 @@ the address is new each time and exists for days.
 
 1. [ ] **Groundwork:** the health check, a test in CI that runs all containers as one unit, and
    `docs/terraform.md` with a practice run that makes one bucket and removes it
-2. [ ] **The download** on the Status page, and `make.py restore` reading it
+2. [x] **The download** on the Status page, and `make.py restore` reading it. Done in 1.0.4
 3. [ ] **`infra/aws`:** network, role, task, address, budget. You run it, and we fix what doesn't work
 4. [ ] **Check and write down:** `docs/aws.md` with starting, using, changing the password, downloading and removing. Then
    release 1.1

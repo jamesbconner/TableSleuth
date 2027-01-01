@@ -13,10 +13,19 @@ RUN uv sync --locked --no-dev
 # Built in, because a worker never downloads code while it runs.
 RUN DUCKDB_EXTENSIONS_DIR=/app/duckdb .venv/bin/python -m tablesleuth.services.queries.duck
 
+# Only for its pg_dump. That must be as old as the database in docker-compose.yml, or the program that
+# restores a download there can't read it. Debian's own is newer.
+FROM postgres:16-trixie AS postgres
+
 FROM python:3.14-slim
 LABEL org.opencontainers.image.source="https://github.com/jamesbconner/TableSleuth" \
     org.opencontainers.image.licenses="Apache-2.0" \
     org.opencontainers.image.description="TableSleuth, API and worker"
+RUN apt-get update && apt-get install --yes --no-install-recommends libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=postgres /usr/lib/postgresql/16/bin/pg_dump /usr/local/bin/
+# Fails when it lacks a library.
+RUN pg_dump --version
 RUN useradd --create-home appuser
 WORKDIR /app
 COPY --from=builder /app/.venv ./.venv

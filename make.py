@@ -12,7 +12,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -190,6 +193,24 @@ def _is_backup(file: Path) -> bool:
         return not _in_postgres("pg_restore --list", stdin=stream, stdout=subprocess.DEVNULL)
 
 
+@contextmanager
+def _dump_in(file: Path) -> Iterator[Path]:
+    """Return a backup's copy of the database, which is inside a file from the Status page."""
+    if not zipfile.is_zipfile(file):
+        yield file
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            with zipfile.ZipFile(file) as archive:
+                # Under a name of its own, whatever the file says.
+                dump = Path(folder, "database.dump")
+                with archive.open("database.dump") as source, dump.open("wb") as target:
+                    shutil.copyfileobj(source, target)
+        except KeyError, zipfile.BadZipFile:
+            raise click.ClickException("This ZIP file has no backup in it, or is damaged") from None
+        yield dump
+
+
 @cli.command()
 def backup() -> None:
     """Copy the running application's database to a file in backups/."""
@@ -202,13 +223,25 @@ def backup() -> None:
 @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--yes", is_flag=True, help="Don't ask.")
 def restore(file: Path, yes: bool) -> None:
-    """Replace the application's database by one from a backup.
+    """Replace the application's database by one from a backup, or from the Status page's download.
+
+    Only use files that you made yourself. One from somebody else can run code in the database.
 
     Until the backup has been read and brought up to date, the current one stays as it is.
     """
+    with _dump_in(file) as dump:
+        _restore(dump, yes)
+    if dump != file:
+        click.echo("The settings in the file were not used. Copy what you need from them yourself.")
+
+
+def _restore(file: Path, yes: bool) -> None:
     if not _is_backup(file):
-        raise click.ClickException("This is not a backup, or the application isn't running")
+        raise click.ClickException(
+            "This is not a whole backup, or the application isn't running here"
+        )
     if not yes:
+        click.echo("Only go on with a file of your own: it can run code in the database.")
         click.confirm("Everything in the application is replaced. Go on?", abort=True)
     click.echo(f"The current database is saved as {_back_up().relative_to(ROOT)}")
     compose = ("docker", "compose")

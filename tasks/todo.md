@@ -64,14 +64,16 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
     part of M10, #47 has no plan
   - [x] #67: unused files of Delta tables
   - [x] #49: how often a speed test measures. More runs made a clear result less likely, so the rule changed too
-  - [ ] The user's own list. 1.0.1 has #125, #126, #127 and #131, 1.0.2 has #130, and 1.0.3 has #128
+  - [ ] The user's own list. 1.0.1 has #125, #126, #127 and #131, 1.0.2 has #130, 1.0.3 has #128, and 1.0.4 and
+    1.0.5 have #129
     - [x] #125: full progress bars, and a useful log for every task
     - [x] #126, #127: links to GitHub, TableSleuth.com and the API documentation, all in the navigation
     - [x] #131: catalogs on the Tables page, a notice when one is no longer configured, and moving its tables
     - [x] #130: every Parquet file under a path
     - [x] #128: facts about a table once it is selected, before it is added
-    - [ ] #129: downloads. First the database and settings, then CSV files of history, file lists, profiles
-      and speed tests
+    - [ ] #129: downloads
+      - [x] The database and settings, in one file from the Status page
+      - [ ] CSV files of history, file lists, profiles and speed tests
 - [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0
   - Plan: `tasks/m9-plan.md`
 - [ ] M10 Read tables in Azure storage, and run on Azure in the same way
