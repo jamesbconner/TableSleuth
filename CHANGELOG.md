@@ -8,8 +8,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- The **Dashboard** starts with the number of tables, their size, the open findings and the tables that were not
-  checked. Each number leads to its list
+- The **Dashboard** starts with the number of tables, the open findings, the tables that were not checked, and what
+  inspections noticed in the last 7 days. Each number leads to its list
+- The new page **Findings** has a row for each table with open findings. It opens to show them
 - The **Tables** page can be sorted by every column except the state, and has a new column with the open findings.
   It remembers the order
 
@@ -17,6 +18,12 @@ All notable changes to this project will be documented in this file.
 
 - Dismissed and resolved findings are rows that open when they are clicked
 - Tasks that are completed or cancelled take one line. **Show log** shows the rest
+
+### Fixed
+
+- **Sample**, **Profile** and **Files** let you choose the version. Before, **Choose another** led to the history, which
+  had no way back to the sample or the profile. The history links to the sample of each version now
+- A table whose metadata states an impossible number of rows, files or bytes can be inspected. The number is unknown
 
 ## [1.0.8] - 2027-01-01
 

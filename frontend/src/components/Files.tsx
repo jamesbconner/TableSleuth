@@ -4,6 +4,7 @@ import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/ty
 import { FilePath } from '@/components/FilePath'
 import { RunningTask } from '@/components/InspectionStatus'
 import { SaveCsv } from '@/components/SaveCsv'
+import { VersionHead } from '@/components/VersionHead'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -307,36 +308,27 @@ export function Files({ table, listing, inspecting }: Props) {
   const { version, page, params } = search
   const { data: found, error } = useFiles(table.id, version, params, page)
 
-  if (error) {
-    return (
-      <p className={`mt-6 ${NOTE}`} role="alert">
-        {inspecting ? 'Waiting for the inspection…' : `${error.message}.`}
-      </p>
-    )
-  }
-  if (!found) return <p className={`mt-6 ${NOTE}`}>Loading…</p>
-  const { snapshot } = found
   return (
-    <section className="mt-6" aria-labelledby="files">
-      <h2
-        id="files"
-        className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100"
-      >
-        Files of {table.report.format === 'delta' ? 'version' : 'snapshot'} {snapshot.snapshot_id}
-        {snapshot.is_current && <Badge tone="ocean">Current</Badge>}
-        {!snapshot.in_table && <Badge tone="neutral">Gone from the table</Badge>}
-      </h2>
-      <p className={`mt-1 ${NOTE}`}>
-        Written {new Date(snapshot.committed_at).toLocaleString()} ·{' '}
-        <TextLink to={`/tables/${table.id}/history`}>Choose another</TextLink> ·{' '}
-        <TextLink to={`/tables/${table.id}/sample?version=${snapshot.snapshot_id}`}>
-          Sample rows
-        </TextLink>
-      </p>
-      {found.stored ? (
-        <FileTable found={found} table={table} search={search} />
-      ) : (
-        <NotListed id={table.id} found={found} task={listing(snapshot.snapshot_id)} />
+    <section className="mt-6" aria-labelledby="of-version">
+      <VersionHead
+        table={table}
+        title="Files"
+        named={version}
+        snapshot={error ? undefined : found?.snapshot}
+        withGone
+        link={(shown) => (
+          <TextLink to={`/tables/${table.id}/sample?version=${shown}`}>Sample rows</TextLink>
+        )}
+      />
+      {error && (
+        <p className={`mt-3 ${NOTE}`} role="alert">
+          {inspecting ? 'Waiting for the inspection…' : `${error.message}.`}
+        </p>
+      )}
+      {!error && !found && <p className={`mt-3 ${NOTE}`}>Loading…</p>}
+      {!error && found?.stored && <FileTable found={found} table={table} search={search} />}
+      {!error && found && !found.stored && (
+        <NotListed id={table.id} found={found} task={listing(found.snapshot.snapshot_id)} />
       )}
     </section>
   )

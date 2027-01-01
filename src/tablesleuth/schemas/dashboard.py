@@ -46,12 +46,18 @@ class LevelCounts(BaseModel):
     high: int
 
 
-class TableLevelsInfo(LevelCounts):
+class TableLevelsInfo(_OfTable, LevelCounts):
     """How many open findings of each level a table has."""
+
+
+class RecentCountsInfo(BaseModel):
+    """How much inspections noticed in the last 7 days."""
 
     model_config = ConfigDict(from_attributes=True)
 
-    table_id: int
+    found: int = Field(description="Findings that are new")
+    resolved: int
+    new_versions: int = Field(description="Inspections that found new versions")
 
 
 class DashboardInfo(BaseModel):
@@ -60,10 +66,11 @@ class DashboardInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     tables: int = Field(description="How many are in the library")
-    bytes: int = Field(description="The size of their current versions, where that is known")
-    sizes_unknown: int = Field(description="Of how many tables the size is not known")
     levels: LevelCounts
-    by_table: list[TableLevelsInfo] = Field(description="Only tables that have open findings")
+    by_table: list[TableLevelsInfo] = Field(
+        description="Only tables that have open findings, the worst first"
+    )
     findings: list[OpenFindingInfo] = Field(description="The worst 50 that are open")
+    recent: RecentCountsInfo
     changes: list[RecentChangeInfo] = Field(description="The newest 10")
     not_checked: list[NotCheckedInfo]

@@ -1,10 +1,10 @@
 """Brings together what matters about all tables."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 
-from sqlalchemy import ColumnElement, Numeric, and_, case, cast, func, select
+from sqlalchemy import ColumnElement, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import Finding, Inspection, TrackedTable
@@ -12,6 +12,7 @@ from tablesleuth.services.findings.facts import LEVELS
 
 FINDINGS_SHOWN: Final = 50
 CHANGES_SHOWN: Final = 10
+RECENT: Final = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,16 @@ class RecentChange:
 
 
 @dataclass(frozen=True)
+class RecentCounts:
+    """How much inspections noticed in the last days."""
+
+    found: int
+    resolved: int
+    # Inspections that found new versions, not the versions.
+    new_versions: int
+
+
+@dataclass(frozen=True)
 class NotChecked:
     """A table of which the state is not known, or no longer."""
 
@@ -54,6 +65,7 @@ class TableLevels:
     """How many open findings of each level a table has."""
 
     table_id: int
+    table_name: str
     low: int
     medium: int
     high: int
@@ -64,15 +76,13 @@ class Dashboard:
     """What matters about all tables."""
 
     tables: int
-    # Of the tables whose size is known.
-    bytes: int
-    sizes_unknown: int
     # How many open findings there are of each level.
     levels: dict[str, int]
-    # Only tables that have any.
+    # Only tables that have any, the worst first.
     by_table: list[TableLevels]
     # The worst ones.
     findings: list[OpenFinding]
+    recent: RecentCounts
     changes: list[RecentChange]
     not_checked: list[NotChecked]
 
@@ -86,29 +96,22 @@ _OPEN: Final[ColumnElement[bool]] = and_(Finding.seen, Finding.dismissed_level.i
 _TITLE: Final = Finding.content["title"].astext
 
 
-async def _size(session: AsyncSession) -> tuple[int, int]:
-    """Return how large the tables are together, and of how many the size is not known."""
-    # Without an upper limit: tables state their own size, and one that is wrong must not fail.
-    size = cast(TrackedTable.report["bytes"].astext, Numeric)
-    found = await session.execute(
-        select(func.coalesce(func.sum(size), 0), func.count().filter(size.is_(None))).select_from(
-            TrackedTable
-        )
-    )
-    total, unknown = found.one()
-    return int(total), unknown
-
-
 async def _levels(session: AsyncSession) -> list[TableLevels]:
     def count(level: str) -> ColumnElement[int]:
         return func.count().filter(Finding.level == level)
 
     found = await session.execute(
-        select(Finding.table_id, count("low"), count("medium"), count("high"))
-        .join(TrackedTable, _OF_TABLE)
+        select(TrackedTable.id, TrackedTable.name, count("low"), count("medium"), count("high"))
+        .join(Finding, _OF_TABLE)
         .where(_OPEN)
-        .group_by(Finding.table_id)
-        .order_by(Finding.table_id)
+        .group_by(TrackedTable.id)
+        .order_by(
+            count("high").desc(),
+            count("medium").desc(),
+            count("low").desc(),
+            func.lower(TrackedTable.name),
+            TrackedTable.id,
+        )
     )
     return [TableLevels(*row) for row in found]
 
@@ -150,6 +153,24 @@ async def _findings_by_time(
     return [
         RecentChange(kind, table_id, name, at, title=title) for table_id, name, at, title in found
     ]
+
+
+async def _recent(session: AsyncSession) -> RecentCounts:
+    since = datetime.now(UTC) - RECENT
+    found = await session.execute(
+        select(
+            func.count().filter(Finding.first_seen_at >= since),
+            func.count().filter(Finding.resolved_at >= since),
+        )
+        .select_from(Finding)
+        .join(TrackedTable, _OF_TABLE)
+    )
+    versions = await session.scalar(
+        select(func.count())
+        .select_from(Inspection)
+        .where(Inspection.new_snapshots > 0, Inspection.finished_at >= since)
+    )
+    return RecentCounts(*found.one(), versions or 0)
 
 
 async def _changes(session: AsyncSession) -> list[RecentChange]:
@@ -198,15 +219,13 @@ async def _not_checked(session: AsyncSession) -> list[NotChecked]:
 
 async def get_dashboard(session: AsyncSession) -> Dashboard:
     """Return what matters about all tables."""
-    size, unknown = await _size(session)
     by_table = await _levels(session)
     return Dashboard(
         tables=await session.scalar(select(func.count()).select_from(TrackedTable)) or 0,
-        bytes=size,
-        sizes_unknown=unknown,
         levels={level: sum(getattr(each, level) for each in by_table) for level in LEVELS},
         by_table=by_table,
         findings=await _worst_findings(session),
+        recent=await _recent(session),
         changes=await _changes(session),
         not_checked=await _not_checked(session),
     )

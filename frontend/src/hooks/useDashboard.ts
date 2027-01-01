@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { api } from '@/api/client'
 import type { Dashboard, Task } from '@/api/types'
+import { TABLES_KEY } from './useLibrary'
 import { isActive } from './useTasks'
 
 export const DASHBOARD_KEY = ['dashboard']
@@ -18,6 +19,8 @@ export function useDashboard(tasks?: Task[]) {
     if (ended === undefined) return
     if (seen.current !== undefined && seen.current !== ended) {
       void queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY })
+      // Also what is known of each table, such as its findings.
+      void queryClient.invalidateQueries({ queryKey: TABLES_KEY })
     }
     seen.current = ended
   }, [ended, queryClient])

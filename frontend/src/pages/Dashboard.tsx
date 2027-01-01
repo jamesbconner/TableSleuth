@@ -7,7 +7,7 @@ import { ButtonLink } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
 import { useDashboard } from '@/hooks/useDashboard'
 import { isActive, useLiveTasks, useTasks } from '@/hooks/useTasks'
-import { formatBytes, formatCount } from '@/utils/format'
+import { formatCount } from '@/utils/format'
 import { formatLevels } from '@/utils/levels'
 import { PageHeading } from '@/components/ui/PageHeading'
 
@@ -66,32 +66,38 @@ function NumberCard({ label, value, note, to }: NumberCardProps) {
   )
 }
 
+function describeRecent({ found, resolved, new_versions: versions }: DashboardData['recent']) {
+  return [
+    found > 0 && `${formatCount(found)} found`,
+    resolved > 0 && `${formatCount(resolved)} resolved`,
+    versions > 0 && `${formatCount(versions)} with new versions`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 function Numbers({ data }: { data: DashboardData }) {
-  const { tables, bytes, sizes_unknown: unknown, levels, not_checked: unchecked } = data
+  const { tables, levels, recent, not_checked: unchecked } = data
   const open = levels.high + levels.medium + levels.low
   return (
     <ul aria-label="All tables" className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <NumberCard label="Tables" value={formatCount(tables)} to="/tables" />
       <NumberCard
-        label="Size of the current versions"
-        value={unknown === tables ? 'Unknown' : formatBytes(bytes)}
-        note={
-          unknown > 0 && unknown < tables
-            ? `Without ${formatCount(unknown)} ${unknown === 1 ? 'table' : 'tables'} of unknown size`
-            : undefined
-        }
-        to="/tables?sort=bytes&descending=true"
-      />
-      <NumberCard
         label="Open findings"
         value={formatCount(open)}
         note={formatLevels(levels)}
-        to="/tables?sort=findings&descending=true"
+        to="/findings"
       />
       <NumberCard
         label="Tables not checked"
         value={formatCount(unchecked.length)}
         to={unchecked.length > 0 ? '#unchecked' : undefined}
+      />
+      <NumberCard
+        label="Noticed in the last 7 days"
+        value={formatCount(recent.found + recent.resolved + recent.new_versions)}
+        note={describeRecent(recent)}
+        to={data.changes.length > 0 ? '#changes' : undefined}
       />
     </ul>
   )
@@ -161,13 +167,17 @@ function describe({ kind, title, versions }: DashboardData['changes'][number]): 
   return `${formatCount(versions)} new ${versions === 1 ? 'version' : 'versions'}`
 }
 
-function Changes({ changes }: { changes: DashboardData['changes'] }) {
+function Changes({ data: { changes, recent: counts } }: { data: DashboardData }) {
+  const recent = counts.found + counts.resolved + counts.new_versions
   if (changes.length === 0) return null
   return (
     <section className="mt-6" aria-labelledby="changes">
-      <h2 id="changes" className={HEADING}>
+      <h2 id="changes" className={`scroll-mt-20 ${HEADING}`}>
         What inspections noticed lately
       </h2>
+      {recent > changes.length && (
+        <p className={`mt-1 ${NOTE}`}>Showing the newest {changes.length}.</p>
+      )}
       <ul className="card mt-3 divide-y">
         {changes.map((each, index) => (
           <li
@@ -248,7 +258,7 @@ export default function Dashboard() {
         <>
           <OpenFindings data={data} />
           <NotChecked tables={data.not_checked} />
-          <Changes changes={data.changes} />
+          <Changes data={data} />
         </>
       )}
     </>

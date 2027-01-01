@@ -1346,20 +1346,10 @@ export interface components {
              * @description How many are in the library
              */
             tables: number;
-            /**
-             * Bytes
-             * @description The size of their current versions, where that is known
-             */
-            bytes: number;
-            /**
-             * Sizes Unknown
-             * @description Of how many tables the size is not known
-             */
-            sizes_unknown: number;
             levels: components["schemas"]["LevelCounts"];
             /**
              * By Table
-             * @description Only tables that have open findings
+             * @description Only tables that have open findings, the worst first
              */
             by_table: components["schemas"]["TableLevelsInfo"][];
             /**
@@ -1367,6 +1357,7 @@ export interface components {
              * @description The worst 50 that are open
              */
             findings: components["schemas"]["OpenFindingInfo"][];
+            recent: components["schemas"]["RecentCountsInfo"];
             /**
              * Changes
              * @description The newest 10
@@ -2200,6 +2191,24 @@ export interface components {
             versions: number | null;
         };
         /**
+         * RecentCountsInfo
+         * @description How much inspections noticed in the last 7 days.
+         */
+        RecentCountsInfo: {
+            /**
+             * Found
+             * @description Findings that are new
+             */
+            found: number;
+            /** Resolved */
+            resolved: number;
+            /**
+             * New Versions
+             * @description Inspections that found new versions
+             */
+            new_versions: number;
+        };
+        /**
          * RefInfo
          * @description A branch or tag. The table's own settings apply to what is empty.
          */
@@ -2767,6 +2776,8 @@ export interface components {
             high: number;
             /** Table Id */
             table_id: number;
+            /** Table Name */
+            table_name: string;
         };
         /**
          * TablePreview

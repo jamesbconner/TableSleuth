@@ -91,7 +91,8 @@ font.
   `index.css`. When a question or form closes, the focus returns to the button that opened it
   (`useReturnFocus`).
 - **Foldout** (`ui/Foldout`): a row that opens when it is clicked, for earlier results that would make a page
-  long. The closed row already says what matters.
+  long. The closed row already says what matters. It can have a link at its end, next to the summary and not in it.
+- **Version heading** (`VersionHead`): says which version a tab shows, and lets the user choose another.
 - **Sortable heading** (`ui/SortHead`): sorts a table by its column. Numbers start with the largest, and
   unknown values always come last.
 - **PageHeading**: the one title of a page. It also names the browser's tab.

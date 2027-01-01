@@ -195,9 +195,9 @@ test('the list shows open findings, and the worst can come first', async () => {
   library = all.map((name, index) => table({ id: index + 1, name }))
   dashboard = {
     by_table: [
-      { table_id: 2, low: 60, medium: 0, high: 0 },
-      { table_id: 3, low: 0, medium: 1, high: 1 },
-      { table_id: 4, low: 0, medium: 2, high: 0 },
+      { table_id: 2, table_name: all[2 - 1], low: 60, medium: 0, high: 0 },
+      { table_id: 3, table_name: all[3 - 1], low: 0, medium: 1, high: 1 },
+      { table_id: 4, table_name: all[4 - 1], low: 0, medium: 2, high: 0 },
     ],
     // One that can no longer be opened still has the findings from before.
     not_checked: [

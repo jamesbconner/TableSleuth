@@ -8,6 +8,7 @@ import { ThemeToggle } from './ui/ThemeToggle'
 const LINKS = [
   { to: '/', label: 'Dashboard' },
   { to: '/tables', label: 'Tables' },
+  { to: '/findings', label: 'Findings' },
   { to: '/parquet', label: 'Parquet' },
   { to: '/sql', label: 'SQL' },
   { to: '/tasks', label: 'Tasks' },

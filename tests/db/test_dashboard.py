@@ -1,9 +1,11 @@
 """The limits and the dashboard, through the API."""
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from sqlalchemy import insert, update
 
-from tablesleuth.db import AppSetting, Finding, TrackedTable
+from tablesleuth.db import AppSetting, Finding, Inspection, TrackedTable
 from tablesleuth.services.findings import KINDS, Limits, load_limits
 
 
@@ -128,28 +130,25 @@ async def test_tables_that_were_not_checked_are_named(client, tables, inspect, s
     }
 
 
-async def test_the_sizes_of_the_tables_are_added_up(client, sessions, table_ids):
+async def test_what_was_noticed_lately_is_counted(client, tables, inspect, sessions, table_ids):
+    path = "/fixtures/iceberg/v2_equality_deletes"
+    await inspect(path)
+    # It has nothing new, so it doesn't count.
+    await inspect(path)
     shown = await _dashboard(client)
-    assert (shown["bytes"], shown["sizes_unknown"]) == (0, 2)
+    assert shown["recent"] == {"found": 1, "resolved": 0, "new_versions": 1}
 
-    async def set_size(table_id, size):
-        report = {"result": "readable", "format": "iceberg", "bytes": size}
-        async with sessions() as session:
-            await session.execute(
-                update(TrackedTable).where(TrackedTable.id == table_id).values(report=report)
-            )
-            await session.commit()
-
-    await set_size(table_ids[0], 3_000_000_000)
-    await set_size(table_ids[1], None)
+    now = datetime.now(UTC)
+    async with sessions() as session:
+        await session.execute(
+            update(Finding).values(first_seen_at=now - timedelta(days=8), resolved_at=now)
+        )
+        await session.execute(update(Inspection).values(finished_at=now - timedelta(days=8)))
+        await session.commit()
     shown = await _dashboard(client)
-    assert (shown["bytes"], shown["sizes_unknown"]) == (3_000_000_000, 1)
-    await set_size(table_ids[1], 5)
-    shown = await _dashboard(client)
-    assert (shown["bytes"], shown["sizes_unknown"]) == (3_000_000_005, 0)
-    # A table says itself how large it is, and a wrong number must not hide all others.
-    await set_size(table_ids[1], 10**30)
-    assert (await _dashboard(client))["bytes"] == 10**30 + 3_000_000_000
+    assert shown["recent"] == {"found": 0, "resolved": 1, "new_versions": 0}
+    # The list goes further back.
+    assert len(shown["changes"]) == 3
 
 
 async def test_the_worst_findings_come_first(client, sessions, table_ids):
@@ -183,8 +182,8 @@ async def test_the_worst_findings_come_first(client, sessions, table_ids):
     shown = await _dashboard(client)
     assert shown["levels"] == {"low": 61, "medium": 1, "high": 2}
     assert shown["by_table"] == [
-        {"table_id": first, "low": 1, "medium": 0, "high": 1},
-        {"table_id": second, "low": 60, "medium": 1, "high": 1},
+        {"table_id": second, "table_name": "items", "low": 60, "medium": 1, "high": 1},
+        {"table_id": first, "table_name": "orders", "low": 1, "medium": 0, "high": 1},
     ]
     assert len(shown["findings"]) == 50
     assert [each["title"] for each in shown["findings"][:4]] == [

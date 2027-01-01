@@ -37,15 +37,17 @@ findings**, the tables that need the most attention come first. The order is rem
 
 ## Dashboard
 
-How many tables there are, how large they are together, how many findings are open and how many tables could
-not be checked. Each number leads to its list. Below are the worst open findings, the tables that could not be
+How many tables there are, how many findings are open, how many tables could not be checked, and how much
+inspections noticed in the last 7 days. Each number leads to its list. Below are the worst open findings, the tables that could not be
 checked, what inspections noticed lately, and running tasks.
 
 ![The dashboard](images/dashboard.png)
 
 ## Findings
 
-What is wrong with a table, with the numbers behind it and, where there is one, a command for Spark.
+What is wrong with a table, with the numbers behind it and, where there is one, a command for Spark. The
+**Findings** page has them for all tables: a row for each table with open findings, the worst first, which opens to
+show them. **Open table** leads to the table's own findings, where you can dismiss them.
 
 | Finding | For |
 |---|---|
@@ -105,7 +107,7 @@ The columns, and in which version each one was added, removed, renamed or got an
 ## Sample
 
 Up to 100 rows of any version, without the deleted ones. They are read only when you ask, and kept for
-an hour.
+an hour. Choose the version at the top, as for **Profile** and **Files**.
 
 ## Profile
 
