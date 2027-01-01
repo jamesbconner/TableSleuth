@@ -10,6 +10,7 @@ from tablesleuth.services.inspection.file_lists import (
     with_addresses,
 )
 from tablesleuth.services.inspection.iceberg import live_files
+from tablesleuth.services.inspection.preview import preview
 from tablesleuth.services.inspection.schemas import Column
 from tablesleuth.services.inspection.steps import (
     INSPECT,
@@ -64,6 +65,7 @@ __all__ = [
     "open_snapshot",
     "open_snapshots",
     "open_versions",
+    "preview",
     "read_all",
     "read_older",
     "search",

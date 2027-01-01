@@ -26,6 +26,7 @@ from tablesleuth.schemas.inspections import (
     SnapshotPage,
     TableComparison,
     TableDetails,
+    TablePreview,
     TableSchema,
     Trend,
     TrendPoint,
@@ -63,6 +64,15 @@ async def add_table(session: Session, source: TableSource) -> TrackedTable:
         with suppress(QueueUnavailableError):
             await inspection.start(session, table.id)
     return table
+
+
+@router.post("/preview")
+async def preview_table(source: TableSource) -> TablePreview:
+    """Describe a table without adding it. Nothing is stored."""
+    try:
+        return await inspection.preview(source)
+    except (ConnectionFailedError, NotFoundError) as exc:
+        raise http_error(exc) from None
 
 
 @router.get("/{table_id}", response_model=LibraryTable)

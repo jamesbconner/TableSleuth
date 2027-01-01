@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { LibraryTable, TableSource } from '@/api/types'
+import { TablePreview } from '@/components/TablePreview'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
@@ -16,6 +17,8 @@ const ROW =
   'block px-4 py-2.5 text-sm text-gray-900 hover:bg-gray-50 dark:text-gray-100 dark:hover:bg-gray-800'
 
 const ERROR = 'mt-1 text-xs text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
+
+type CatalogSource = Extract<TableSource, { kind: 'catalog' }>
 
 interface Place {
   catalog: string
@@ -111,15 +114,26 @@ function AddAll({ sources, adding }: AddAllProps) {
   )
 }
 
-function TableRow({ source, name, busy }: { source: TableSource; name: string; busy: boolean }) {
+interface TableProps {
+  source: CatalogSource
+  busy?: boolean
+}
+
+interface AddOneProps extends TableProps {
+  variant?: 'primary' | 'quiet'
+  children: ReactNode
+}
+
+/** Adds a table, or leads to it when the library has it. */
+function AddOne({ source, busy = false, variant = 'quiet', children }: AddOneProps) {
   const { data: library } = useTables()
   const add = useAddTable()
   const added = findIn(library, source)
 
   return (
-    <li className="px-4 py-2 text-sm">
+    <>
       <div className="flex items-center justify-between gap-4">
-        <span className="min-w-0 break-words text-gray-900 dark:text-gray-100">{name}</span>
+        {children}
         {added ? (
           <TextLink
             to={`/tables/${added.id}`}
@@ -129,8 +143,8 @@ function TableRow({ source, name, busy }: { source: TableSource; name: string; b
           </TextLink>
         ) : (
           <Button
-            variant="quiet"
-            aria-label={`Add ${name}`}
+            variant={variant}
+            aria-label={`Add ${source.table}`}
             disabled={add.isPending || busy}
             onClick={() => add.mutate(source)}
           >
@@ -143,14 +157,59 @@ function TableRow({ source, name, busy }: { source: TableSource; name: string; b
           {add.error.message}.
         </p>
       )}
+    </>
+  )
+}
+
+function TableRow({ source, busy }: TableProps) {
+  const { catalog, namespace, table } = source
+  return (
+    <li className="px-4 py-2 text-sm">
+      <AddOne source={source} busy={busy}>
+        {busy ? (
+          // Leaving the list would stop adding its tables.
+          <span className="min-w-0 break-words text-gray-900 dark:text-gray-100">{table}</span>
+        ) : (
+          <TextLink to={catalogLink(catalog, namespace, table)} className="min-w-0 break-words">
+            {table}
+          </TextLink>
+        )}
+      </AddOne>
     </li>
+  )
+}
+
+/** One table of a namespace, before it is added. */
+function SelectedTable({ source }: { source: CatalogSource }) {
+  return (
+    <section aria-labelledby="selected" className="mt-4">
+      <AddOne source={source} variant="primary">
+        <h3
+          id="selected"
+          className="min-w-0 font-medium break-words text-gray-900 dark:text-gray-100"
+        >
+          {source.table}
+        </h3>
+      </AddOne>
+      <TablePreview source={source} />
+    </section>
   )
 }
 
 function TableList({ catalog, namespace }: Place) {
   const { data: tables, error } = useCatalogTables(catalog, namespace)
-  const [filter, setFilter] = useState('')
+  // In the address, so that it is still there when you come back from a table.
+  const [params, setParams] = useSearchParams()
+  const filter = params.get('q') ?? ''
   const adding = useAddTables()
+
+  function setFilter(text: string) {
+    const changed = new URLSearchParams(params)
+    if (text) changed.set('q', text)
+    else changed.delete('q')
+    setParams(changed, { replace: true })
+  }
+
   if (error) return <p className={NOTE}>{error.message}.</p>
   if (!tables) return <p className={NOTE}>Loading tables…</p>
   if (tables.length === 0) {
@@ -176,12 +235,7 @@ function TableList({ catalog, namespace }: Place) {
       <AddAll sources={sources} adding={adding} />
       <ul className="max-h-96 divide-y overflow-y-auto" aria-label="Tables">
         {sources.map((source) => (
-          <TableRow
-            key={source.table}
-            name={source.table}
-            source={source}
-            busy={adding.progress !== null}
-          />
+          <TableRow key={source.table} source={source} busy={adding.progress !== null} />
         ))}
       </ul>
     </>
@@ -219,50 +273,73 @@ function HiveTables({ catalog, namespace }: Place) {
   )
 }
 
-/** Goes from the catalogs to a namespace, and adds the tables in it. */
+/** What a namespace has in it. */
+function Namespace({ catalog, namespace }: Place) {
+  return (
+    <>
+      <NamespaceList catalog={catalog} namespace={namespace} />
+      {namespace.length > 0 && (
+        <>
+          <TableList
+            // A new list for each namespace, so that nothing carries over from the last one.
+            key={[catalog, ...namespace].join('\0')}
+            catalog={catalog}
+            namespace={namespace}
+          />
+          <HiveTables catalog={catalog} namespace={namespace} />
+        </>
+      )}
+    </>
+  )
+}
+
+/** Goes from the catalogs to a namespace and a table in it, and adds tables. */
 export function CatalogBrowser() {
   const [params] = useSearchParams()
   const catalog = params.get('catalog')
   const namespace = params.getAll('namespace')
+  const table = namespace.length > 0 ? params.get('table') : null
   const trail = catalog
     ? [catalog, ...namespace].map((label, depth) => ({
         label,
         to: catalogLink(catalog, namespace.slice(0, depth)),
       }))
     : []
+  if (catalog && table) trail.push({ label: table, to: catalogLink(catalog, namespace, table) })
 
   return (
-    <div className="card mt-3 divide-y">
-      {catalog && (
-        <nav
-          aria-label="Place in the catalog"
-          className="flex flex-wrap gap-x-2 px-4 py-2.5 text-sm"
-        >
-          {[{ label: 'Catalogs', to: '/tables/add' }, ...trail].map(({ label, to }, index, all) => (
-            <span key={to} className="flex gap-x-2">
-              {index > 0 && <span aria-hidden>/</span>}
-              {index === all.length - 1 ? (
-                <span aria-current="page" className="font-medium text-gray-900 dark:text-gray-100">
-                  {label}
+    <>
+      <div className="card mt-3 divide-y">
+        {catalog && (
+          <nav
+            aria-label="Place in the catalog"
+            className="flex flex-wrap gap-x-2 px-4 py-2.5 text-sm"
+          >
+            {[{ label: 'Catalogs', to: '/tables/add' }, ...trail].map(
+              ({ label, to }, index, all) => (
+                <span key={to} className="flex gap-x-2">
+                  {index > 0 && <span aria-hidden>/</span>}
+                  {index === all.length - 1 ? (
+                    <span
+                      aria-current="page"
+                      className="font-medium text-gray-900 dark:text-gray-100"
+                    >
+                      {label}
+                    </span>
+                  ) : (
+                    <TextLink to={to}>{label}</TextLink>
+                  )}
                 </span>
-              ) : (
-                <TextLink to={to}>{label}</TextLink>
-              )}
-            </span>
-          ))}
-        </nav>
+              ),
+            )}
+          </nav>
+        )}
+        {!catalog && <CatalogList />}
+        {catalog && !table && <Namespace catalog={catalog} namespace={namespace} />}
+      </div>
+      {catalog && table && (
+        <SelectedTable source={{ kind: 'catalog', catalog, namespace, table }} />
       )}
-      {!catalog && <CatalogList />}
-      {catalog && <NamespaceList catalog={catalog} namespace={namespace} />}
-      {catalog && namespace.length > 0 && (
-        // A new list for each namespace, so that nothing carries over from the last one.
-        <TableList
-          key={[catalog, ...namespace].join('\0')}
-          catalog={catalog}
-          namespace={namespace}
-        />
-      )}
-      {catalog && namespace.length > 0 && <HiveTables catalog={catalog} namespace={namespace} />}
-    </div>
+    </>
   )
 }

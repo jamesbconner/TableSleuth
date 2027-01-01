@@ -3,8 +3,9 @@
 import pytest
 
 from tablesleuth.schemas.connections import MaintenanceStatus
+from tablesleuth.schemas.inspections import TablePreview
 from tablesleuth.schemas.tables import TableReport
-from tablesleuth.services import library, tasks
+from tablesleuth.services import inspection, library, tasks
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.storage import LocationRules
 
@@ -93,6 +94,29 @@ async def test_a_table_that_cannot_be_opened_is_not_added(client, check):
     outside = await client.post("/api/tables", json={"kind": "path", "path": "/etc"})
     assert outside.status_code == 502
     assert "outside the folders" in outside.json()["detail"]
+    assert (await client.get("/api/tables")).json() == []
+
+
+async def test_a_preview_adds_nothing(client, monkeypatch):
+    found = TablePreview(
+        report=TableReport(result="readable", format="iceberg", files=3),
+        changed_at=None,
+        columns=[],
+    )
+    asked = []
+
+    async def preview(source):
+        asked.append(source.model_dump())
+        if source.kind == "path":
+            raise NotFoundError("gone")
+        return found
+
+    monkeypatch.setattr(inspection, "preview", preview)
+    response = await client.post("/api/tables/preview", json=ORDERS)
+    assert (response.status_code, response.json()) == (200, found.model_dump(mode="json"))
+    assert asked == [ORDERS]
+    missing = await client.post("/api/tables/preview", json={"kind": "path", "path": "s3://a/b"})
+    assert (missing.status_code, missing.json()["detail"]) == (404, "gone")
     assert (await client.get("/api/tables")).json() == []
 
 

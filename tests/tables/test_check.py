@@ -5,6 +5,7 @@ import json
 import shutil
 import sqlite3
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import boto3
@@ -15,6 +16,7 @@ from pyiceberg.catalog.sql import SqlCatalog
 
 from tablesleuth.schemas.tables import CatalogSource, PathSource
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError, catalogs
+from tablesleuth.services.inspection import preview
 from tablesleuth.services.storage import LocationRules, aws, iceberg_io
 from tablesleuth.services.tables import check as check_module
 from tablesleuth.services.tables import check_table
@@ -299,3 +301,60 @@ async def test_tables_on_s3(s3):
     assert (await _s3("iceberg/v2_evolved")).files == 25
     with pytest.raises(NotFoundError):
         await _s3("other")
+
+
+async def _preview(name):
+    return await preview(PathSource(kind="path", path=f"/fixtures/{name}"))
+
+
+def _written_at(ms):
+    return datetime.fromtimestamp(ms / 1000, UTC)
+
+
+async def test_the_preview_of_a_delta_table(allow):
+    found = await _preview("delta/type_widening")
+    newest = max((TABLES / "delta/type_widening/_delta_log").glob("*.json"))
+    lines = map(json.loads, newest.read_text(encoding="utf-8").splitlines())
+    [info] = [line["commitInfo"] for line in lines if "commitInfo" in line]
+    assert found.changed_at == _written_at(info["timestamp"])
+    assert found.report == await _check("/fixtures/delta/type_widening")
+    assert [(each.path, each.type) for each in found.columns][:1] == [("id", "long")]
+
+
+async def test_the_preview_of_an_iceberg_table(allow):
+    found = await _preview("iceberg/v2_evolved/metadata/v6.metadata.json")
+    file = TABLES / "iceberg/v2_evolved/metadata/v6.metadata.json"
+    metadata = json.loads(file.read_text(encoding="utf-8"))
+    [current] = [
+        each
+        for each in metadata["snapshots"]
+        if each["snapshot-id"] == metadata["current-snapshot-id"]
+    ]
+    [schema] = [
+        each for each in metadata["schemas"] if each["schema-id"] == metadata["current-schema-id"]
+    ]
+    assert found.changed_at == _written_at(current["timestamp-ms"])
+    assert found.report.files == 25
+    assert [each.path for each in found.columns] == [each["name"] for each in schema["fields"]]
+
+
+async def test_the_preview_of_a_table_that_was_never_written_to(copy):
+    def empty(line):
+        line.update({"snapshots": [], "snapshot-log": [], "refs": {}})
+        line["current-snapshot-id"] = -1
+
+    _edit(copy("iceberg/v2_evolved") / "metadata/v6.metadata.json", empty)
+    found = await _preview("iceberg/v2_evolved/metadata/v6.metadata.json")
+    assert (found.changed_at, found.report.rows) == (None, 0)
+    assert found.columns
+
+
+async def test_the_preview_of_an_unreadable_table_says_why(copy):
+    metadata = copy("iceberg/v2_evolved") / "metadata"
+    for name in ("00010-aaaa", "00010-bbbb"):
+        shutil.copy(metadata / "v1.metadata.json", metadata / f"{name}.metadata.json")
+    found = await _preview("iceberg/v2_evolved")
+    assert (found.report.result, found.changed_at, found.columns) == ("unreadable", None, [])
+    assert found.report.problems
+    with pytest.raises(NotFoundError):
+        await _preview("missing")
