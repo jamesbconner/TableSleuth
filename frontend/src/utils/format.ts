@@ -34,3 +34,8 @@ export function formatDuration(ms: number): string {
   const count = ms / size
   return `${NUMBER.format(count)} ${name}${count === 1 ? '' : 's'}`
 }
+
+/** A part of a column's range, such as "1 to 20". */
+export function formatRange({ first, last }: { first: string; last: string }): string {
+  return first === last ? first : `${first} to ${last}`
+}

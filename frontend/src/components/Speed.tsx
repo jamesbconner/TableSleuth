@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router'
 import type { LibraryTable, SpeedChoice, SpeedRequest, SpeedTests, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { LargeRead } from '@/components/LargeRead'
+import { SaveCsv } from '@/components/SaveCsv'
 import { SpeedResult } from '@/components/SpeedResult'
 import { TwoVersions } from '@/components/TwoVersions'
 import { Button } from '@/components/ui/Button'
@@ -13,6 +14,7 @@ import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { useSpeedChoice, useSpeedTests } from '@/hooks/useSpeed'
 import { isActive } from '@/hooks/useTasks'
 import { downloadOf, isLarge } from '@/utils/download'
+import { speedCsv } from '@/utils/tableCsv'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
@@ -222,6 +224,13 @@ export function Speed({ table, testing }: Props) {
           can behave differently.{' '}
           {isChosen ? <>Choose others {history}.</> : <>Choose two versions {history}.</>}
         </p>
+        {found.tests.length > 0 && (
+          <SaveCsv
+            name={`${table.name}-speed`}
+            text={() => speedCsv(table.name, found.tests, found.kinds)}
+            className="-ml-2"
+          />
+        )}
         {isChosen && (
           <NewTest
             key={`${before} ${after}`}

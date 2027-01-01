@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { ColumnProfile } from '@/api/types'
-import { formatCount } from '@/utils/format'
+import { formatCount, formatRange } from '@/utils/format'
 
 const SMALL = 'text-xs text-gray-600 dark:text-gray-400'
 const HEADING = 'text-xs font-medium text-gray-900 dark:text-gray-100'
@@ -108,10 +108,6 @@ function Facts({ profile }: { profile: ColumnProfile }) {
 
 type Bins = NonNullable<ColumnProfile['bins']>
 
-function range({ first, last }: Bins[number]): string {
-  return first === last ? first : `${first} to ${last}`
-}
-
 /** How the values are spread. Each bar covers an equal part of the range. */
 function Spread({ name, bins }: { name: string; bins: Bins }) {
   const [chosen, setChosen] = useState<number | null>(null)
@@ -142,7 +138,7 @@ function Spread({ name, bins }: { name: string; bins: Bins }) {
       </div>
       <p aria-hidden className={`mt-1 min-h-8 tabular-nums ${SMALL}`}>
         {bin
-          ? `${range(bin)}: ${formatCount(bin.count)}`
+          ? `${formatRange(bin)}: ${formatCount(bin.count)}`
           : `${bins[0].first} to ${bins[bins.length - 1].last}. Point at a bar for its numbers.`}
       </p>
       {/* A table itself can't be made that small, and would widen the page. */}
@@ -152,7 +148,7 @@ function Spread({ name, bins }: { name: string; bins: Bins }) {
           <tbody>
             {bins.map((each, index) => (
               <tr key={index}>
-                <th scope="row">{range(each)}</th>
+                <th scope="row">{formatRange(each)}</th>
                 <td>{formatCount(each.count)}</td>
               </tr>
             ))}

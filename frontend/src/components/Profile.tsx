@@ -43,6 +43,8 @@ function Columns({
         profiles={data.profiles}
         task={profiling(version)}
         start={start}
+        place={table.name}
+        version={version}
         // How much of it is in which column is not known before reading.
         download={downloadOf(table, bytes)}
       />

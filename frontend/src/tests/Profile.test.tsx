@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vi
 import type { ColumnProfile, LibraryTable, Task } from '@/api/types'
 import ParquetFiles from '@/pages/ParquetFiles'
 import TableDetail from '@/pages/TableDetail'
+import { catchSaved } from './savedFiles'
 
 const updates = vi.hoisted(() => ({ changed: () => {} }))
 vi.mock('@/api/taskUpdates', () => ({
@@ -265,4 +266,21 @@ test('numbers have no digits that are not known', async () => {
   const card = await screen.findByRole('article', { name: 'amount' })
   expect(card).toHaveTextContent('Average1,234,568')
   expect(card).toHaveTextContent('about 5Half are belowabout 1,235,00075%')
+})
+
+test.each([
+  ['/tables/1/profile', 'orders-profile-7.csv', 'orders,7,amount,'],
+  [
+    `/parquet?path=${encodeURIComponent(FILE.path)}`,
+    'a.parquet-profile.csv',
+    's3://lake/a.parquet,,amount,',
+  ],
+])('profiles can be saved: %s', async (address, name, start) => {
+  profiles = [profile()]
+  open(address)
+  const saved = catchSaved()
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as CSV' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0].name).toBe(name)
+  expect(saved[0].text.split('\r\n')[1].startsWith(start)).toBe(true)
 })

@@ -27,6 +27,7 @@ export function FileProfile({ file, owner }: { file: ParquetFile; owner: Owner }
         profiles={data?.profiles ?? []}
         task={task}
         start={start}
+        place={file.path}
         download={file.path.startsWith('s3') ? file.bytes : null}
       />
     </section>

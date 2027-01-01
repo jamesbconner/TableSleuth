@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Inspection, LibraryTable, Snapshot, Task } from '@/api/types'
 import TableDetail from '@/pages/TableDetail'
+import { catchSaved } from './savedFiles'
 
 /** Lets a test say that a task has changed. */
 class FakeSocket {
@@ -262,4 +263,29 @@ test('older versions are read on request, and long histories are loaded in parts
   taskChanged()
   await waitFor(() => expect(screen.queryAllByText('Totals not read yet')).toEqual([]))
   expect(screen.queryByText(/have no totals yet/)).not.toBeInTheDocument()
+})
+
+test('the whole history is saved, not only what was loaded', async () => {
+  snapshots = Array.from({ length: 620 }, (_, index) =>
+    snapshot(620 - index, index ? {} : { is_current: true }),
+  )
+  server.use(
+    http.get('/api/tables/1/details', () =>
+      HttpResponse.json({
+        refs: [
+          { name: 'main', kind: 'branch', snapshot_id: '620' },
+          { name: 'audit', kind: 'tag', snapshot_id: '620' },
+        ],
+      }),
+    ),
+  )
+  show('/history')
+  const saved = catchSaved()
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as CSV' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(saved[0].name).toBe('orders-history.csv')
+  const lines = saved[0].text.split('\r\n')
+  expect(lines).toHaveLength(622)
+  expect(lines[1]).toMatch(/^orders,620,.*,yes,yes,"branch main; tag audit",known,720,0,4900,5000,/)
+  expect(lines[620]).toMatch(/^orders,1,/)
 })

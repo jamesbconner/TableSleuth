@@ -34,13 +34,13 @@ export function toCsv({ columns, rows }: Pick<Sample, 'columns' | 'rows'>): stri
   )
 }
 
-/** Lets the browser save a text as a file. */
+/** Lets the browser save a text as a file. The name comes without ".csv". */
 export function saveCsv(name: string, text: string) {
   // The mark tells Excel that it is UTF-8.
   const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = name
+  link.download = `${name.replace(/[^\w.-]+/g, '-')}.csv`
   link.click()
   URL.revokeObjectURL(url)
 }

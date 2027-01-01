@@ -1,11 +1,15 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { api } from '@/api/client'
-import type { Inspection, SnapshotPage, Task, Trend } from '@/api/types'
+import { readAll } from '@/api/readAll'
+import type { Inspection, SnapshotPage, TableDetails, Task, Trend } from '@/api/types'
 import { TABLES_KEY } from './useLibrary'
 import { isActive, TASKS_KEY, useLiveTasks } from './useTasks'
 
 const PAGE = 50
+
+/** The most that the server gives at once. */
+const MOST = 500
 
 /**
  * The newest inspection of a table and the newest reading of older versions, kept up to date. When
@@ -88,6 +92,20 @@ export function useSnapshots(id: number) {
       return loaded < last.total ? loaded : undefined
     },
   })
+}
+
+/** Reads every snapshot, also those that the page has not loaded, and the branches and tags. */
+export function useWholeHistory(id: number) {
+  return async () => {
+    const [snapshots, details] = await Promise.all([
+      readAll(
+        (offset) => api.get<SnapshotPage>(`/tables/${id}/snapshots?limit=${MOST}&offset=${offset}`),
+        (page) => page.snapshots,
+      ),
+      api.get<TableDetails | null>(`/tables/${id}/details`),
+    ])
+    return { snapshots, refs: details?.refs ?? null }
+  }
 }
 
 /** The totals of the versions that lead to the current one, oldest first. */
