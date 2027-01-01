@@ -1,6 +1,13 @@
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import type { AwsStatus, Catalog, HiveTable, TablePreview, TableSource } from '@/api/types'
+import type {
+  AwsStatus,
+  Catalog,
+  CatalogTable,
+  HiveTable,
+  TablePreview,
+  TableSource,
+} from '@/api/types'
 
 // Every check calls the user's catalogs, so it only runs when the page opens or on request.
 const ONCE = { staleTime: 60_000, retry: false, refetchOnWindowFocus: false } as const
@@ -35,12 +42,12 @@ export function useNamespaces(catalog: string, parent: string[], enabled: boolea
   return useQuery({ ...namespacesIn(catalog, parent), enabled })
 }
 
-/** The names of the Iceberg tables in a namespace. */
+/** The Iceberg and Delta tables in a namespace. Only Glue can have Delta tables. */
 export function useCatalogTables(catalog: string, namespace: string[]) {
   return useQuery({
     queryKey: ['connections', 'tables', catalog, ...namespace],
     queryFn: () =>
-      api.get<string[]>(
+      api.get<CatalogTable[]>(
         `/catalogs/${encodeURIComponent(catalog)}/tables?${repeated('namespace', namespace)}`,
       ),
     enabled: namespace.length > 0,

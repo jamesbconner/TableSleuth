@@ -25,8 +25,8 @@ from requests import Session
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
-from tablesleuth.schemas.connections import CatalogInfo, CatalogKind, HiveTable
-from tablesleuth.schemas.tables import CatalogSource
+from tablesleuth.schemas.connections import CatalogInfo, CatalogKind, CatalogTable, HiveTable
+from tablesleuth.schemas.tables import CatalogSource, TableFormat
 from tablesleuth.services.connections.errors import ConnectionFailedError, NotFoundError
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.storage import ReadOnlyFileIO, rules
@@ -47,6 +47,8 @@ TABLE_MAY_SET: Final = (
     "client.region",
 )
 READER: Final = "tablesleuth.services.storage.ReadOnlyFileIO"
+# Spark ends a made-up location with this when Hive could not read the table.
+_NOT_THERE: Final = "-__PLACEHOLDER__"
 
 
 def read_catalogs() -> dict[str, Properties]:
@@ -218,15 +220,66 @@ async def list_namespaces(name: str, parent: Sequence[str] = ()) -> list[list[st
     return await call(f"Catalog {name}", work)
 
 
-async def list_tables(name: str, namespace: Sequence[str]) -> list[str]:
-    """List the names of the Iceberg tables in a namespace."""
+def _tables_in_glue(catalog: GlueCatalog, namespace: Sequence[str]) -> list[dict[str, Any]]:
+    """Return everything that Glue has in a namespace, of any kind."""
+    # Glue has no namespaces inside others.
+    database, *inner = namespace
+    try:
+        if inner:
+            raise NoSuchNamespaceError
+        pages = catalog.glue.get_paginator("get_tables").paginate(DatabaseName=database)
+        return [dict(each) for page in pages for each in page["TableList"]]
+    except NoSuchNamespaceError, catalog.glue.exceptions.EntityNotFoundException:
+        raise NotFoundError("There is no such namespace") from None
 
-    def work() -> list[str]:
+
+def _format_in_glue(found: dict[str, Any]) -> TableFormat | None:
+    """Return the format of a table in Glue, or None if it is neither Iceberg nor Delta."""
+    parameters = found.get("Parameters", {})
+    kind = parameters.get("table_type", "").lower()
+    # First, because a Delta table can also be registered as Iceberg, for other readers.
+    if kind == "iceberg":
+        return "iceberg"
+    # Engines write one of these, or both.
+    provider = parameters.get("spark.sql.sources.provider", "").lower()
+    return "delta" if "delta" in (kind, provider) else None
+
+
+def delta_location(catalog: Catalog, table: CatalogSource) -> str | None:
+    """Return where a Delta table is, or None if the catalog doesn't have it as one.
+
+    Only Glue has Delta tables. The catalog must have a table with this name.
+    """
+    if not isinstance(catalog, GlueCatalog):
+        return None
+    found = dict(catalog.glue.get_table(DatabaseName=table.namespace[0], Name=table.table)["Table"])
+    if _format_in_glue(found) != "delta":
+        return None
+    storage = found.get("StorageDescriptor", {})
+    location = storage.get("Location") or ""
+    if not location or location.endswith(_NOT_THERE):
+        location = storage.get("SerdeInfo", {}).get("Parameters", {}).get("path") or ""
+    if not location:
+        raise NotFoundError("The catalog doesn't say where this table is")
+    return str(location)
+
+
+async def list_tables(name: str, namespace: Sequence[str]) -> list[CatalogTable]:
+    """List the Iceberg and Delta tables in a namespace. Only Glue can have Delta tables."""
+
+    def work() -> list[CatalogTable]:
         with open_catalog(name) as catalog:
+            if isinstance(catalog, GlueCatalog):
+                formats = [
+                    (each["Name"], _format_in_glue(each))
+                    for each in _tables_in_glue(catalog, namespace)
+                ]
+                return [CatalogTable(name=n, format=kind) for n, kind in sorted(formats) if kind]
             try:
-                return sorted(each[-1] for each in catalog.list_tables(tuple(namespace)))
+                names = sorted(each[-1] for each in catalog.list_tables(tuple(namespace)))
             except NoSuchNamespaceError:
                 raise NotFoundError("There is no such namespace") from None
+            return [CatalogTable(name=each, format="iceberg") for each in names]
 
     return await call(f"Catalog {name}", work)
 
@@ -280,11 +333,7 @@ async def list_hive_tables(name: str, namespace: Sequence[str]) -> list[HiveTabl
         with open_catalog(name) as catalog:
             if not isinstance(catalog, GlueCatalog):
                 return []
-            pages = catalog.glue.get_paginator("get_tables").paginate(DatabaseName=namespace[0])
-            try:
-                tables = [_hive_table(dict(each)) for page in pages for each in page["TableList"]]
-            except catalog.glue.exceptions.EntityNotFoundException:
-                raise NotFoundError("There is no such namespace") from None
+            tables = [_hive_table(each) for each in _tables_in_glue(catalog, namespace)]
         return sorted((each for each in tables if each), key=lambda each: each.name)
 
     return await call(f"Catalog {name}", work)

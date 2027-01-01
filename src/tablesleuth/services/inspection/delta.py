@@ -18,7 +18,6 @@ from tablesleuth.services.inspection.facts import (
     VersionFacts,
     without_secrets,
 )
-from tablesleuth.services.storage.aws import delta_options
 from tablesleuth.services.tables import OpenDelta, count_delta, read_commit
 
 # The last characters of a deletion vector's name are the id of its file.
@@ -105,9 +104,7 @@ class VersionReader:
         """Return the totals and schema of a version that the log says is readable."""
         table = self._table
         if table is None or table.version() != version - 1:
-            location = self._delta.location
-            options = delta_options(location)
-            table = DeltaTable(location, version=version, storage_options=options)
+            table = self._delta.at(version)
         else:
             table.load_as_version(version)
         self._table = table
@@ -153,8 +150,7 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
         raise NotFoundError("The table's log no longer has what it takes to read this version")
     table = delta.table
     if version != table.version():
-        options = delta_options(delta.location)
-        table = DeltaTable(delta.location, version=version, storage_options=options)
+        table = delta.at(version)
     actions = pa.table(table.get_add_actions())
     # Without the limits of every column, which take most of the memory in a large table.
     actions = actions.select([name for name in actions.column_names if name in _LISTED])

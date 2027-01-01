@@ -5,6 +5,8 @@ type Schemas = components['schemas']
 
 export type AwsStatus = Schemas['AwsStatus']
 export type Catalog = Schemas['CatalogInfo']
+export type CatalogTable = Schemas['CatalogTable']
+export type TableFormat = CatalogTable['format']
 export type Dashboard = Schemas['DashboardInfo']
 export type Limit = Schemas['LimitInfo']
 export type Finding = Schemas['FindingInfo']

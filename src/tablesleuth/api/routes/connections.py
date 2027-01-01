@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from tablesleuth.api.errors import http_error
-from tablesleuth.schemas.connections import AwsStatus, CatalogInfo, HiveTable
+from tablesleuth.schemas.connections import AwsStatus, CatalogInfo, CatalogTable, HiveTable
 from tablesleuth.services import connections
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 
@@ -39,8 +39,10 @@ async def list_namespaces(
 
 
 @router.get("/catalogs/{name}/tables")
-async def list_tables(name: str, namespace: Annotated[list[str], Query(min_length=1)]) -> list[str]:
-    """List the names of the Iceberg tables in a namespace."""
+async def list_tables(
+    name: str, namespace: Annotated[list[str], Query(min_length=1)]
+) -> list[CatalogTable]:
+    """List the Iceberg and Delta tables in a namespace. Only Glue can have Delta tables."""
     try:
         return await connections.list_tables(name, namespace)
     except (ConnectionFailedError, NotFoundError) as exc:

@@ -77,21 +77,38 @@ async def test_without_a_file_there_are_no_catalogs(monkeypatch):
     assert await connections.list_catalogs() == []
 
 
-async def test_glue_lists_only_iceberg_tables(catalog_file, aws_keys):
+async def test_glue_lists_iceberg_and_delta_tables(catalog_file, aws_keys):
     catalog_file(GLUE)
     with mock_aws():
         glue = boto3.client("glue", region_name="us-east-1")
         for database in ("sales", "empty"):
             glue.create_database(DatabaseInput={"Name": database})
-        for table, kind in (("orders", "ICEBERG"), ("old", "HIVE"), ("items", "iceberg")):
+        provider = "spark.sql.sources.provider"
+        for table, parameters in {
+            "orders": {"table_type": "ICEBERG"},
+            "old": {"table_type": "HIVE"},
+            "items": {"table_type": "iceberg"},
+            "from_athena": {"table_type": "DELTA"},
+            "from_spark": {provider: "delta"},
+            "for_both": {"table_type": "ICEBERG", provider: "delta"},
+            "files": {provider: "parquet"},
+        }.items():
             glue.create_table(
-                DatabaseName="sales", TableInput={"Name": table, "Parameters": {"table_type": kind}}
+                DatabaseName="sales", TableInput={"Name": table, "Parameters": parameters}
             )
         assert await connections.list_namespaces("lake") == [["empty"], ["sales"]]
-        assert await connections.list_tables("lake", ["sales"]) == ["items", "orders"]
+        found = await connections.list_tables("lake", ["sales"])
+        assert [(each.name, each.format) for each in found] == [
+            ("for_both", "iceberg"),
+            ("from_athena", "delta"),
+            ("from_spark", "delta"),
+            ("items", "iceberg"),
+            ("orders", "iceberg"),
+        ]
         assert await connections.list_tables("lake", ["empty"]) == []
-        with pytest.raises(NotFoundError):
-            await connections.list_tables("lake", ["missing"])
+        for namespace in (["missing"], ["sales", "inner"]):
+            with pytest.raises(NotFoundError):
+                await connections.list_tables("lake", namespace)
 
 
 async def test_glue_lists_folders_of_parquet_files(catalog_file, aws_keys):

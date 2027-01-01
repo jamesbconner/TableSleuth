@@ -11,7 +11,7 @@ from typing import Final
 import botocore.session
 from botocore.config import Config
 from pyarrow.fs import resolve_s3_region
-from pyiceberg.typedef import Properties
+from pyiceberg.typedef import EMPTY_DICT, Properties
 
 CONNECT_SECONDS: Final = 5
 READ_SECONDS: Final = 15
@@ -73,8 +73,13 @@ def bucket_region(bucket: str) -> str:
     return str(resolve_s3_region(bucket))
 
 
-def delta_options(location: str) -> dict[str, str]:
-    """Return the settings with which delta-rs reads a location. Empty for local folders."""
+def delta_options(location: str, properties: Properties = EMPTY_DICT) -> dict[str, str]:
+    """Return the settings with which delta-rs reads a location. Empty for local folders.
+
+    Args:
+        location: The table's folder, after checking that it may be read.
+        properties: The settings for S3 of its catalog, if it is from one.
+    """
     if not location.startswith("s3://"):
         return {}
     options = {
@@ -83,9 +88,8 @@ def delta_options(location: str) -> dict[str, str]:
         "timeout": f"{READ_SECONDS}s",
         "max_retries": "1",
     }
-    if credentials := aws_session().get_credentials():
-        keys = credentials.get_frozen_credentials()
-        options |= {"AWS_ACCESS_KEY_ID": keys.access_key, "AWS_SECRET_ACCESS_KEY": keys.secret_key}
-        if keys.token:
-            options["AWS_SESSION_TOKEN"] = keys.token
+    given = {**s3_defaults(properties), **without_empty(properties)}
+    for name in ("access-key-id", "secret-access-key", "session-token"):
+        if value := given.get(f"s3.{name}") or given.get(f"client.{name}"):
+            options[f"AWS_{name.replace('-', '_').upper()}"] = str(value)
     return options

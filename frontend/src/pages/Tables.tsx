@@ -10,10 +10,10 @@ import { useTables } from '@/hooks/useLibrary'
 import { useLostCatalogs } from '@/hooks/useLostCatalogs'
 import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { formatBytes, formatCount } from '@/utils/format'
+import { FORMATS } from '@/utils/formats'
 import { sourceAddress, sourceLabel } from '@/utils/source'
 import { PageHeading } from '@/components/ui/PageHeading'
 
-const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
 const NUMBER = 'px-4 py-3 text-right tabular-nums whitespace-nowrap'
 
 function matches({ name, source, report }: LibraryTable, filter: string): boolean {

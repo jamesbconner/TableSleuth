@@ -82,6 +82,9 @@ opened for reading only.
 
 Don't put AWS keys in this file. Temporary ones expire there unnoticed.
 
+Glue can have Iceberg and Delta tables, and both are listed. A Delta table counts as one when its table
+property `spark.sql.sources.provider` or `table_type` is `delta`. Spark and Athena set them.
+
 Hive tables in Glue have no history to inspect, but their Parquet files can be opened.
 
 ## The SQL page

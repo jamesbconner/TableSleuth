@@ -277,7 +277,7 @@ export interface paths {
         };
         /**
          * List Tables
-         * @description List the names of the Iceberg tables in a namespace.
+         * @description List the Iceberg and Delta tables in a namespace. Only Glue can have Delta tables.
          */
         get: operations["list_tables_api_catalogs__name__tables_get"];
         put?: never;
@@ -1026,6 +1026,19 @@ export interface components {
             namespace: string[];
             /** Table */
             table: string;
+        };
+        /**
+         * CatalogTable
+         * @description A table in a catalog that can be added to the library.
+         */
+        CatalogTable: {
+            /** Name */
+            name: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "iceberg" | "delta";
         };
         /**
          * ChangeGroup
@@ -3495,7 +3508,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string[];
+                    "application/json": components["schemas"]["CatalogTable"][];
                 };
             };
             /** @description Validation Error */

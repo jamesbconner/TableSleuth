@@ -19,7 +19,12 @@ def scan_table(table: Table | OpenDelta, snapshot_id: str) -> Scan:
     """Return how to read one version of a table."""
     version = int(snapshot_id)
     if isinstance(table, OpenDelta):
-        return Scan("delta_scan(?, version = ?)", [table.location, version], table.location)
+        return Scan(
+            "delta_scan(?, version = ?)",
+            [table.location, version],
+            table.location,
+            table.properties,
+        )
     location = rules().resolve(table.metadata_location)
     if location.startswith("s3://"):
         return Scan(

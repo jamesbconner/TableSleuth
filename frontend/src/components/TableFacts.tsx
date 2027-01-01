@@ -3,9 +3,8 @@ import type { ReactNode } from 'react'
 import type { LibraryTable, TableSource } from '@/api/types'
 import { Fact } from '@/components/ui/Fact'
 import { formatBytes, formatCount } from '@/utils/format'
+import { FORMATS } from '@/utils/formats'
 import { sourceAddress } from '@/utils/source'
-
-const FORMATS = { iceberg: 'Iceberg', delta: 'Delta' }
 
 interface Props {
   report: LibraryTable['report']

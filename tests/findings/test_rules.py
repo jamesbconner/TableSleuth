@@ -210,6 +210,9 @@ def test_commands_quote_names():
     )
     path = PathSource(kind="path", path="s3://lake/a`; DROP TABLE x")
     assert commands_for(path, "delta").compact == "OPTIMIZE delta.`s3://lake/a``; DROP TABLE x`"
+    # Spark's own catalog has the Delta tables, whatever the user calls the connection to it.
+    assert commands_for(strange, "delta").vacuum == "VACUUM `a.b`.`it's ``x```"
+    assert commands_for(strange, "delta").expire is None
 
 
 def test_no_commands_for_a_name_that_hides_something():

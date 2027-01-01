@@ -21,10 +21,11 @@ from pyiceberg.exceptions import (
     ValidationError,
 )
 from pyiceberg.table import Table
+from pyiceberg.typedef import Properties
 
 from tablesleuth.schemas.tables import CatalogSource, PathSource, TableFormat, TableReport
 from tablesleuth.services.connections import NotFoundError
-from tablesleuth.services.connections.catalogs import open_catalog
+from tablesleuth.services.connections.catalogs import delta_location, open_catalog, properties_of
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.storage import rules
 from tablesleuth.services.tables.delta_log import read_commit
@@ -260,6 +261,18 @@ def _examine[T: (Table, OpenDelta)](
     return OpenTable(report, None if report.result == "unreadable" else table)
 
 
+def _open_registered_delta(place: str, properties: Properties) -> OpenTable:
+    location = rules().resolve(place).rstrip("/")
+    try:
+        kind = find_format(location, properties)
+    except NotFoundError:
+        kind = None
+    # Otherwise a folder that was deleted would look like a damaged table.
+    if kind != "delta":
+        raise NotFoundError("There is no Delta table where the catalog says")
+    return _examine("delta", lambda: open_delta(location, properties), report_delta)
+
+
 def _open_in_catalog(source: CatalogSource) -> OpenTable:
     with open_catalog(source.catalog) as catalog:
         try:
@@ -270,9 +283,12 @@ def _open_in_catalog(source: CatalogSource) -> OpenTable:
             )
         # The second one is a table that Glue doesn't mark as Iceberg.
         except NoSuchIcebergTableError, NoSuchPropertyException:
-            raise NotFoundError("This is not an Iceberg table") from None
+            location = delta_location(catalog, source)
         except NoSuchTableError:
             raise NotFoundError("There is no such table") from None
+    if location is None:
+        raise NotFoundError("This is not an Iceberg or Delta table")
+    return _open_registered_delta(location, properties_of(source.catalog)[1])
 
 
 def _open_at_path(source: PathSource) -> OpenTable:

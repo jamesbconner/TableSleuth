@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tablesleuth.main import app
+from tablesleuth.schemas.connections import CatalogTable
 from tablesleuth.services import connections
 
 
@@ -27,9 +28,9 @@ def _returns(monkeypatch, name, result):
 
 
 def test_names_reach_the_service_unchanged(client, monkeypatch):
-    calls = _returns(monkeypatch, "list_tables", ["t"])
+    calls = _returns(monkeypatch, "list_tables", [CatalogTable(name="t", format="delta")])
     response = client.get("/api/catalogs/my%20lake/tables?namespace=a.b&namespace=c")
-    assert response.json() == ["t"]
+    assert response.json() == [{"name": "t", "format": "delta"}]
     assert calls == [("my lake", ["a.b", "c"])]
     assert client.get("/api/catalogs/x/tables").status_code == 422
 
