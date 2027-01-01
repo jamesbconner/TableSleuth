@@ -105,4 +105,18 @@ class ParquetFolder(BaseModel):
     entries: list[FolderEntry] = Field(description="The first 1,000, folders first")
 
 
-ParquetPlace = Annotated[ParquetFile | ParquetFolder, Field(discriminator="kind")]
+class ParquetFiles(BaseModel):
+    """The Parquet files in a folder, and in all folders in it. They are known by their names."""
+
+    kind: Literal["files"]
+    path: str
+    table: TableFormat | None = Field(
+        description="Set when the folder is a table, whose own log says which files count"
+    )
+    complete: bool = Field(description="Whether these are all files. Looking has limits")
+    bytes: int = Field(description="Of the files in this list")
+    others: int = Field(description="Files found whose names are not those of Parquet files")
+    entries: list[FolderEntry] = Field(description="Up to 1,000. Names start below the folder")
+
+
+ParquetPlace = Annotated[ParquetFile | ParquetFolder | ParquetFiles, Field(discriminator="kind")]

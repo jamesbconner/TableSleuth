@@ -4,7 +4,13 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
-import type { HiveTable, ParquetColumn, ParquetFile, ParquetFolder } from '@/api/types'
+import type {
+  HiveTable,
+  ParquetColumn,
+  ParquetFile,
+  ParquetFiles as FilesBelow,
+  ParquetFolder,
+} from '@/api/types'
 import AddTable from '@/pages/AddTable'
 import ParquetFiles from '@/pages/ParquetFiles'
 
@@ -69,8 +75,23 @@ const FOLDER: ParquetFolder = {
   ],
 }
 
+const FILES: FilesBelow = {
+  kind: 'files',
+  path: 's3://lake/t',
+  table: null,
+  complete: true,
+  bytes: 2400,
+  others: 0,
+  entries: ['a.parquet', 'day=1 a/b.parquet'].map((name) => ({
+    name,
+    path: `s3://lake/t/${name}`,
+    bytes: 1200,
+    changed_at: '2026-12-30T12:00:00Z',
+  })),
+}
+
 let asked: Record<string, string>[]
-let answer: ParquetFile | ParquetFolder
+let answer: ParquetFile | ParquetFolder | FilesBelow
 
 const server = setupServer(
   http.get('/api/parquet', ({ request }) => {
@@ -110,7 +131,7 @@ test('a path is opened from the form', async () => {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: ' s3://lake/t/a.parquet ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Open' }))
   await screen.findByText('spark')
-  expect(asked).toEqual([{ path: 's3://lake/t/a.parquet' }])
+  expect(asked).toEqual([{ path: 's3://lake/t/a.parquet', deep: 'true' }])
   expect(router.state.location.search).toBe('?path=s3%3A%2F%2Flake%2Ft%2Fa.parquet')
 })
 
@@ -137,7 +158,12 @@ test('the columns of one row group can be chosen', async () => {
   const choice = await screen.findByRole('combobox', { name: 'Row group' })
   fireEvent.change(choice, { target: { value: '1' } })
   await waitFor(() =>
-    expect(asked).toContainEqual({ path: 's3://lake/t/a.parquet', table: '7', row_group: '1' }),
+    expect(asked).toContainEqual({
+      path: 's3://lake/t/a.parquet',
+      table: '7',
+      row_group: '1',
+      deep: 'true',
+    }),
   )
   expect(router.state.location.search).toContain('row_group=1')
   expect(screen.getByRole('link', { name: 'Back to the table' })).toHaveAttribute(
@@ -148,21 +174,57 @@ test('the columns of one row group can be chosen', async () => {
 
 test('a folder leads to what is in it, with the same settings', async () => {
   answer = FOLDER
-  show('/parquet?path=s3://lake/t&catalog=lake')
+  show('/parquet?path=s3://lake/t&catalog=lake&view=folder')
   expect(await screen.findByText(/1 folder, 1 file with 1.2 KB, and 2 not shown/)).toBeVisible()
   const rows = within(screen.getByRole('table'))
   expect(rows.getByRole('link', { name: 'day=1 a/' })).toHaveAttribute(
     'href',
-    '/parquet?path=s3%3A%2F%2Flake%2Ft%2Fday%3D1+a&catalog=lake',
+    '/parquet?path=s3%3A%2F%2Flake%2Ft%2Fday%3D1+a&catalog=lake&view=folder',
   )
   expect(screen.getByRole('link', { name: 'Open the folder it is in' })).toHaveAttribute(
     'href',
-    '/parquet?path=s3%3A%2F%2Flake&catalog=lake',
+    '/parquet?path=s3%3A%2F%2Flake&catalog=lake&view=folder',
   )
   answer = FILE
   fireEvent.click(rows.getByRole('link', { name: 'a.parquet' }))
   await screen.findByText('spark')
   expect(asked).toContainEqual({ path: 's3://lake/t/a.parquet', catalog: 'lake' })
+})
+
+test('all files below a folder are listed, and lead back to the list', async () => {
+  answer = FILES
+  const router = show('/parquet?path=s3://lake/t&catalog=lake')
+  expect(await screen.findByText(/2 Parquet files with 2.4 KB in this folder/)).toBeVisible()
+  expect(asked).toEqual([{ path: 's3://lake/t', catalog: 'lake', deep: 'true' }])
+  expect(screen.queryByText(/too large/)).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'All files below' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+
+  answer = FILE
+  fireEvent.click(screen.getByRole('link', { name: 'day=1 a/b.parquet' }))
+  await screen.findByText('spark')
+  expect(asked[1]).toEqual({ path: 's3://lake/t/day=1 a/b.parquet', catalog: 'lake', deep: 'true' })
+  answer = FILES
+  fireEvent.click(screen.getByRole('link', { name: 'Back to the list' }))
+  expect(await screen.findByText(/2 Parquet files/)).toBeVisible()
+  expect(router.state.location.search).toBe('?path=s3%3A%2F%2Flake%2Ft&catalog=lake')
+
+  answer = FOLDER
+  fireEvent.click(screen.getByRole('link', { name: 'Folder by folder' }))
+  expect(await screen.findByText(/1 folder, 1 file/)).toBeVisible()
+  expect(asked[asked.length - 1]).toEqual({ path: 's3://lake/t', catalog: 'lake' })
+})
+
+test('a list that is not complete says so', async () => {
+  answer = { ...FILES, complete: false, others: 1, table: 'iceberg' }
+  show('/parquet?path=s3://lake/t')
+  expect(await screen.findByText(/The first 2 Parquet files with 2.4 KB\./)).toHaveTextContent(
+    '1 other file has a name that doesn’t end in .parquet, .parq or .pq.',
+  )
+  expect(screen.getByText(/too large to show all of it/)).toBeInTheDocument()
+  expect(screen.getByText(/looks like the folder of an Iceberg table/)).toBeInTheDocument()
 })
 
 test('the folder of a table is not taken for a plain one', async () => {

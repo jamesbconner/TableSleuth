@@ -64,12 +64,12 @@ async def test_a_file_is_read_as_its_table_is(client, sessions, table_ids, monke
         )
         await session.commit()
 
-    for query in ({"table": table_ids[1], "row_group": 2}, {"catalog": "x"}):
+    for query in ({"table": table_ids[1], "row_group": 2}, {"catalog": "x", "deep": True}):
         response = await client.get("/api/parquet", params={"path": "s3://a", **query})
         assert (response.status_code, response.json()) == (404, {"detail": "why"})
     assert calls[0][:3] == ("s3://a", 2, None)
     assert calls[0][3].model_dump() == source
-    assert calls[1] == ("s3://a", None, "x", None)
+    assert calls[1] == ("s3://a", None, "x", None, True)
 
     assert (await client.get("/api/parquet?path=x&table=99")).status_code == 404
     assert (await client.get("/api/parquet?path=")).status_code == 422

@@ -4,9 +4,16 @@ export interface Owner {
   table?: string
 }
 
+interface Way {
+  /** Shows a folder with what is directly in it, instead of all files further down. */
+  view?: 'folder'
+  /** The folder whose list this file was chosen from. */
+  under?: string
+}
+
 /** The page that shows a Parquet file or a folder. */
-export function parquetLink(path: string, owner: Owner = {}): string {
-  const given = Object.entries({ path, ...owner }).filter(([, value]) => value)
+export function parquetLink(path: string, owner: Owner = {}, way: Way = {}): string {
+  const given = Object.entries({ path, ...owner, ...way }).filter(([, value]) => value)
   return `/parquet?${new URLSearchParams(given)}`
 }
 

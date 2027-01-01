@@ -112,7 +112,11 @@ that was checked.
 
 ## Parquet files
 
-**Parquet** opens a file or folder by its path. A table's files open from its Files page. It shows row
+**Parquet** opens a file or folder by its path. For a folder it lists the Parquet files in it and in all
+folders further down, by their names: those that end in `.parquet`, `.parq` or `.pq`. It stops at 1,000 files
+or after 15 seconds, and says so. **Folder by folder** shows one level at a time, with every kind of file.
+
+A table's files open from its Files page. For a file, the page shows row
 groups and, for each column, its type, limits, nulls, size, compression and encodings. It also shows
 page indexes, bloom filters, and which parts of the file can be skipped when you look for a value.
 
