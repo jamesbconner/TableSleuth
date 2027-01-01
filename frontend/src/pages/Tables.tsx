@@ -1,10 +1,10 @@
 import { useSearchParams } from 'react-router'
 import type { LibraryTable, TableSource } from '@/api/types'
+import { LostCatalogs } from '@/components/LostCatalogs'
 import { ResultBadge } from '@/components/ResultBadge'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { ButtonLink } from '@/components/ui/Button'
-import { Notice } from '@/components/ui/Notice'
 import { useCatalogs } from '@/hooks/useConnections'
 import { useTables } from '@/hooks/useLibrary'
 import { useLostCatalogs } from '@/hooks/useLostCatalogs'
@@ -41,20 +41,6 @@ function Catalog({ source, isLost }: { source: TableSource; isLost: boolean }) {
         </span>
       )}
     </>
-  )
-}
-
-function LostCatalogs({ tables, catalogs }: ReturnType<typeof useLostCatalogs>) {
-  if (tables.length === 0) return null
-  const one = tables.length === 1
-  return (
-    <Notice>
-      {one ? '1 table names a catalog' : `${formatCount(tables.length)} tables name catalogs`} that
-      your configuration no longer has: {catalogs.join(', ')}. {one ? 'It' : 'They'} can’t be read
-      again until .pyiceberg.yaml uses {catalogs.length === 1 ? 'this name' : 'these names'}. What
-      earlier inspections found is still here, and would be lost if you remove{' '}
-      {one ? 'the table' : 'the tables'}.
-    </Notice>
   )
 }
 
@@ -105,7 +91,7 @@ export default function Tables() {
 
       {tables && tables.length > 0 && (
         <>
-          <LostCatalogs {...lost} />
+          <LostCatalogs tables={tables} />
           <Input
             type="search"
             aria-label="Filter tables"

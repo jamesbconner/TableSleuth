@@ -8,6 +8,7 @@ import { Files } from '@/components/Files'
 import { Findings } from '@/components/Findings'
 import { History } from '@/components/History'
 import { InspectionStatus } from '@/components/InspectionStatus'
+import { LostCatalogs } from '@/components/LostCatalogs'
 import { Maintenance } from '@/components/Maintenance'
 import { ResultBadge } from '@/components/ResultBadge'
 import { Profile } from '@/components/Profile'
@@ -233,7 +234,6 @@ function Detail({ table }: { table: LibraryTable }) {
   const inspect = useInspect(table.id)
   const inspecting = inspect.isPending || (!!tasks.inspection && isActive(tasks.inspection))
   const { section } = useParams()
-  const { catalogs: lost } = useLostCatalogs([table])
   const { button: renameButton, close: closeRename } = useReturnFocus()
   const { button: removeButton, close: closeRemove } = useReturnFocus()
 
@@ -272,13 +272,7 @@ function Detail({ table }: { table: LibraryTable }) {
       {open === 'remove' && (
         <RemoveQuestion id={table.id} onDone={() => closeRemove(() => setOpen(null))} />
       )}
-      {lost.length > 0 && (
-        <Notice>
-          The catalog {lost[0]} is no longer configured, so this table can’t be read again until
-          .pyiceberg.yaml uses this name. What earlier inspections found is still here, and would be
-          lost if you remove the table.
-        </Notice>
-      )}
+      <LostCatalogs tables={[table]} />
       <InspectionStatus table={table} task={tasks.inspection} last={last} />
       <TableTabs id={table.id} />
       <Section table={table} tasks={tasks} last={last} inspecting={inspecting} />

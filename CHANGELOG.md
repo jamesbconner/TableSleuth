@@ -12,7 +12,8 @@ All notable changes to this project will be documented in this file.
 - Every kind of task writes its steps, what it found and how long it took to its log (#125)
 - Links to the project on GitHub, TableSleuth.com and the API documentation on every page (#126, #127)
 - The Tables page shows each catalog with its kind, also on a small screen. It says which tables name a
-  catalog that `.pyiceberg.yaml` no longer has, for example because it was renamed (#131)
+  catalog that `.pyiceberg.yaml` no longer has, for example because it was renamed, and can move them to the
+  new name. Everything known about them is kept (#131)
 
 ### Changed
 

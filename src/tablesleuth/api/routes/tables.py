@@ -30,11 +30,11 @@ from tablesleuth.schemas.inspections import (
     Trend,
     TrendPoint,
 )
-from tablesleuth.schemas.tables import LibraryTable, TableChanges, TableSource
+from tablesleuth.schemas.tables import CatalogChoice, LibraryTable, TableChanges, TableSource
 from tablesleuth.schemas.task import TaskSummary
 from tablesleuth.services import inspection, library
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
-from tablesleuth.services.library import AlreadyAddedError
+from tablesleuth.services.library import AlreadyAddedError, DifferentTableError
 from tablesleuth.services.tasks import QueueUnavailableError
 
 router = APIRouter(prefix="/tables", tags=["tables"])
@@ -279,6 +279,17 @@ async def rename_table(session: Session, table_id: int, changes: TableChanges) -
     try:
         return await library.rename_table(session, table_id, changes.name)
     except NotFoundError as exc:
+        raise http_error(exc) from None
+
+
+@router.put("/{table_id}/catalog", response_model=LibraryTable)
+async def move_table(session: Session, table_id: int, choice: CatalogChoice) -> TrackedTable:
+    """Read a table from another catalog, if that has the same table. Its history is kept."""
+    try:
+        return await library.move_table(session, table_id, choice.catalog)
+    except (AlreadyAddedError, DifferentTableError) as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except (ConnectionFailedError, NotFoundError) as exc:
         raise http_error(exc) from None
 
 

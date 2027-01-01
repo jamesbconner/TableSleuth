@@ -31,16 +31,15 @@ export function useAddTable() {
   return useTableChange((source: TableSource) => api.post<LibraryTable>('/tables', source))
 }
 
-interface Failure {
-  source: TableSource
+interface Failure<T> {
+  item: T
   message: string
 }
 
-/** Adds tables one after the other, so that a big namespace doesn't flood its catalog. */
-export function useAddTables() {
-  const { mutateAsync: add } = useAddTable()
+/** Does something with each table, one after the other, so that many don't flood a catalog. */
+function useOneByOne<T>(work: (item: T) => Promise<unknown>) {
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null)
-  const [failures, setFailures] = useState<Failure[]>([])
+  const [failures, setFailures] = useState<Failure<T>[]>([])
   const stopped = useRef(false)
 
   // Leaving the page stops it too.
@@ -51,19 +50,17 @@ export function useAddTables() {
     [],
   )
 
-  async function start(sources: TableSource[]) {
+  async function start(items: T[]) {
     stopped.current = false
     setFailures([])
-    for (const [index, source] of sources.entries()) {
+    for (const [index, item] of items.entries()) {
       if (stopped.current) break
-      setProgress({ current: index + 1, total: sources.length })
+      setProgress({ current: index + 1, total: items.length })
       try {
-        await add(source)
+        await work(item)
       } catch (error) {
-        // 409: it is in the library already, which is what was asked for.
-        if (error instanceof ApiError && error.status === 409) continue
         const message = error instanceof Error ? error.message : 'Unknown error'
-        setFailures((earlier) => [...earlier, { source, message }])
+        setFailures((earlier) => [...earlier, { item, message }])
       }
     }
     setProgress(null)
@@ -74,6 +71,27 @@ export function useAddTables() {
   }
 
   return { progress, failures, start, stop }
+}
+
+export function useAddTables() {
+  const { mutateAsync: add } = useAddTable()
+  return useOneByOne(async (source: TableSource) => {
+    try {
+      await add(source)
+    } catch (error) {
+      // 409: it is in the library already, which is what was asked for.
+      if (!(error instanceof ApiError && error.status === 409)) throw error
+    }
+  })
+}
+
+/** Reads tables from another catalog, if that has the same ones. Everything known is kept. */
+export function useMoveTables() {
+  const { mutateAsync: move } = useTableChange(
+    ({ table, catalog }: { table: LibraryTable; catalog: string }) =>
+      api.put<LibraryTable>(`/tables/${table.id}/catalog`, { catalog }),
+  )
+  return useOneByOne(move)
 }
 
 /** How AWS's maintenance is going, for a table in S3 Tables. */

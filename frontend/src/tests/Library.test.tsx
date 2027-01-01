@@ -110,6 +110,7 @@ function show(address: string) {
 }
 
 test('the list shows what is known, and the filter goes in the address', async () => {
+  server.use(http.get('/api/catalogs', () => HttpResponse.json([{ name: 'lake', kind: 'glue' }])))
   library = [
     table(),
     table({
@@ -147,7 +148,7 @@ test('the list shows each catalog with its kind', async () => {
   expect(screen.getByRole('columnheader', { name: 'Catalog' })).toBeInTheDocument()
   expect(screen.getByText('Local path')).toBeInTheDocument()
   expect(screen.queryByText(/No longer configured/)).not.toBeInTheDocument()
-  expect(screen.queryByText(/your configuration no longer has/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/no longer has/)).not.toBeInTheDocument()
 })
 
 test('a catalog that was renamed is noticed', async () => {
@@ -160,14 +161,81 @@ test('a catalog that was renamed is noticed', async () => {
     table({ id: 4, name: 'four', source: { kind: 'path', path: '/data/x' } }),
   ]
   const router = show('/tables')
-  expect(await screen.findByText(/2 tables name catalogs/)).toHaveTextContent(
-    'no longer has: lake. They can’t be read again until .pyiceberg.yaml uses this name.',
+  expect(await screen.findByText(/2 tables can’t be read/)).toHaveTextContent(
+    'because .pyiceberg.yaml no longer has lake. If the catalog only got another name',
   )
   expect(screen.getAllByText('No longer configured')).toHaveLength(2)
+  expect(screen.getAllByText('Can’t be opened')).toHaveLength(2)
   await act(() => router.navigate('/tables/1'))
-  expect(await screen.findByText(/The catalog lake is no longer configured/)).toBeInTheDocument()
+  expect(await screen.findByText(/1 table can’t be read/)).toBeInTheDocument()
   // Once is enough.
   expect(screen.queryByText(/The table could not be opened/)).not.toBeInTheDocument()
+})
+
+test('tables move to the new name of their catalog, unless they are others', async () => {
+  const asked: unknown[] = []
+  server.use(
+    http.get('/api/catalogs', () =>
+      HttpResponse.json([
+        { name: 'new', kind: 'glue' },
+        { name: 'odd', kind: 'unsupported' },
+      ]),
+    ),
+    http.put('/api/tables/:id/catalog', async ({ params, request }) => {
+      const { catalog } = (await request.json()) as { catalog: string }
+      asked.push([params.id, catalog])
+      if (params.id === '2') {
+        const detail = 'new has another table under this name'
+        return HttpResponse.json({ detail }, { status: 409 })
+      }
+      const moved = { ...source('orders'), catalog }
+      library = library.map((each) => (each.id === 1 ? { ...each, source: moved } : each))
+      return HttpResponse.json(library[0])
+    }),
+  )
+  const elsewhere: TableSource = { kind: 'catalog', catalog: 'old', namespace: ['a'], table: 'b' }
+  library = [
+    table(),
+    table({ id: 2, name: 'two' }),
+    table({ id: 3, name: 'three', source: elsewhere }),
+  ]
+  show('/tables')
+  const choice = await screen.findByLabelText('New catalog for the tables of lake')
+  expect(within(choice).queryByText(/odd/)).not.toBeInTheDocument()
+  const move = screen.getByRole('button', { name: 'Move 2 tables' })
+  expect(move).toBeDisabled()
+  fireEvent.change(choice, { target: { value: 'new' } })
+  fireEvent.click(move)
+
+  expect(await screen.findByText(/two was not moved/)).toHaveTextContent(
+    'two was not moved: new has another table under this name.',
+  )
+  expect(asked).toEqual([
+    ['1', 'new'],
+    ['2', 'new'],
+  ])
+  // The other catalog is not touched, and the table that moved is no longer listed.
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: 'Move 1 table' })).toHaveLength(2),
+  )
+  expect(await screen.findByText('AWS Glue')).toBeInTheDocument()
+})
+
+test('a table moves from its own page', async () => {
+  server.use(
+    http.get('/api/catalogs', () => HttpResponse.json([{ name: 'new', kind: 'glue' }])),
+    http.put('/api/tables/1/catalog', () => {
+      library = [table({ source: { ...source('orders'), catalog: 'new' } as TableSource })]
+      return HttpResponse.json(library[0])
+    }),
+  )
+  show('/tables/1')
+  fireEvent.change(await screen.findByLabelText('New catalog for the tables of lake'), {
+    target: { value: 'new' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Move 1 table' }))
+  expect(await screen.findByText('new / sales / orders')).toBeInTheDocument()
+  expect(screen.queryByText(/can’t be read/)).not.toBeInTheDocument()
 })
 
 test('nothing is said about catalogs when they can not be listed', async () => {

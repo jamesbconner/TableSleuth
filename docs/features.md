@@ -20,8 +20,9 @@ Then it is inspected in the background. **Inspect** does that again whenever you
 inspections by a schedule.
 
 A table is remembered by the name of its catalog in `.pyiceberg.yaml`. When that name is changed or removed,
-the **Tables** page and the table's own page say so, and the table can't be read until the name is back.
-What earlier inspections found stays.
+the **Tables** page and the table's own page say so. Choose the catalog's new name there to move its tables. A
+table only moves when the catalog has the same one: its id has to match, or its location when it has no id.
+Everything known about it stays.
 
 ## Dashboard
 
