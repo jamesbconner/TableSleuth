@@ -6,44 +6,18 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.5] - 2027-01-01
 
+This also has everything from 1.0.1 to 1.0.4, which were not released.
+
 ### Added
 
 - **Save as CSV** for a table's history, the files of a version, column profiles and speed tests. The files
   hold exact numbers, and everything that the filters let through, not only the page that is shown (#129)
-
-### Changed
-
-- In the API, `GET /tables/{id}/snapshots/{id}/files` gives up to 10,000 files at once. It was 500
-
-## [1.0.4] - 2027-01-01
-
-### Added
-
 - The Status page has a download with the database and your settings in one ZIP file. Passwords, keys and
   catalog logins are left out, and the file says which. `make.py restore` reads it (#129)
-
-## [1.0.3] - 2027-01-01
-
-### Added
-
 - Adding a table shows what it is first: its format, rows, size, last change and columns. Choose its name in a
   catalog, or **Show details** for a path (#128)
-
-### Changed
-
-- The filter for the tables of a namespace is in the address, and is still there when you come back
-
-## [1.0.2] - 2027-01-01
-
-### Added
-
 - The Parquet page shows all Parquet files below a path, also those in folders further down. A file leads back
   to the list it was chosen from (#130)
-
-## [1.0.1] - 2027-01-01
-
-### Added
-
 - Unused files of Delta tables: those that the table's log doesn't name, such as what a failed write left
   behind. Until now, only files that the log has as removed were found (#67)
 - Speed tests can measure each version 5, 10 or 20 times (#49)
@@ -55,6 +29,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- In the API, `GET /tables/{id}/snapshots/{id}/files` gives up to 10,000 files at once. It was 500
+- The filter for the tables of a namespace is in the address, and is still there when you come back
 - A speed test calls one version faster when chance would show such a difference in fewer than 1 of 100
   tests. With 5 runs, that is the same as before. With more, one slow run no longer hides a difference
 - The finding about Delta files that only old versions need is now called "Files of old versions"
