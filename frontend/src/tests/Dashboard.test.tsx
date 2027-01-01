@@ -73,6 +73,9 @@ const server = setupServer(
     return HttpResponse.json(changes)
   }),
   http.get('/api/tasks', () => HttpResponse.json(tasks)),
+  http.get('/api/aws', () => HttpResponse.json({ state: 'ok', error: null })),
+  http.get('/api/local-folders', () => HttpResponse.json({ state: 'not_set_up', error: null })),
+  http.get('/api/catalogs', () => HttpResponse.json([])),
   http.get('/api/limits', () => HttpResponse.json(LIMITS)),
 )
 
@@ -113,6 +116,9 @@ test('an empty library asks for a table', async () => {
     '/tables/add',
   )
   expect(screen.queryByText('Open findings')).not.toBeInTheDocument()
+  // Before there are tables, this says whether there is a place to find them.
+  const connections = within(screen.getByRole('region', { name: 'Connections' }))
+  expect(await connections.findByText('Connected')).toBeInTheDocument()
 })
 
 test('shows unchecked tables and changes, each with its table', async () => {

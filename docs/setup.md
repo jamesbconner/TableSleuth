@@ -4,7 +4,8 @@ All settings are in `.env`, next to `docker-compose.yml`. `.env.example` lists t
 After a change, run `docker compose up --detach --wait` again. Git ignores `.env` and everything in
 `config/`.
 
-The Status page shows whether the parts of TableSleuth, AWS and each catalog can be reached.
+The Status page shows whether the parts of TableSleuth, AWS, the folder with local tables and each catalog
+can be reached.
 
 ## The password
 

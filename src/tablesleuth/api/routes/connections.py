@@ -1,11 +1,17 @@
-"""Endpoints for the user's catalogs and AWS."""
+"""Endpoints for the user's catalogs, AWS and local folders."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 
 from tablesleuth.api.errors import http_error
-from tablesleuth.schemas.connections import AwsStatus, CatalogInfo, CatalogTable, HiveTable
+from tablesleuth.schemas.connections import (
+    AwsStatus,
+    CatalogInfo,
+    CatalogTable,
+    HiveTable,
+    LocalStatus,
+)
 from tablesleuth.services import connections
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 
@@ -16,6 +22,12 @@ router = APIRouter(tags=["connections"])
 async def aws_status() -> AwsStatus:
     """Report whether AWS accepts the credentials."""
     return await connections.check_aws()
+
+
+@router.get("/local-folders")
+async def local_status() -> LocalStatus:
+    """Report whether the local folders with tables can be read."""
+    return await connections.check_local()
 
 
 @router.get("/catalogs")

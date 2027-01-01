@@ -1,7 +1,8 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { AwsStatus } from '@/api/types'
-import { StatusRow, type State } from '@/components/StatusRow'
+import type { AwsStatus, LocalStatus } from '@/api/types'
+import { StatusRow } from '@/components/StatusRow'
 import { Button } from '@/components/ui/Button'
+import type { State } from '@/components/ui/Dot'
 import { TextLink } from '@/components/ui/TextLink'
 import { catalogLink } from '@/utils/catalogLink'
 import { CATALOG_KINDS } from '@/utils/catalogKinds'
@@ -20,6 +21,14 @@ function showAws({ data, error, isFetching }: UseQueryResult<AwsStatus>): Shown 
   if (data?.state === 'ok') return { state: 'ok', text: 'Connected' }
   if (data?.state === 'failed') return { state: 'failed', text: data.error ?? 'Not reachable' }
   return { state: 'off', text: 'No credentials' }
+}
+
+function showLocal({ data, error, isFetching }: UseQueryResult<LocalStatus>): Shown {
+  if (isFetching) return CHECKING
+  if (error) return { state: 'failed', text: error.message }
+  if (data?.state === 'ok') return { state: 'ok', text: 'Readable' }
+  if (data?.state === 'failed') return { state: 'failed', text: data.error ?? 'Not readable' }
+  return { state: 'off', text: 'Nothing in it' }
 }
 
 function showCatalog(query: UseQueryResult<string[][]> | undefined): Shown {
@@ -50,7 +59,7 @@ function NamespaceLinks({ catalog, namespaces }: { catalog: string; namespaces: 
 }
 
 export function Connections() {
-  const { aws, catalogs, namespaces, isChecking, checkAgain } = useConnections()
+  const { aws, local, catalogs, namespaces, isChecking, checkAgain } = useConnections()
 
   return (
     <section className="mt-8" aria-labelledby="connections">
@@ -64,6 +73,7 @@ export function Connections() {
       </div>
       <dl className="card mt-4 divide-y" aria-live="polite">
         <StatusRow name="AWS" {...showAws(aws)} />
+        <StatusRow name="Local folder" {...showLocal(local)} />
         {catalogs.data?.map(({ name, kind }, index) => (
           <StatusRow
             key={name}
