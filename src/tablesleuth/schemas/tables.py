@@ -68,6 +68,23 @@ class LibraryTable(BaseModel):
     created_at: datetime
 
 
+class TableBelow(BaseModel):
+    """A table that a search of folders found."""
+
+    name: str = Field(description="Its path from the folder that was searched. Empty for that one")
+    path: str
+    format: TableFormat
+    library_id: int | None = Field(description="The table in the library that is at this place")
+
+
+class TablesBelow(BaseModel):
+    """The Iceberg and Delta tables in a folder, and in all folders in it."""
+
+    path: str
+    complete: bool = Field(description="False when there is too much to look at all of it")
+    tables: list[TableBelow]
+
+
 class CatalogChoice(BaseModel):
     """The catalog that a table in the library is in now."""
 

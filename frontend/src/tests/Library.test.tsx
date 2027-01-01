@@ -9,6 +9,7 @@ import type {
   LibraryTable,
   MaintenanceStatus,
   TablePreview,
+  TablesBelow,
   TableSource,
 } from '@/api/types'
 import AddTable from '@/pages/AddTable'
@@ -492,6 +493,79 @@ test('a path is shown before it is added, and tried again after an error', async
   expect(screen.queryByRole('searchbox', { name: 'Filter columns' })).not.toBeInTheDocument()
   expect(library).toEqual([])
   expect(router.state.location.pathname).toBe('/tables/add')
+})
+
+test('tables in a folder are found, and those in the library are known', async () => {
+  const inGlue = table({ id: 7, source: source('orders') })
+  library = [inGlue]
+  const asked: (string | null)[] = []
+  let answer: () => Response = () =>
+    HttpResponse.json({ detail: 'There is no folder at this path' }, { status: 404 })
+  server.use(
+    http.get('/api/tables/below', ({ request }) => {
+      asked.push(new URL(request.url).searchParams.get('path'))
+      return answer()
+    }),
+    http.post('/api/tables/preview', () => HttpResponse.json(preview())),
+  )
+  const router = show('/tables/add')
+  const find = screen.getByRole('button', { name: 'Find tables' })
+  expect(find).toBeDisabled()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Path of the table' }), {
+    target: { value: ' D:/lake ' },
+  })
+  fireEvent.click(find)
+  expect(await screen.findByRole('alert')).toHaveTextContent('There is no folder at this path.')
+
+  // The same folder again, which is there now.
+  const below: TablesBelow = {
+    path: 'D:/lake',
+    complete: false,
+    tables: [
+      { name: 'orders', path: 'D:/lake/orders', format: 'delta', library_id: 7 },
+      { name: 'old/items', path: 'D:/lake/old/items', format: 'iceberg', library_id: null },
+      { name: 'visits', path: 'D:/lake/visits', format: 'delta', library_id: null },
+    ],
+  }
+  answer = () => HttpResponse.json(below)
+  fireEvent.click(find)
+  const list = within(await screen.findByRole('list', { name: 'Tables found' }))
+  expect(await list.findByRole('link', { name: 'In the library' })).toBeInTheDocument()
+  expect(list.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+    'orders DeltaIn the library',
+    'old/items IcebergAdd',
+    'visits DeltaAdd',
+  ])
+  expect(
+    screen.getByText('The first 3 tables in D:/lake and the folders in it.'),
+  ).toBeInTheDocument()
+  expect(screen.getByText(/too large to look at all of it/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add all 2' })).toBeInTheDocument()
+  expect(asked).toEqual(['D:/lake', 'D:/lake'])
+
+  fireEvent.click(list.getByRole('link', { name: 'old/items' }))
+  const shown = within(await screen.findByRole('region', { name: 'old/items' }))
+  expect(await shown.findByText('Readable')).toBeInTheDocument()
+  fireEvent.click(shown.getByRole('button', { name: 'Add old/items' }))
+  expect(await shown.findByRole('link', { name: 'In the library' })).toBeInTheDocument()
+  expect(library[library.length - 1].source).toEqual({ kind: 'path', path: 'D:/lake/old/items' })
+
+  fireEvent.click(screen.getByRole('link', { name: 'All tables found in D:/lake' }))
+  expect(await screen.findByRole('button', { name: 'Add visits' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Add old/items' })).not.toBeInTheDocument()
+  expect(router.state.location.search).toBe('?under=D%3A%2Flake')
+  expect(asked).toHaveLength(2)
+})
+
+test('a folder without tables says so', async () => {
+  library = []
+  const answer: TablesBelow = { path: 's3://lake', complete: true, tables: [] }
+  server.use(http.get('/api/tables/below', () => HttpResponse.json(answer)))
+  show('/tables/add?under=s3%3A%2F%2Flake')
+  expect(
+    await screen.findByText('No tables in s3://lake and the folders in it.'),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: 'Path of the table' })).toHaveValue('s3://lake')
 })
 
 test('a table in S3 Tables shows how its maintenance is going', async () => {

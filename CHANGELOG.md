@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.7] - 2027-01-01
+
+### Added
+
+- **Find tables** lists the Iceberg and Delta tables in a folder and in all folders in it, on your computer or
+  on S3. They can be looked at, and added one by one or all at once. Those that the library has already are
+  marked, also when they were added from a catalog
+
 ## [1.0.6] - 2027-01-01
 
 ### Added

@@ -19,6 +19,11 @@ from tablesleuth.services.tables.delta_log import DeltaLog, read_log
 _METADATA_FILE: Final = re.compile(r"(?:v(\d+)|(\d+)-[^/]+?)(?:\.gz)?\.metadata\.json")
 
 
+def is_metadata_file(name: str) -> bool:
+    """Tell whether a file in the folder ``metadata`` describes a version of an Iceberg table."""
+    return _METADATA_FILE.fullmatch(name) is not None
+
+
 class AmbiguousTableError(Exception):
     """It can't be told which metadata file is the current one. The message is safe to show."""
 

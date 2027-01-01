@@ -2,19 +2,17 @@
 
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
-from itertools import batched
 from typing import Any, Final
 
 from pyarrow.fs import FileInfo, FileSelector, FileSystem, FileType
 
 from tablesleuth.schemas.tables import TableFormat
+from tablesleuth.services.storage.folders import descend, is_hidden
 
 FILES_SHOWN: Final = 1000
 SECONDS: Final = 15.0
-FOLDERS_AT_ONCE: Final = 16
 ENDINGS: Final = (".parquet", ".parq", ".pq")
 
 
@@ -57,14 +55,6 @@ class Found:
         return self
 
 
-def is_hidden(name: str) -> bool:
-    """Tell whether engines leave this out too.
-
-    Such names are for logs, marks and files that are being written.
-    """
-    return name.startswith(("_", "."))
-
-
 def table_in(folders: set[str]) -> TableFormat | None:
     """Return of which kind of table this is the folder, going by the folders in it."""
     if "_delta_log" in folders:
@@ -102,20 +92,15 @@ def walk(filesystem: FileSystem, top: str, actual: Callable[[str], str | None]) 
 
     first = look(top)
     folders = {each.base_name for each in first if each.type == FileType.Directory}
-    found, seen = Found(table=table_in(folders)), {None, top}
-    level = _folders_in(first, top, found)
-    with ThreadPoolExecutor(FOLDERS_AT_ONCE, thread_name_prefix="parquet") as threads:
-        while level:
-            deeper: list[str] = []
-            # A dictionary, because two links can lead to the same folder.
-            new = {place: each for each in level if (place := actual(each)) not in seen}
-            seen.update(new)
-            for some in batched(new.values(), FOLDERS_AT_ONCE, strict=False):
-                if found.must_stop():
-                    return found.finish()
-                for listed in threads.map(look, some):
-                    deeper += _folders_in(listed, top, found)
-            level = deeper
+    found = Found(table=table_in(folders))
+    descend(
+        _folders_in(first, top, found),
+        look,
+        lambda listed: _folders_in(listed, top, found),
+        actual,
+        found.must_stop,
+        seen=[top],
+    )
     return found.finish()
 
 

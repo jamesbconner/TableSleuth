@@ -31,7 +31,13 @@ from tablesleuth.schemas.inspections import (
     Trend,
     TrendPoint,
 )
-from tablesleuth.schemas.tables import CatalogChoice, LibraryTable, TableChanges, TableSource
+from tablesleuth.schemas.tables import (
+    CatalogChoice,
+    LibraryTable,
+    TableChanges,
+    TablesBelow,
+    TableSource,
+)
 from tablesleuth.schemas.task import TaskSummary
 from tablesleuth.services import inspection, library
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
@@ -71,6 +77,17 @@ async def preview_table(source: TableSource) -> TablePreview:
     """Describe a table without adding it. Nothing is stored."""
     try:
         return await inspection.preview(source)
+    except (ConnectionFailedError, NotFoundError) as exc:
+        raise http_error(exc) from None
+
+
+@router.get("/below")
+async def find_tables(
+    session: Session, path: Annotated[str, Query(min_length=1, max_length=2000)]
+) -> TablesBelow:
+    """Find the Iceberg and Delta tables in a folder, and in all folders in it."""
+    try:
+        return await library.find_tables(session, path)
     except (ConnectionFailedError, NotFoundError) as exc:
         raise http_error(exc) from None
 

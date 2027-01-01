@@ -9,7 +9,14 @@ A clear "can't read this" is better than a wrong number. So values that aren't k
 
 **Tables → Add a table** opens a table from a catalog or by its path. Choose its name, or **Show details** for a
 path, to see its format, rows, size, last change and columns before you add it. All tables of a namespace can
-be added at once. Each one gets a report first:
+be added at once.
+
+**Find tables** lists every Iceberg and Delta table in a folder and in all folders in it, on your computer or on
+S3, so that you don't have to know each path. It doesn't look inside tables, and leaves out folders whose names
+start with `_` or a dot. It stops after 15 seconds or 1,000 tables, and says so. An Iceberg table that a catalog
+has is better added from there, because only the catalog knows which version is the current one.
+
+Each table gets a report first:
 
 | State | Meaning |
 |---|---|

@@ -8,6 +8,7 @@ from tablesleuth.schemas.tables import TableReport
 from tablesleuth.services import inspection, library, tasks
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.storage import LocationRules
+from tablesleuth.services.tables.under import FoundTable, FoundTables
 
 ORDERS = {"kind": "catalog", "catalog": "lake", "namespace": ["sales"], "table": "orders"}
 
@@ -118,6 +119,41 @@ async def test_a_preview_adds_nothing(client, monkeypatch):
     missing = await client.post("/api/tables/preview", json={"kind": "path", "path": "s3://a/b"})
     assert (missing.status_code, missing.json()["detail"]) == (404, "gone")
     assert (await client.get("/api/tables")).json() == []
+
+
+async def test_found_tables_that_the_library_has(client, check, tmp_path, monkeypatch):
+    """They are recognized by where they are, whatever they were added from."""
+    places = {name: f"{tmp_path.resolve().as_posix()}/{name}" for name in ("a", "b", "c")}
+    # From a catalog, whose table records its location in its own way.
+    check["next"].location = "file:///D:/lake/a/"
+    first = await _add(client)
+    # One that could not be read has no location.
+    check["next"] = TableReport(result="unreadable", format="iceberg")
+    second = await _add(client, {"kind": "path", "path": "D:/lake/b"})
+    check["next"] = TableReport(result="readable", format="delta", location="/other/computer/c")
+    await _add(client, {"kind": "path", "path": "s3://lake/c"})
+
+    async def find_tables(path):
+        if path == "D:/none":
+            raise NotFoundError("There is no folder at this path")
+        tables = [FoundTable(name, place, "delta") for name, place in places.items()]
+        return FoundTables([*tables, FoundTable("", tmp_path.as_posix(), "iceberg")])
+
+    monkeypatch.setattr(library.tables, "find_tables", find_tables)
+    found = (await client.get("/api/tables/below", params={"path": "D:/lake/"})).json()
+    assert (found["path"], found["complete"]) == ("D:/lake/", True)
+    assert [(each["path"], each["format"], each["library_id"]) for each in found["tables"]] == [
+        ("D:/lake/a", "delta", first["id"]),
+        ("D:/lake/b", "delta", second["id"]),
+        ("D:/lake/c", "delta", None),
+        ("D:/lake", "iceberg", None),
+    ]
+    missing = await client.get("/api/tables/below", params={"path": "D:/none"})
+    assert (missing.status_code, missing.json()["detail"]) == (
+        404,
+        "There is no folder at this path",
+    )
+    assert (await client.get("/api/tables/below")).status_code == 422
 
 
 async def test_a_failed_check_keeps_the_earlier_report(client, sessions):

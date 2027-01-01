@@ -12,7 +12,7 @@ from moto.server import ThreadedMotoServer
 
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.parquet import places, under
-from tablesleuth.services.storage import LocationRules, aws, iceberg_io
+from tablesleuth.services.storage import LocationRules, aws, folders, iceberg_io
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def folder(tmp_path, monkeypatch):
     lake = tmp_path / "lake"
     lake.mkdir()
     rules = LocationRules.parse(f"/lake={lake}")
-    for module in (places, iceberg_io):
+    for module in (places, folders, iceberg_io):
         monkeypatch.setattr(module, "rules", lambda: rules)
     return lake
 
