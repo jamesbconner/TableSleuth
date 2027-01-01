@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
 
-from sqlalchemy import BigInteger, ColumnElement, and_, case, cast, func, select
+from sqlalchemy import ColumnElement, Numeric, and_, case, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tablesleuth.db import Finding, Inspection, TrackedTable
@@ -88,7 +88,8 @@ _TITLE: Final = Finding.content["title"].astext
 
 async def _size(session: AsyncSession) -> tuple[int, int]:
     """Return how large the tables are together, and of how many the size is not known."""
-    size = cast(TrackedTable.report["bytes"].astext, BigInteger)
+    # Without an upper limit: tables state their own size, and one that is wrong must not fail.
+    size = cast(TrackedTable.report["bytes"].astext, Numeric)
     found = await session.execute(
         select(func.coalesce(func.sum(size), 0), func.count().filter(size.is_(None))).select_from(
             TrackedTable

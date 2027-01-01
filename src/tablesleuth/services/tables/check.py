@@ -61,11 +61,20 @@ UNCHECKED_ICEBERG_TYPES: Final = (
     types.UnknownType,
 )
 
+# What a column for whole numbers holds in the database.
+LARGEST_TOTAL: Final = 2**63 - 1
+
 
 def summary_total(summary: dict[str, str], name: str) -> int | None:
-    """Return a total that a writer recorded in a snapshot, or None if it didn't."""
+    """Return a total that a writer recorded in a snapshot, or None if it didn't.
+
+    One that is too large to be true, or to be stored, is not known either.
+    """
     value = summary.get(f"total-{name}", "")
-    return int(value) if value.isdecimal() else None
+    if not value.isdecimal() or len(value) > len(str(LARGEST_TOTAL)):
+        return None
+    total = int(value)
+    return total if total <= LARGEST_TOTAL else None
 
 
 def writer_of(summary: dict[str, Any]) -> str | None:

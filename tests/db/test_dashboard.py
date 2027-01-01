@@ -147,6 +147,9 @@ async def test_the_sizes_of_the_tables_are_added_up(client, sessions, table_ids)
     await set_size(table_ids[1], 5)
     shown = await _dashboard(client)
     assert (shown["bytes"], shown["sizes_unknown"]) == (3_000_000_005, 0)
+    # A table says itself how large it is, and a wrong number must not hide all others.
+    await set_size(table_ids[1], 10**30)
+    assert (await _dashboard(client))["bytes"] == 10**30 + 3_000_000_000
 
 
 async def test_the_worst_findings_come_first(client, sessions, table_ids):

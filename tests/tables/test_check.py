@@ -429,3 +429,19 @@ async def test_the_preview_of_an_unreadable_table_says_why(copy):
     assert found.report.problems
     with pytest.raises(NotFoundError):
         await _preview("missing")
+
+
+@pytest.mark.parametrize(
+    ("recorded", "total"),
+    [
+        ("0", 0),
+        (str(2**63 - 1), 2**63 - 1),
+        # No table is that large, and the database has no room for it.
+        (str(2**63), None),
+        ("9" * 5000, None),
+        ("-1", None),
+        ("many", None),
+    ],
+)
+def test_a_total_that_cannot_be_true_is_unknown(recorded, total):
+    assert check_module.summary_total({"total-records": recorded}, "records") == total
