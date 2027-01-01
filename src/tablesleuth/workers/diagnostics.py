@@ -14,7 +14,7 @@ async def _count(run: TaskRun) -> dict[str, Any]:
     await run.log(f"Counting to {STEPS}")
     for step in range(1, STEPS + 1):
         await asyncio.sleep(STEP_SECONDS)
-        await run.progress(step, STEPS, f"Step {step} of {STEPS}")
+        await run.progress(step, STEPS, "Counting")
         if step % 5 == 0:
             await run.log(f"Reached step {step}")
     return {"steps": STEPS}

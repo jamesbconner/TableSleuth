@@ -1,6 +1,7 @@
 """Tests for task records, the harness that runs tasks, and the task endpoints."""
 
 import asyncio
+import re
 
 import pytest
 from sqlalchemy import text
@@ -24,9 +25,9 @@ async def _get(sessions, task_id) -> BackgroundTask:
 async def test_a_task_runs_and_reports_back(sessions, queue, published):
     async def work(run):
         await run.log("Working")
-        await run.progress(1, 3, "One")
-        await run.progress(2, 3, "Two")  # too soon after the first, so skipped
-        await run.progress(3, 3, "Three")  # the last one is always kept
+        await run.progress(1, 3, "Reading")
+        await run.progress(2, 3, "Reading")  # too soon after the first, so skipped
+        await run.progress(3, 3, "Reading")  # the last one is always kept
         task = await _get(sessions, task_id)
         assert (task.status, task.progress_current) == (TaskStatus.RUNNING, 3)
         return {"tables": 2}
@@ -40,9 +41,41 @@ async def test_a_task_runs_and_reports_back(sessions, queue, published):
     assert task.status is TaskStatus.COMPLETED
     assert task.result_summary == {"tables": 2}
     assert task.completed_at is not None
-    assert [event["message"] for event in task.event_log] == ["Working"]
-    # Started, one log line, two progress updates, completed.
-    assert published == [task_id] * 5
+    *steps, last = [event["message"] for event in task.event_log]
+    assert steps == ["Working", "Reading"]
+    assert re.fullmatch(r"Completed in \d+\.\d seconds", last)
+    # Started, three log lines, two progress updates, completed.
+    assert published == [task_id] * 7
+
+
+async def test_a_new_step_is_never_skipped(sessions):
+    async def work(run):
+        await run.progress(0, 9, "Opening")
+        await run.progress(1, 9, "Reading")
+        task = await _get(sessions, task_id)
+        assert (task.progress_current, task.progress_message) == (1, "Reading")
+        return {}
+
+    task_id = await _new_task(sessions)
+    await harness._run(task_id, work)
+    task = await _get(sessions, task_id)
+    assert [event["message"] for event in task.event_log][:2] == ["Opening", "Reading"]
+
+
+@pytest.mark.parametrize(("fails", "expected"), [(False, 12), (True, 11)])
+async def test_only_a_completed_task_has_full_progress(sessions, fails, expected):
+    """The last report says which step is going on, so it is below the total."""
+
+    async def work(run):
+        await run.progress(11, 12, "Reading")
+        if fails:
+            raise harness.TaskFailedError("Not reachable")
+        return {}
+
+    task_id = await _new_task(sessions)
+    await harness._run(task_id, work)
+    task = await _get(sessions, task_id)
+    assert (task.progress_current, task.progress_total) == (expected, 12)
 
 
 async def test_an_error_fails_the_task_and_is_logged(sessions):

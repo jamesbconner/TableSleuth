@@ -19,6 +19,10 @@ added at once. Each one gets a report first:
 Then it is inspected in the background. **Inspect** does that again whenever you want. There are no
 inspections by a schedule.
 
+A table is remembered by the name of its catalog in `.pyiceberg.yaml`. When that name is changed or removed,
+the **Tables** page and the table's own page say so, and the table can't be read until the name is back.
+What earlier inspections found stays.
+
 ## Dashboard
 
 The open findings of all tables, tables that could not be checked, what inspections noticed lately, and
@@ -118,4 +122,5 @@ tables from the library, with up to 1,000 rows and 120 seconds.
 
 ## Tasks
 
-Everything slow runs in the background. **Tasks** shows the progress and log of each, and can cancel it.
+Everything slow runs in the background. **Tasks** shows the progress of each, and can cancel it. The log
+says what a task did, what it found and how long it took.

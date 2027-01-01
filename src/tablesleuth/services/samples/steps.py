@@ -20,6 +20,7 @@ async def _read(scan: queries.Scan, task_id: int, reporter: inspection.Reporter)
     connection = await queries.open_scan(scan)
     sample = await queries.run(connection, lambda opened: read_rows(opened, scan), SECONDS)
     await save_sample(task_id, sample)
+    await reporter.log(f"Rows read: {len(sample.rows):,}")
     return {"rows": len(sample.rows)}
 
 

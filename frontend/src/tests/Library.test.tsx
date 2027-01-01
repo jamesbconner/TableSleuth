@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -135,6 +135,51 @@ test('the list shows what is known, and the filter goes in the address', async (
   expect(screen.queryByRole('link', { name: 'sales.orders' })).not.toBeInTheDocument()
   fireEvent.change(filter, { target: { value: 'nothing' } })
   expect(screen.getByText('No table matches this filter.')).toBeInTheDocument()
+})
+
+test('the list shows each catalog with its kind', async () => {
+  server.use(
+    http.get('/api/catalogs', () => HttpResponse.json([{ name: 'lake', kind: 's3tables' }])),
+  )
+  library = [table(), table({ id: 2, name: 'x', source: { kind: 'path', path: '/data/x' } })]
+  show('/tables')
+  expect(await screen.findByText('S3 Tables')).toBeInTheDocument()
+  expect(screen.getByRole('columnheader', { name: 'Catalog' })).toBeInTheDocument()
+  expect(screen.getByText('Local path')).toBeInTheDocument()
+  expect(screen.queryByText(/No longer configured/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/your configuration no longer has/)).not.toBeInTheDocument()
+})
+
+test('a catalog that was renamed is noticed', async () => {
+  server.use(http.get('/api/catalogs', () => HttpResponse.json([{ name: 'new', kind: 'glue' }])))
+  const inNew: TableSource = { kind: 'catalog', catalog: 'new', namespace: ['a'], table: 'b' }
+  library = [
+    table({ check_error: 'There is no catalog named lake in the configuration' }),
+    table({ id: 2, name: 'two' }),
+    table({ id: 3, name: 'three', source: inNew }),
+    table({ id: 4, name: 'four', source: { kind: 'path', path: '/data/x' } }),
+  ]
+  const router = show('/tables')
+  expect(await screen.findByText(/2 tables name catalogs/)).toHaveTextContent(
+    'no longer has: lake. They can’t be read again until .pyiceberg.yaml uses this name.',
+  )
+  expect(screen.getAllByText('No longer configured')).toHaveLength(2)
+  await act(() => router.navigate('/tables/1'))
+  expect(await screen.findByText(/The catalog lake is no longer configured/)).toBeInTheDocument()
+  // Once is enough.
+  expect(screen.queryByText(/The table could not be opened/)).not.toBeInTheDocument()
+})
+
+test('nothing is said about catalogs when they can not be listed', async () => {
+  server.use(
+    http.get('/api/catalogs', () =>
+      HttpResponse.json({ detail: 'The catalog file has a mistake' }, { status: 502 }),
+    ),
+  )
+  show('/tables')
+  expect(await screen.findByText('lake')).toBeInTheDocument()
+  await new Promise((done) => setTimeout(done, 50))
+  expect(screen.queryByText(/No longer configured/)).not.toBeInTheDocument()
 })
 
 test('a table is found by going through a catalog, and added once', async () => {

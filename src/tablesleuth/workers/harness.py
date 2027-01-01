@@ -51,15 +51,23 @@ class TaskRun:
         self.sessions = sessions
         self.task_id = task_id
         self._last_progress = float("-inf")
+        self._message = ""
 
     async def progress(self, current: int, total: int, message: str) -> None:
-        """Report progress. Cheap to call often: updates that follow too quickly are skipped."""
+        """Report progress. Cheap to call often: updates that follow too quickly are skipped.
+
+        A message that differs from the last one is a new step, which also goes into the log.
+        """
         now = time.monotonic()
-        if current < total and now - self._last_progress < PROGRESS_INTERVAL_SECONDS:
+        is_new = message != self._message
+        too_soon = now - self._last_progress < PROGRESS_INTERVAL_SECONDS
+        if current < total and too_soon and not is_new:
             return
-        self._last_progress = now
+        self._last_progress, self._message = now, message
         async with self.sessions() as session:
             await tasks.set_progress(session, self.task_id, current, total, message)
+        if is_new:
+            await self.log(message)
 
     async def log(self, message: str, level: LogLevel = "info") -> None:
         """Add a line to the task's log."""
@@ -111,6 +119,7 @@ async def _run(task_id: int, work: Work) -> None:
                 logger.info("Task %d is no longer active, so it was not run", task_id)
                 return
 
+        started = time.monotonic()
         working = asyncio.ensure_future(work(TaskRun(sessions, task_id)))
         cancelled = asyncio.ensure_future(_until_cancelled(sessions, task_id))
         alive = asyncio.ensure_future(_give_signs_of_life(sessions, task_id))
@@ -135,6 +144,8 @@ async def _run(task_id: int, work: Work) -> None:
                 await tasks.add_log(session, task_id, "error", message)
                 await tasks.finish(session, task_id, TaskStatus.FAILED, message)
             else:
+                took = time.monotonic() - started
+                await tasks.add_log(session, task_id, "info", f"Completed in {took:,.1f} seconds")
                 await tasks.finish(
                     session, task_id, TaskStatus.COMPLETED, "Completed", working.result()
                 )

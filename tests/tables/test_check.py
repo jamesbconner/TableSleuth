@@ -258,7 +258,7 @@ async def test_what_a_catalog_lacks(hostile):
     for catalog in ("glue", "sqlite"):
         with pytest.raises(NotFoundError, match="no such table"):
             await _in_catalog(catalog, "missing")
-    with pytest.raises(NotFoundError, match="no such catalog"):
+    with pytest.raises(NotFoundError, match="no catalog named other"):
         await _in_catalog("other", "t")
 
 

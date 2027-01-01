@@ -25,6 +25,7 @@ import { PageHeading } from '@/components/ui/PageHeading'
 import { TextLink } from '@/components/ui/TextLink'
 import { useInspect, useLastInspection, useTableTasks } from '@/hooks/useInspection'
 import { useRemoveTable, useRenameTable, useTable } from '@/hooks/useLibrary'
+import { useLostCatalogs } from '@/hooks/useLostCatalogs'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { isActive } from '@/hooks/useTasks'
 import { formatBytes, formatCount } from '@/utils/format'
@@ -159,9 +160,11 @@ function Report({ table }: { table: LibraryTable }) {
 
 function Notices({ table }: { table: LibraryTable }) {
   const { report, check_error: checkError, recreated_at: recreatedAt } = table
+  // The top of the page says it already.
+  const isLost = useLostCatalogs([table]).tables.length > 0
   return (
     <>
-      {checkError && (
+      {checkError && !isLost && (
         <Notice>
           The table could not be opened: {checkError}. What you see here is from the last time that
           it could.
@@ -230,6 +233,7 @@ function Detail({ table }: { table: LibraryTable }) {
   const inspect = useInspect(table.id)
   const inspecting = inspect.isPending || (!!tasks.inspection && isActive(tasks.inspection))
   const { section } = useParams()
+  const { catalogs: lost } = useLostCatalogs([table])
   const { button: renameButton, close: closeRename } = useReturnFocus()
   const { button: removeButton, close: closeRemove } = useReturnFocus()
 
@@ -267,6 +271,13 @@ function Detail({ table }: { table: LibraryTable }) {
       )}
       {open === 'remove' && (
         <RemoveQuestion id={table.id} onDone={() => closeRemove(() => setOpen(null))} />
+      )}
+      {lost.length > 0 && (
+        <Notice>
+          The catalog {lost[0]} is no longer configured, so this table can’t be read again until
+          .pyiceberg.yaml uses this name. What earlier inspections found is still here, and would be
+          lost if you remove the table.
+        </Notice>
       )}
       <InspectionStatus table={table} task={tasks.inspection} last={last} />
       <TableTabs id={table.id} />

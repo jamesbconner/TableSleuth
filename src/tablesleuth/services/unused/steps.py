@@ -183,6 +183,7 @@ async def find_unused(
     found = await asyncio.to_thread(
         find.compare, folder, used.files, used.not_hidden, now, used.wait
     )
+    await reporter.log(f"Unused files: {len(found.unused):,}")
     table_format: TableFormat = "iceberg" if isinstance(table, Table) else "delta"
     return UnusedFiles(
         table_uuid=library.uuid_of(entry),

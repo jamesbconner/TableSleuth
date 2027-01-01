@@ -63,6 +63,14 @@ async def test_results_are_kept(client, inspect, run, table_ids, address, path):
     for request in (READ, FIND):
         task = await run(request, before, after)
         assert task.progress_message == "Completed"
+    log = [event["message"] for event in task.event_log]
+    assert log[:3] == [
+        "Opening the table",
+        "Running the query",
+        "Find rows: id, 5 runs for each version",
+    ]
+    assert log[3].startswith(f"Version {before}: middle time ")
+    assert log[4].startswith(f"Version {after}: middle time ")
     found = (await client.get(address)).json()
     assert [kind["name"] for kind in found["kinds"]] == ["read_column", "find_rows", "group"]
     assert found["runs"] == [5, 10, 20]
@@ -156,6 +164,8 @@ async def test_a_failed_test_keeps_nothing(client, inspect, run, address):
     task = await run({**FIND, "value": "five"}, "0", "1")
     assert task.status == "failed"
     assert task.progress_message == "The value is not one that a BIGINT column can have"
+    # It is from the table.
+    assert "five" not in str(task.event_log)
     assert (await client.get(address)).json()["tests"] == []
 
 
