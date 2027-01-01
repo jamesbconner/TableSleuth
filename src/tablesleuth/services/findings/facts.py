@@ -218,6 +218,18 @@ def _text(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
+def _delta_commands(table: str) -> Commands:
+    return Commands(
+        compact=f"OPTIMIZE {table}",
+        compact_deletes=f"REORG TABLE {table} APPLY (PURGE)",
+        vacuum=f"VACUUM {table}",
+        unused_files=f"VACUUM {table} DRY RUN",
+        deletion_vectors=(
+            f"ALTER TABLE {table} SET TBLPROPERTIES ('delta.enableDeletionVectors' = true)"
+        ),
+    )
+
+
 def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) -> Commands:
     """Return the commands for a table, by the name that the user has for it."""
     parts = (
@@ -228,19 +240,15 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
     # Such a name could hide a part of the command that the user copies.
     if any(not character.isprintable() for part in parts for character in part):
         return Commands()
-    if isinstance(source, PathSource):
-        if table_format != "delta":
-            return Commands()
-        table = "delta.`" + source.path.replace("`", "``") + "`"
-        return Commands(
-            compact=f"OPTIMIZE {table}",
-            compact_deletes=f"REORG TABLE {table} APPLY (PURGE)",
-            vacuum=f"VACUUM {table}",
-            unused_files=f"VACUUM {table} DRY RUN",
-            deletion_vectors=(
-                f"ALTER TABLE {table} SET TBLPROPERTIES ('delta.enableDeletionVectors' = true)"
-            ),
+    if table_format == "delta":
+        return _delta_commands(
+            "delta.`" + source.path.replace("`", "``") + "`"
+            if isinstance(source, PathSource)
+            # Without the catalog: Spark only has Delta tables in its own one, which can be Glue.
+            else ".".join(_name(part) for part in parts[1:])
         )
+    if isinstance(source, PathSource):
+        return Commands()
     name = _text(".".join(_name(part) for part in parts[1:]))
 
     def procedure(procedure: str, options: str = "", more: str = "") -> str:

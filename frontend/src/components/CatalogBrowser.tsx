@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { LibraryTable, TableSource } from '@/api/types'
+import type { CatalogTable, LibraryTable, TableSource } from '@/api/types'
 import { TablePreview } from '@/components/TablePreview'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -9,6 +9,7 @@ import { useCatalogs, useCatalogTables, useHiveTables, useNamespaces } from '@/h
 import { useAddTable, useAddTables, useTables } from '@/hooks/useLibrary'
 import { catalogLink } from '@/utils/catalogLink'
 import { CATALOG_KINDS } from '@/utils/catalogKinds'
+import { FORMATS } from '@/utils/formats'
 import { parquetLink } from '@/utils/parquetLink'
 import { sourceAddress } from '@/utils/source'
 
@@ -116,10 +117,13 @@ function AddAll({ sources, adding }: AddAllProps) {
 
 interface TableProps {
   source: CatalogSource
-  busy?: boolean
+  format: CatalogTable['format']
+  busy: boolean
 }
 
-interface AddOneProps extends TableProps {
+interface AddOneProps {
+  source: CatalogSource
+  busy?: boolean
   variant?: 'primary' | 'quiet'
   children: ReactNode
 }
@@ -161,19 +165,20 @@ function AddOne({ source, busy = false, variant = 'quiet', children }: AddOnePro
   )
 }
 
-function TableRow({ source, busy }: TableProps) {
+function TableRow({ source, format, busy }: TableProps) {
   const { catalog, namespace, table } = source
   return (
     <li className="px-4 py-2 text-sm">
       <AddOne source={source} busy={busy}>
-        {busy ? (
-          // Leaving the list would stop adding its tables.
-          <span className="min-w-0 break-words text-gray-900 dark:text-gray-100">{table}</span>
-        ) : (
-          <TextLink to={catalogLink(catalog, namespace, table)} className="min-w-0 break-words">
-            {table}
-          </TextLink>
-        )}
+        <div className="min-w-0 break-words">
+          {busy ? (
+            // Leaving the list would stop adding its tables.
+            <span className="text-gray-900 dark:text-gray-100">{table}</span>
+          ) : (
+            <TextLink to={catalogLink(catalog, namespace, table)}>{table}</TextLink>
+          )}{' '}
+          <span className="ml-1 text-gray-500 dark:text-gray-400">{FORMATS[format]}</span>
+        </div>
       </AddOne>
     </li>
   )
@@ -213,10 +218,14 @@ function TableList({ catalog, namespace }: Place) {
   if (error) return <p className={NOTE}>{error.message}.</p>
   if (!tables) return <p className={NOTE}>Loading tables…</p>
   if (tables.length === 0) {
-    return <p className={NOTE}>There are no Iceberg tables in this namespace.</p>
+    return <p className={NOTE}>There are no Iceberg or Delta tables in this namespace.</p>
   }
-  const shown = tables.filter((name) => name.toLowerCase().includes(filter.trim().toLowerCase()))
-  const sources = shown.map((table) => ({ kind: 'catalog' as const, catalog, namespace, table }))
+  const shown = tables
+    .filter(({ name }) => name.toLowerCase().includes(filter.trim().toLowerCase()))
+    .map(({ name: table, format }) => ({
+      format,
+      source: { kind: 'catalog' as const, catalog, namespace, table },
+    }))
   return (
     <>
       {tables.length > 10 && (
@@ -232,10 +241,15 @@ function TableList({ catalog, namespace }: Place) {
         </div>
       )}
       {shown.length === 0 && <p className={NOTE}>No table matches this filter.</p>}
-      <AddAll sources={sources} adding={adding} />
+      <AddAll sources={shown.map(({ source }) => source)} adding={adding} />
       <ul className="max-h-96 divide-y overflow-y-auto" aria-label="Tables">
-        {sources.map((source) => (
-          <TableRow key={source.table} source={source} busy={adding.progress !== null} />
+        {shown.map(({ source, format }) => (
+          <TableRow
+            key={source.table}
+            source={source}
+            format={format}
+            busy={adding.progress !== null}
+          />
         ))}
       </ul>
     </>

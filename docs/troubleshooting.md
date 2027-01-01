@@ -38,9 +38,11 @@ out what a library said, because that can contain paths or account numbers. The 
 | Message | What to do |
 |---|---|
 | This path is outside the folders that TableSleuth may read | Set `LOCAL_TABLES_DIR`. If the path is one that the table recorded, set [`PATH_MAPPING`](setup.md#tables-on-your-computer) |
+| There is no Delta table where the catalog says | The folder was deleted or moved, or has a table of another kind. Correct the location in Glue |
 | It was opened without a catalog | The newest metadata file is taken as the current one. If a catalog has the table, add it from there |
 | It has more than one newest metadata file | A write failed halfway. Open it through its catalog, or give the path of the right metadata file |
 | It has a column of type … | The library that reads the table doesn't know that type yet |
+| Delta tables can't be read from a catalog that uses its own AWS role | Use a profile with that role, instead of `client.role-arn` in the catalog file |
 | Rows can't be read from a catalog that uses its own AWS role | Use a profile with that role, instead of `client.role-arn` in the catalog file |
 
 ## Tasks

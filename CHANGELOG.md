@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.6] - 2027-01-01
+
+### Added
+
+- Delta tables in Glue are listed with the Iceberg ones, and are added in the same way. Until now, they could
+  only be added by their path. The commands that findings suggest name them as Spark does
+
+### Changed
+
+- In the API, `GET /catalogs/{name}/tables` gives each table's format with its name
+
 ## [1.0.5] - 2027-01-01
 
 This also has everything from 1.0.1 to 1.0.4, which were not released.

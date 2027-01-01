@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from tablesleuth.schemas.tables import TableFormat
+
 CatalogKind = Literal["glue", "s3tables", "rest", "sqlite", "unsupported"]
 
 
@@ -13,6 +15,13 @@ class CatalogInfo(BaseModel):
 
     name: str
     kind: CatalogKind
+
+
+class CatalogTable(BaseModel):
+    """A table in a catalog that can be added to the library."""
+
+    name: str
+    format: TableFormat
 
 
 class HiveTable(BaseModel):

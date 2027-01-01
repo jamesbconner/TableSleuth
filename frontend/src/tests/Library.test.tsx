@@ -4,7 +4,13 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { LibraryTable, MaintenanceStatus, TablePreview, TableSource } from '@/api/types'
+import type {
+  CatalogTable,
+  LibraryTable,
+  MaintenanceStatus,
+  TablePreview,
+  TableSource,
+} from '@/api/types'
 import AddTable from '@/pages/AddTable'
 import TableDetail from '@/pages/TableDetail'
 import Tables from '@/pages/Tables'
@@ -250,6 +256,10 @@ test('nothing is said about catalogs when they can not be listed', async () => {
   expect(screen.queryByText(/No longer configured/)).not.toBeInTheDocument()
 })
 
+function inIceberg(...names: string[]): CatalogTable[] {
+  return names.map((name) => ({ name, format: 'iceberg' }))
+}
+
 test('a table is found by going through a catalog, and added once', async () => {
   library = []
   const asked: string[] = []
@@ -261,7 +271,7 @@ test('a table is found by going through a catalog, and added once', async () => 
     }),
     http.get('/api/catalogs/my%20lake/tables', ({ request }) => {
       asked.push(...new URL(request.url).searchParams.getAll('namespace'))
-      return HttpResponse.json(['orders', 'items'])
+      return HttpResponse.json(inIceberg('orders', 'items'))
     }),
   )
   const router = show('/tables/add')
@@ -283,7 +293,7 @@ test('a table is found by going through a catalog, and added once', async () => 
   expect(router.state.location.search).toBe('?catalog=my+lake&namespace=a.b')
 })
 
-function haveCatalog(tables: string[]) {
+function haveCatalog(names: string[], tables = inIceberg(...names)) {
   server.use(
     http.get('/api/catalogs', () => HttpResponse.json([{ name: 'lake', kind: 'glue' }])),
     http.get('/api/catalogs/lake/namespaces', () => HttpResponse.json([['sales']])),
@@ -410,6 +420,26 @@ test('a table of a catalog is shown before it is added, and the filter stays', a
   await act(() => router.navigate(-1))
   expect(await screen.findByRole('searchbox', { name: 'Filter this list' })).toHaveValue('ord')
   expect(screen.queryByText('other1')).not.toBeInTheDocument()
+})
+
+test('Delta tables of a catalog are listed with Iceberg ones, and say so', async () => {
+  library = []
+  haveCatalog(
+    [],
+    [
+      { name: 'orders', format: 'iceberg' },
+      { name: 'visits', format: 'delta' },
+    ],
+  )
+  show('/tables/add?catalog=lake&namespace=sales')
+  const list = within(await screen.findByRole('list', { name: 'Tables' }))
+  expect(list.getAllByRole('listitem').map((each) => each.textContent)).toEqual([
+    'orders IcebergAdd',
+    'visits DeltaAdd',
+  ])
+  fireEvent.click(list.getByRole('button', { name: 'Add visits' }))
+  expect(await list.findByRole('link', { name: 'In the library' })).toBeInTheDocument()
+  expect(library[0].source).toEqual(source('visits'))
 })
 
 test('a table can not be selected while all are being added', async () => {

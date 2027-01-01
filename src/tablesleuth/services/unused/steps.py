@@ -70,7 +70,7 @@ class _Used:
 def _list_folder(opened: Table | OpenDelta) -> find.Folder:
     if isinstance(opened, Table):
         return find.list_folder(opened.location(), opened.io)
-    return find.list_folder(opened.location, ReadOnlyFileIO())
+    return find.list_folder(opened.location, ReadOnlyFileIO(opened.properties))
 
 
 def _identity(opened: Table | OpenDelta) -> tuple[str, str]:

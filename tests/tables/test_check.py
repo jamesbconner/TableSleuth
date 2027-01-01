@@ -255,13 +255,84 @@ async def test_a_table_in_a_catalog_cannot_choose_its_reader(hostile, catalog):
 
 async def test_what_a_catalog_lacks(hostile):
     for name in ("hive", "other"):
-        with pytest.raises(NotFoundError, match="not an Iceberg table"):
+        with pytest.raises(NotFoundError, match="not an Iceberg or Delta table"):
             await _in_catalog("glue", name)
     for catalog in ("glue", "sqlite"):
         with pytest.raises(NotFoundError, match="no such table"):
             await _in_catalog(catalog, "missing")
     with pytest.raises(NotFoundError, match="no catalog named other"):
         await _in_catalog("other", "t")
+
+
+@pytest.fixture
+def delta_in_glue(tmp_path, monkeypatch):
+    """Register a Delta table in Glue, as different engines do."""
+    monkeypatch.setenv("PYICEBERG_HOME", str(tmp_path))
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+
+    def configure(more=""):
+        (tmp_path / ".pyiceberg.yaml").write_text(
+            f"catalog:\n  glue:\n    type: glue\n    client.region: us-east-1\n{more}"
+        )
+
+    def register(name, parameters, storage):
+        boto3.client("glue", region_name="us-east-1").create_table(
+            DatabaseName="dev",
+            TableInput={"Name": name, "Parameters": parameters, "StorageDescriptor": storage},
+        )
+
+    configure()
+    register.configure = configure
+    with mock_aws():
+        boto3.client("glue", region_name="us-east-1").create_database(DatabaseInput={"Name": "dev"})
+        yield register
+
+
+async def test_delta_tables_in_glue(allow, delta_in_glue):
+    place = "/fixtures/delta/partitioned"
+    spark, athena = {"spark.sql.sources.provider": "delta"}, {"table_type": "DELTA"}
+    delta_in_glue("spark", spark, {"Location": f"{place}/"})
+    delta_in_glue("athena", athena, {"Location": place})
+    # What Spark leaves when Hive could not read the table.
+    made_up = {"Location": "/x/t-__PLACEHOLDER__", "SerdeInfo": {"Parameters": {"path": place}}}
+    delta_in_glue("made_up", spark, made_up)
+    for name in ("spark", "athena", "made_up"):
+        assert await _in_catalog("glue", name) == await _check(place)
+
+    delta_in_glue("nowhere", spark, {})
+    with pytest.raises(NotFoundError, match="doesn't say where"):
+        await _in_catalog("glue", "nowhere")
+    delta_in_glue("deleted", spark, {"Location": "/fixtures/delta/missing"})
+    delta_in_glue("other_format", spark, {"Location": "/fixtures/iceberg/v2_evolved"})
+    for name in ("deleted", "other_format"):
+        with pytest.raises(NotFoundError, match="no Delta table where the catalog says"):
+            await _in_catalog("glue", name)
+    delta_in_glue("not_allowed", spark, {"Location": "/etc"})
+    with pytest.raises(ConnectionFailedError, match="outside the folders"):
+        await _in_catalog("glue", "not_allowed")
+
+
+async def test_delta_tables_are_read_with_the_sign_in_of_their_catalog(
+    allow, delta_in_glue, monkeypatch
+):
+    delta_in_glue("t", {"table_type": "delta"}, {"Location": "/fixtures/delta/partitioned"})
+    delta_in_glue.configure("    s3.role-arn: arn\n")
+    with pytest.raises(ConnectionFailedError, match="its own AWS role"):
+        await _in_catalog("glue", "t")
+
+    delta_in_glue.configure("    client.access-key-id: theirs\n    s3.session-token: ''\n")
+    source = CatalogSource(kind="catalog", catalog="glue", namespace=["dev"], table="t")
+    table = (await check_module.open_table(source)).table
+    assert table.properties["client.access-key-id"] == "theirs"
+    assert "theirs" not in repr(table)
+
+    monkeypatch.setattr(aws, "bucket_region", lambda _: "us-east-1")
+    own = {"client.access-key-id": "theirs", "client.secret-access-key": "secret"}
+    options = aws.delta_options("s3://lake/t", {**own, "s3.session-token": ""})
+    assert (options["AWS_ACCESS_KEY_ID"], options["AWS_SECRET_ACCESS_KEY"]) == ("theirs", "secret")
+    assert "AWS_SESSION_TOKEN" not in options
+    assert aws.delta_options("s3://lake/t")["AWS_ACCESS_KEY_ID"] not in ("", "theirs")
 
 
 async def _s3(name):
