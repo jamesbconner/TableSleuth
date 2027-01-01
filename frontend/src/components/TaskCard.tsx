@@ -2,9 +2,9 @@ import clsx from 'clsx'
 import { useId, useState } from 'react'
 import type { Task, TaskEvent } from '@/api/types'
 import { isActive, useCancelTask, useDeleteTask, useTaskLog } from '@/hooks/useTasks'
-import { Badge, type Tone } from './ui/Badge'
+import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
-import { ProgressBar } from './ui/ProgressBar'
+import { ProgressBar, type ProgressTone } from './ui/ProgressBar'
 import { TextLink } from './ui/TextLink'
 
 const TYPE_LABELS: Record<string, string> = {
@@ -22,7 +22,7 @@ const TYPE_LABELS: Record<string, string> = {
   find_unused_files: 'Unused files',
 }
 
-const STATUS: Record<Task['status'], { label: string; tone: Tone }> = {
+const STATUS: Record<Task['status'], { label: string; tone: ProgressTone }> = {
   pending: { label: 'Waiting', tone: 'neutral' },
   running: { label: 'Running', tone: 'ocean' },
   completed: { label: 'Completed', tone: 'seafoam' },
@@ -57,6 +57,27 @@ function TaskLog({ id, live, active }: { id: number; live: boolean; active: bool
   )
 }
 
+function Progress({ task, label, withBar }: { task: Task; label: string; withBar: boolean }) {
+  const { completed_at: ended } = task
+  return (
+    <>
+      {withBar && (
+        <ProgressBar
+          label={`${label} ${task.id} progress`}
+          value={task.progress_current}
+          max={task.progress_total}
+          tone={STATUS[task.status].tone}
+        />
+      )}
+      <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
+        {task.progress_message && `${task.progress_message} · `}
+        Started {new Date(task.created_at).toLocaleString()}
+        {ended && ` · Ended ${new Date(ended).toLocaleTimeString()}`}
+      </p>
+    </>
+  )
+}
+
 export function TaskCard({ task, live }: { task: Task; live: boolean }) {
   const [logOpen, setLogOpen] = useState(false)
   const logId = useId()
@@ -67,6 +88,9 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
   const status = STATUS[task.status]
   const active = isActive(task)
   const error = cancel.error ?? remove.error
+  // One line is enough for what is over and went well.
+  const isShort = task.status === 'completed' || task.status === 'cancelled'
+  const ended = task.completed_at
 
   return (
     <li className="card px-4 py-3 text-sm" aria-label={`${label} ${task.id}`}>
@@ -80,7 +104,12 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
           </TextLink>
         )}
         <Badge tone={status.tone}>{status.label}</Badge>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex items-center gap-1">
+          {isShort && ended && (
+            <time dateTime={ended} className="mr-2 text-xs text-gray-600 dark:text-gray-400">
+              {new Date(ended).toLocaleString()}
+            </time>
+          )}
           <Button
             variant="quiet"
             aria-expanded={logOpen}
@@ -109,18 +138,7 @@ export function TaskCard({ task, live }: { task: Task; live: boolean }) {
         </div>
       </div>
 
-      <ProgressBar
-        label={`${label} ${task.id} progress`}
-        value={task.progress_current}
-        max={task.progress_total}
-        tone={status.tone}
-      />
-
-      <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400">
-        {task.progress_message && `${task.progress_message} · `}
-        Started {new Date(task.created_at).toLocaleString()}
-        {task.completed_at && ` · Ended ${new Date(task.completed_at).toLocaleTimeString()}`}
-      </p>
+      {(!isShort || logOpen) && <Progress task={task} label={label} withBar={!isShort} />}
       {error && (
         <p role="alert" className={clsx('mt-1 text-xs', LEVELS.error)}>
           {error.message}

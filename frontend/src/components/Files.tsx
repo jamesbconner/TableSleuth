@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
 import { FilePath } from '@/components/FilePath'
 import { RunningTask } from '@/components/InspectionStatus'
 import { SaveCsv } from '@/components/SaveCsv'
+import { VersionHead } from '@/components/VersionHead'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { SearchBox } from '@/components/ui/SearchBox'
 import { Select } from '@/components/ui/Select'
+import { SortHead } from '@/components/ui/SortHead'
 import { TextLink } from '@/components/ui/TextLink'
 import { FILES_PAGE, useAllFiles, useFiles, useFileSearch, useListFiles } from '@/hooks/useFiles'
 import { isActive } from '@/hooks/useTasks'
@@ -32,30 +33,6 @@ const SIZES: [label: string, min: string, max: string][] = [
 
 type Search = ReturnType<typeof useFileSearch>
 
-function SearchBox({ search }: { search: Search }) {
-  const inAddress = search.params.get('search') ?? ''
-  const [text, setText] = useState(inAddress)
-  const { change } = search
-  // Waits for a pause in typing, because each change asks the server.
-  useEffect(() => {
-    const timer = setTimeout(() => text !== inAddress && change({ search: text }), 300)
-    return () => clearTimeout(timer)
-    // Only typing starts it: the address also changes for other reasons.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text])
-  return (
-    <Input
-      type="search"
-      aria-label="Filter files"
-      placeholder="Filter by path or partition"
-      className="min-w-0 flex-1 basis-60"
-      maxLength={500}
-      value={text}
-      onChange={(event) => setText(event.target.value)}
-    />
-  )
-}
-
 function Filters({ search, contents }: { search: Search; contents: Record<string, number> }) {
   const { params, change } = search
   const partition = params.get('partition')
@@ -65,7 +42,13 @@ function Filters({ search, contents }: { search: Search; contents: Record<string
   )
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <SearchBox search={search} />
+      <SearchBox
+        label="Filter files"
+        placeholder="Filter by path or partition"
+        className="min-w-0 flex-1 basis-60"
+        value={params.get('search') ?? ''}
+        onChange={(text) => change({ search: text })}
+      />
       {Object.keys(contents).length > 1 && (
         <Select
           aria-label="Kind"
@@ -111,7 +94,7 @@ interface HeadProps {
   children: string
 }
 
-function SortHead({ search, column, className = '', children }: HeadProps) {
+function FileSortHead({ search, column, className, children }: HeadProps) {
   const { params, change } = search
   const sorted = (params.get('sort') ?? 'path') === column
   const descending = params.get('descending') === 'true'
@@ -119,21 +102,15 @@ function SortHead({ search, column, className = '', children }: HeadProps) {
   const first = column === 'rows' || column === 'bytes'
   const next = sorted ? !descending : first
   return (
-    <th
-      className={`px-4 py-2 font-medium ${className}`}
-      aria-sort={sorted ? (descending ? 'descending' : 'ascending') : undefined}
+    <SortHead
+      className={className}
+      sorted={sorted ? (descending ? 'descending' : 'ascending') : undefined}
+      onSort={() =>
+        change({ sort: column === 'path' ? '' : column, descending: next ? 'true' : '' })
+      }
     >
-      <button
-        type="button"
-        className="rounded hover:text-gray-900 dark:hover:text-gray-100"
-        onClick={() =>
-          change({ sort: column === 'path' ? '' : column, descending: next ? 'true' : '' })
-        }
-      >
-        {children}
-        <span aria-hidden>{sorted ? (descending ? ' ↓' : ' ↑') : ''}</span>
-      </button>
-    </th>
+      {children}
+    </SortHead>
   )
 }
 
@@ -227,22 +204,22 @@ function FileTable({
         <table className="card mt-3 w-full text-sm text-gray-700 dark:text-gray-300">
           <thead className="border-b text-xs text-gray-600 dark:text-gray-400">
             <tr>
-              <SortHead search={search} column="path" className="text-left">
+              <FileSortHead search={search} column="path" className="text-left">
                 File
-              </SortHead>
-              <SortHead
+              </FileSortHead>
+              <FileSortHead
                 search={search}
                 column="partition"
                 className="hidden text-left md:table-cell"
               >
                 Partition
-              </SortHead>
-              <SortHead search={search} column="rows" className="text-right">
+              </FileSortHead>
+              <FileSortHead search={search} column="rows" className="text-right">
                 Rows
-              </SortHead>
-              <SortHead search={search} column="bytes" className="text-right">
+              </FileSortHead>
+              <FileSortHead search={search} column="bytes" className="text-right">
                 Size
-              </SortHead>
+              </FileSortHead>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -312,36 +289,27 @@ export function Files({ table, listing, inspecting }: Props) {
   const { version, page, params } = search
   const { data: found, error } = useFiles(table.id, version, params, page)
 
-  if (error) {
-    return (
-      <p className={`mt-6 ${NOTE}`} role="alert">
-        {inspecting ? 'Waiting for the inspection…' : `${error.message}.`}
-      </p>
-    )
-  }
-  if (!found) return <p className={`mt-6 ${NOTE}`}>Loading…</p>
-  const { snapshot } = found
   return (
-    <section className="mt-6" aria-labelledby="files">
-      <h2
-        id="files"
-        className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100"
-      >
-        Files of {table.report.format === 'delta' ? 'version' : 'snapshot'} {snapshot.snapshot_id}
-        {snapshot.is_current && <Badge tone="ocean">Current</Badge>}
-        {!snapshot.in_table && <Badge tone="neutral">Gone from the table</Badge>}
-      </h2>
-      <p className={`mt-1 ${NOTE}`}>
-        Written {new Date(snapshot.committed_at).toLocaleString()} ·{' '}
-        <TextLink to={`/tables/${table.id}/history`}>Choose another</TextLink> ·{' '}
-        <TextLink to={`/tables/${table.id}/sample?version=${snapshot.snapshot_id}`}>
-          Sample rows
-        </TextLink>
-      </p>
-      {found.stored ? (
-        <FileTable found={found} table={table} search={search} />
-      ) : (
-        <NotListed id={table.id} found={found} task={listing(snapshot.snapshot_id)} />
+    <section className="mt-6" aria-labelledby="of-version">
+      <VersionHead
+        table={table}
+        title="Files"
+        named={version}
+        snapshot={error ? undefined : found?.snapshot}
+        withGone
+        link={(shown) => (
+          <TextLink to={`/tables/${table.id}/sample?version=${shown}`}>Sample rows</TextLink>
+        )}
+      />
+      {error && (
+        <p className={`mt-3 ${NOTE}`} role="alert">
+          {inspecting ? 'Waiting for the inspection…' : `${error.message}.`}
+        </p>
+      )}
+      {!error && !found && <p className={`mt-3 ${NOTE}`}>Loading…</p>}
+      {!error && found?.stored && <FileTable found={found} table={table} search={search} />}
+      {!error && found && !found.stored && (
+        <NotListed id={table.id} found={found} task={listing(found.snapshot.snapshot_id)} />
       )}
     </section>
   )

@@ -94,6 +94,14 @@ export function useSnapshots(id: number) {
   })
 }
 
+/** The newest versions, to choose one of. */
+export function useVersions(id: number) {
+  return useQuery({
+    queryKey: [...TABLES_KEY, id, 'versions'],
+    queryFn: () => api.get<SnapshotPage>(`/tables/${id}/snapshots?limit=${MOST}&offset=0`),
+  })
+}
+
 /** Reads every snapshot, also those that the page has not loaded, and the branches and tags. */
 export function useWholeHistory(id: number) {
   return async () => {

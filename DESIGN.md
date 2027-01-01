@@ -50,10 +50,12 @@ Each accent has one meaning:
 |---|---|---|
 | **Ocean** (blue) | Primary, in progress | Main buttons, focus rings, running tasks |
 | **Seafoam** (green) | Good, done | Completed tasks, connected services, resolved findings |
-| **Ember** (orange) | Needs attention | Failed tasks, unreachable services, open findings |
+| **Ember** (orange) | Needs attention | Failed tasks, unreachable services |
 | Gray | Neutral | Waiting or cancelled tasks, secondary text |
 
 - A badge has a pale background with dark text of the same color, and the reverse in dark mode.
+- Findings have a color for each level: high is strong ember, medium is sand (yellow), low is gray. Sand is
+  used for nothing else.
 - Color never carries meaning alone. A state always has a word beside it.
 - Jidou uses red for failed tasks and two kinds of focus ring. TableSleuth does not.
 
@@ -61,7 +63,7 @@ Each accent has one meaning:
 
 System fonts only.
 
-- **Title:** 20px, semibold. One per page.
+- **Title:** 20px, semibold. One per page. The numbers at the top of the dashboard have this size too.
 - **Section heading:** 14px, medium.
 - **Body:** 14px.
 - **Label:** 12px, for badges, times and notes.
@@ -91,7 +93,10 @@ font.
   `index.css`. When a question or form closes, the focus returns to the button that opened it
   (`useReturnFocus`).
 - **Foldout** (`ui/Foldout`): a row that opens when it is clicked, for earlier results that would make a page
-  long. The closed row already says what matters.
+  long. The closed row already says what matters. It can have a link at its end, next to the summary and not in it.
+- **Version heading** (`VersionHead`): says which version a tab shows, and lets the user choose another.
+- **Sortable heading** (`ui/SortHead`): sorts a table by its column. Numbers start with the largest, and
+  unknown values always come last.
 - **PageHeading**: the one title of a page. It also names the browser's tab.
 - **Link**: underlined inside a paragraph, where only the color would tell it from the text.
 

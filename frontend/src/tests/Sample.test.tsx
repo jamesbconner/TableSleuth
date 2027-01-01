@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { LibraryTable, Sample, Task } from '@/api/types'
+import type { LibraryTable, Sample, Snapshot, Task } from '@/api/types'
 import ParquetFiles from '@/pages/ParquetFiles'
 import TableDetail from '@/pages/TableDetail'
 
@@ -62,7 +62,13 @@ function task(changes: Partial<Task>): Task {
   }
 }
 
+function version(id: string, changes: Partial<Snapshot> = {}) {
+  const snapshot = { snapshot_id: id, committed_at: '2026-12-30T12:00:00Z', in_table: true }
+  return { ...snapshot, is_current: false, ...changes } as Snapshot
+}
+
 let inTable: boolean
+let versions: Snapshot[]
 let tasks: Task[]
 let sample: Sample | null
 let asked: string[]
@@ -87,10 +93,13 @@ const server = setupServer(
   http.get('/api/parquet/profiles', () => HttpResponse.json({ columns: [], profiles: [] })),
   http.get('/api/tasks', () => HttpResponse.json(tasks)),
   http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
-  http.get('/api/tables/1/snapshots/:version/files', () =>
+  http.get('/api/tables/1/snapshots', () =>
+    HttpResponse.json({ total: versions.length, unread: 0, snapshots: versions }),
+  ),
+  http.get('/api/tables/1/snapshots/:version/files', ({ params }) =>
     HttpResponse.json({
       snapshot: {
-        snapshot_id: '7',
+        snapshot_id: params.version === 'current' ? '7' : params.version,
         committed_at: '2026-12-30T12:00:00Z',
         in_table: inTable,
         is_current: inTable,
@@ -98,7 +107,7 @@ const server = setupServer(
     }),
   ),
   http.get('/api/parquet', () => HttpResponse.json(FILE)),
-  http.post('/api/tables/1/snapshots/7/sample', start),
+  http.post('/api/tables/1/snapshots/:version/sample', start),
   http.post('/api/parquet/sample', start),
   http.get('/api/samples/5', () =>
     sample
@@ -112,6 +121,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket)
   FakeSocket.open = []
   inTable = true
+  versions = [version('7', { is_current: true }), version('6'), version('5', { in_table: false })]
   tasks = []
   asked = []
   sample = {
@@ -176,6 +186,49 @@ test('rows are read only when asked for, and then shown', async () => {
   ])
   expect(screen.getByText('2 rows. 3 columns.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+})
+
+test('another version can be chosen, and its rows are read', async () => {
+  show('/tables/1/sample')
+  const chooser = await screen.findByRole('combobox', { name: 'Version' })
+  expect(chooser).toHaveValue('7')
+  const options = within(chooser).getAllByRole('option')
+  expect(options.map((each) => each.textContent?.split(' · ').slice(1).join())).toEqual([
+    '7,Current',
+    '6',
+    '5,Gone',
+  ])
+  // Its rows can't be read any more.
+  expect(options[2]).toBeDisabled()
+
+  chooser.focus()
+  fireEvent.change(chooser, { target: { value: '6' } })
+  expect(await screen.findByRole('region', { name: 'Sample of version 6' })).toBeInTheDocument()
+  // The same one, so that the keyboard can go on.
+  expect(chooser).toHaveFocus()
+  expect(chooser).toHaveValue('6')
+  fireEvent.click(await screen.findByRole('button', { name: 'Read rows' }))
+  await waitFor(() => expect(asked).toEqual(['/api/tables/1/snapshots/6/sample']))
+})
+
+test('a version that is not in the list stays chosen', async () => {
+  show('/tables/1/sample?version=2')
+  const chooser = await screen.findByRole('combobox', { name: 'Version' })
+  expect(chooser).toHaveValue('2')
+  expect(screen.queryByRole('link', { name: 'Older ones' })).not.toBeInTheDocument()
+})
+
+test('very old versions are found in the history', async () => {
+  server.use(
+    http.get('/api/tables/1/snapshots', () =>
+      HttpResponse.json({ total: 501, unread: 0, snapshots: versions }),
+    ),
+  )
+  show('/tables/1/sample')
+  expect(await screen.findByRole('link', { name: 'Older ones' })).toHaveAttribute(
+    'href',
+    '/tables/1/history',
+  )
 })
 
 test('of very many columns some are shown, and any can be found', async () => {

@@ -240,6 +240,7 @@ def load(copy: Copy) -> list[str]:
             f"{files}?search=abc&offset=50",
             f"{path}/comparison?before={before}&after={newest}",
             "/dashboard",
+            "/changes?limit=100",
             "/tasks",
         ):
             started_at = time.monotonic()

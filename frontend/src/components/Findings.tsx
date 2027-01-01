@@ -1,38 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Finding, LibraryTable } from '@/api/types'
-import { LevelBadge } from '@/components/LevelBadge'
+import { FindingContent, FindingHeading } from '@/components/FindingContent'
 import { SaveCsv } from '@/components/SaveCsv'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Command } from '@/components/ui/Command'
+import { Foldout } from '@/components/ui/Foldout'
 import { Input } from '@/components/ui/Input'
 import { Notice } from '@/components/ui/Notice'
 import { TextLink } from '@/components/ui/TextLink'
 import { useChangeFinding, useFindings } from '@/hooks/useFindings'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { findingsCsv } from '@/utils/findingsCsv'
-import { formatBytes, formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
-
-type Evidence = Finding['content']['evidence'][number]
-
-function formatEvidence({ value, unit }: Evidence): string {
-  if (typeof value === 'string') return value
-  switch (unit) {
-    case 'bytes':
-      return formatBytes(value)
-    case 'percent':
-      // Rounded down, so that a value never seems to reach a limit that it doesn't.
-      return value > 0 && value < 0.01 ? 'Under 1%' : `${Math.floor(value * 100 + 1e-9)}%`
-    case 'times':
-      return `${formatCount(value)} times`
-    default:
-      return formatCount(value)
-  }
-}
 
 function DismissForm({
   change,
@@ -77,20 +58,17 @@ function DismissForm({
   )
 }
 
-function State({ finding }: { finding: Finding }) {
-  if (finding.state === 'resolved') return <Badge tone="seafoam">Resolved</Badge>
-  if (finding.state === 'dismissed') return <Badge tone="neutral">Dismissed</Badge>
-  return <LevelBadge level={finding.level} />
+function ChangeError({ error }: { error: Error | null }) {
+  return (
+    error && (
+      <p role="alert" className={ERROR}>
+        It could not be changed: {error.message}.
+      </p>
+    )
+  )
 }
 
-function when(finding: Finding): string {
-  const since = `Since ${new Date(finding.first_seen_at).toLocaleString()}`
-  return finding.resolved_at
-    ? `${since}, resolved by ${new Date(finding.resolved_at).toLocaleString()}`
-    : since
-}
-
-interface CardProps {
+interface FindingProps {
   finding: Finding
   tableId: number
   /** Whether the user just moved it here, so the keyboard should follow. */
@@ -98,119 +76,129 @@ interface CardProps {
   onMove: () => void
 }
 
-function FindingCard({ finding, tableId, moved, onMove }: CardProps) {
-  const [dismissing, setDismissing] = useState(false)
-  const card = useRef<HTMLElement>(null)
-  const { button, close } = useReturnFocus()
-  const change = useChangeFinding(tableId)
-  const { content, state } = finding
-  const headingId = `finding-${finding.id}`
-
+/** What both kinds of findings share: the place that gets the keyboard, and the name. */
+function FindingArticle({
+  finding,
+  moved,
+  className,
+  children,
+}: Pick<FindingProps, 'finding' | 'moved'> & { className?: string; children: ReactNode }) {
+  const article = useRef<HTMLElement>(null)
   useEffect(() => {
     // Without scrolling, because the group can be far down.
-    if (moved) card.current?.focus({ preventScroll: true })
-    // Only when the card appears in its new group.
+    if (moved) article.current?.focus({ preventScroll: true })
+    // Only when the finding appears in its new group.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
   return (
-    <li>
-      <article ref={card} tabIndex={-1} aria-labelledby={headingId} className="card px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 id={headingId} className={HEADING}>
-            {content.title}
-          </h3>
-          <State finding={finding} />
-          <span className="text-xs text-gray-600 dark:text-gray-400">{when(finding)}</span>
-          {state === 'open' && !dismissing && (
-            <Button
-              ref={button}
-              variant="quiet"
-              className="ml-auto"
-              onClick={() => setDismissing(true)}
-            >
-              Dismiss
-            </Button>
-          )}
-          {state === 'dismissed' && (
-            <Button
-              variant="quiet"
-              className="ml-auto"
-              disabled={change.isPending}
-              onClick={() => {
-                onMove()
-                change.mutate({ id: finding.id, dismissed: false })
-              }}
-            >
-              Restore
-            </Button>
-          )}
-        </div>
-        {dismissing && (
-          <DismissForm
-            change={(note) => {
+    <article
+      ref={article}
+      tabIndex={-1}
+      aria-labelledby={`finding-${finding.id}`}
+      className={className}
+    >
+      {children}
+    </article>
+  )
+}
+
+function OpenFinding({ finding, tableId, moved, onMove }: FindingProps) {
+  const [dismissing, setDismissing] = useState(false)
+  const { button, close } = useReturnFocus()
+  const change = useChangeFinding(tableId)
+  return (
+    <FindingArticle finding={finding} moved={moved} className="card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <FindingHeading finding={finding} />
+        {!dismissing && (
+          <Button
+            ref={button}
+            variant="quiet"
+            className="ml-auto"
+            onClick={() => setDismissing(true)}
+          >
+            Dismiss
+          </Button>
+        )}
+      </div>
+      {dismissing && (
+        <DismissForm
+          change={(note) => {
+            onMove()
+            return change.mutateAsync({ id: finding.id, dismissed: true, note })
+          }}
+          onDone={() => close(() => setDismissing(false))}
+        />
+      )}
+      <ChangeError error={change.error} />
+      <FindingContent finding={finding} />
+    </FindingArticle>
+  )
+}
+
+/** A finding that needs nothing now: a row, and the rest when it is opened. */
+function FoldedFinding({ finding, tableId, moved, onMove }: FindingProps) {
+  const change = useChangeFinding(tableId)
+  const isDismissed = finding.state === 'dismissed'
+  const summary = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <FindingHeading finding={finding} />
+      </div>
+      {finding.note && isDismissed && (
+        <p className={`break-words ${NOTE}`}>Your note: {finding.note}</p>
+      )}
+    </>
+  )
+  return (
+    <FindingArticle finding={finding} moved={moved} className="-outline-offset-2">
+      <Foldout summary={summary}>
+        <FindingContent finding={finding} />
+        {isDismissed && (
+          <Button
+            variant="quiet"
+            className="mt-2 -ml-2"
+            disabled={change.isPending}
+            onClick={() => {
               onMove()
-              return change.mutateAsync({ id: finding.id, dismissed: true, note })
+              change.mutate({ id: finding.id, dismissed: false })
             }}
-            onDone={() => close(() => setDismissing(false))}
-          />
+          >
+            Restore
+          </Button>
         )}
-        {change.error && (
-          <p role="alert" className={ERROR}>
-            It could not be changed: {change.error.message}.
-          </p>
-        )}
-        {finding.note && state === 'dismissed' && (
-          <p className={`mt-2 break-words ${NOTE}`}>Your note: {finding.note}</p>
-        )}
-        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
-          {content.evidence.map((each) => (
-            <div key={each.label} className="min-w-0">
-              <dt className="text-xs text-gray-600 dark:text-gray-400">{each.label}</dt>
-              <dd className="text-sm break-words text-gray-900 tabular-nums dark:text-gray-100">
-                {formatEvidence(each)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {state !== 'resolved' && (
-          <>
-            <p className="mt-3 max-w-prose text-sm text-gray-700 dark:text-gray-300">
-              {content.why} {content.advice}
-            </p>
-            {content.command && <Command text={content.command} />}
-            <p className="mt-2 max-w-prose text-xs text-gray-600 dark:text-gray-400">
-              Limit: {content.limit}.
-            </p>
-          </>
-        )}
-      </article>
-    </li>
+        <ChangeError error={change.error} />
+      </Foldout>
+    </FindingArticle>
   )
 }
 
 interface GroupProps {
   title: string
   findings: Finding[]
+  /** Folded ones are rows of one card. */
+  folded?: boolean
   id: number
   moved: number | null
   onMove: (finding: number) => void
 }
 
-function Group({ title, findings, id, moved, onMove }: GroupProps) {
+function Group({ title, findings, folded = false, id, moved, onMove }: GroupProps) {
   if (findings.length === 0) return null
+  const Item = folded ? FoldedFinding : OpenFinding
   return (
     <section className="mt-6">
       <h2 className={HEADING}>{title}</h2>
-      <ul className="mt-2 space-y-3">
+      <ul className={folded ? 'card mt-2 divide-y overflow-hidden' : 'mt-2 space-y-3'}>
         {findings.map((each) => (
-          <FindingCard
-            key={each.id}
-            finding={each}
-            tableId={id}
-            moved={moved === each.id}
-            onMove={() => onMove(each.id)}
-          />
+          <li key={each.id}>
+            <Item
+              finding={each}
+              tableId={id}
+              moved={moved === each.id}
+              onMove={() => onMove(each.id)}
+            />
+          </li>
         ))}
       </ul>
     </section>
@@ -265,8 +253,8 @@ export function Findings({ table, inspecting }: { table: LibraryTable; inspectin
         />
       )}
       <Group title="Open" findings={open} {...group} />
-      <Group title="Dismissed" findings={inState('dismissed')} {...group} />
-      <Group title="Resolved" findings={inState('resolved')} {...group} />
+      <Group title="Dismissed" findings={inState('dismissed')} folded {...group} />
+      <Group title="Resolved" findings={inState('resolved')} folded {...group} />
     </>
   )
 }

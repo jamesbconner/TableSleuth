@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.9] - 2027-01-01
+
+### Added
+
+- The **Dashboard** starts with the number of tables, open findings, table changes in the past 7 days and tables
+  that were not checked. Each number leads to its list
+- The changes on the dashboard can be filtered by table, and you choose how many are shown
+- The new page **Findings** has a row for each table with open findings. It opens to show them. They are no longer on
+  the dashboard
+- The **Tables** page can be sorted by every column except the state, and has a new column with the open findings.
+  It remembers the order
+
+### Changed
+
+- High findings are orange and medium ones are yellow. Before, both had the same color
+- The API has the changes at `/api/changes`. `/api/dashboard` no longer has `findings` and `changes`
+- Dismissed and resolved findings are rows that open when they are clicked
+- Tasks that are completed or cancelled take one line. **Show log** shows the rest
+
+### Fixed
+
+- **Sample**, **Profile** and **Files** let you choose the version. Before, **Choose another** led to the history, which
+  had no way back to the sample or the profile. The history links to the sample of each version now
+- A table whose metadata states an impossible number of rows, files or bytes can be inspected. The number is unknown
+
 ## [1.0.8] - 2027-01-01
 
 ### Changed

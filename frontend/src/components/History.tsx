@@ -71,6 +71,14 @@ function Row({ id, snapshot, refs, chosen, onChoose }: RowProps) {
           >
             Files
           </TextLink>
+          {inTable && (
+            <TextLink
+              to={`/tables/${id}/sample?version=${snapshot.snapshot_id}`}
+              aria-label={`Sample of ${snapshot.snapshot_id}`}
+            >
+              Sample
+            </TextLink>
+          )}
           {snapshot.parent_id && (
             <TextLink
               to={compareAddress(id, snapshot.parent_id, snapshot.snapshot_id)}

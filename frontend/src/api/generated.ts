@@ -113,9 +113,29 @@ export interface paths {
         };
         /**
          * Get Dashboard
-         * @description Return the open findings of all tables, and what changed lately.
+         * @description Count the open findings of all tables and what changed lately.
          */
         get: operations["get_dashboard_api_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Changes
+         * @description List what inspections noticed in the last 7 days, newest first.
+         */
+        get: operations["list_changes_api_changes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1348,15 +1368,11 @@ export interface components {
             tables: number;
             levels: components["schemas"]["LevelCounts"];
             /**
-             * Findings
-             * @description The worst 50 that are open
+             * By Table
+             * @description Only tables that have open findings, the worst first
              */
-            findings: components["schemas"]["OpenFindingInfo"][];
-            /**
-             * Changes
-             * @description The newest 10
-             */
-            changes: components["schemas"]["RecentChangeInfo"][];
+            by_table: components["schemas"]["TableLevelsInfo"][];
+            recent: components["schemas"]["RecentCountsInfo"];
             /** Not Checked */
             not_checked: components["schemas"]["NotCheckedInfo"][];
         };
@@ -1854,35 +1870,6 @@ export interface components {
             reason: string;
         };
         /**
-         * OpenFindingInfo
-         * @description An open finding of one of the tables.
-         */
-        OpenFindingInfo: {
-            /** Table Id */
-            table_id: number;
-            /** Table Name */
-            table_name: string;
-            /** Rule */
-            rule: string;
-            /**
-             * Level
-             * @enum {string}
-             */
-            level: "low" | "medium" | "high";
-            /** Title */
-            title: string;
-            /**
-             * Subject
-             * @description What it is about, if a rule can find several things
-             */
-            subject: string;
-            /**
-             * First Seen At
-             * Format: date-time
-             */
-            first_seen_at: string;
-        };
-        /**
          * ParquetColumn
          * @description What the footer says about one column.
          */
@@ -2183,6 +2170,40 @@ export interface components {
              * @description How many are new
              */
             versions: number | null;
+        };
+        /**
+         * RecentChanges
+         * @description What inspections noticed in the last 7 days.
+         */
+        RecentChanges: {
+            /**
+             * Total
+             * @description How many there are, also those that are not in the list
+             */
+            total: number;
+            /**
+             * Changes
+             * @description Newest first
+             */
+            changes: components["schemas"]["RecentChangeInfo"][];
+        };
+        /**
+         * RecentCountsInfo
+         * @description How much inspections noticed in the last 7 days.
+         */
+        RecentCountsInfo: {
+            /**
+             * Found
+             * @description Findings that are new
+             */
+            found: number;
+            /** Resolved */
+            resolved: number;
+            /**
+             * New Versions
+             * @description Inspections that found new versions
+             */
+            new_versions: number;
         };
         /**
          * RefInfo
@@ -2738,6 +2759,22 @@ export interface components {
              * @description Open ones first, and the worst of those
              */
             findings: components["schemas"]["FindingInfo"][];
+        };
+        /**
+         * TableLevelsInfo
+         * @description How many open findings of each level a table has.
+         */
+        TableLevelsInfo: {
+            /** Low */
+            low: number;
+            /** Medium */
+            medium: number;
+            /** High */
+            high: number;
+            /** Table Id */
+            table_id: number;
+            /** Table Name */
+            table_name: string;
         };
         /**
          * TablePreview
@@ -3333,6 +3370,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardInfo"];
+                };
+            };
+        };
+    };
+    list_changes_api_changes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Part of a table's name */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentChanges"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -13,16 +13,6 @@ class _OfTable(BaseModel):
     table_name: str
 
 
-class OpenFindingInfo(_OfTable):
-    """An open finding of one of the tables."""
-
-    rule: str
-    level: Literal["low", "medium", "high"]
-    title: str
-    subject: str = Field(description="What it is about, if a rule can find several things")
-    first_seen_at: datetime
-
-
 class RecentChangeInfo(_OfTable):
     """Something that an inspection noticed."""
 
@@ -30,6 +20,13 @@ class RecentChangeInfo(_OfTable):
     at: datetime
     title: str | None = Field(description="Of the finding")
     versions: int | None = Field(description="How many are new")
+
+
+class RecentChanges(BaseModel):
+    """What inspections noticed in the last 7 days."""
+
+    total: int = Field(description="How many there are, also those that are not in the list")
+    changes: list[RecentChangeInfo] = Field(description="Newest first")
 
 
 class NotCheckedInfo(_OfTable):
@@ -46,6 +43,20 @@ class LevelCounts(BaseModel):
     high: int
 
 
+class TableLevelsInfo(_OfTable, LevelCounts):
+    """How many open findings of each level a table has."""
+
+
+class RecentCountsInfo(BaseModel):
+    """How much inspections noticed in the last 7 days."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    found: int = Field(description="Findings that are new")
+    resolved: int
+    new_versions: int = Field(description="Inspections that found new versions")
+
+
 class DashboardInfo(BaseModel):
     """What matters about all tables."""
 
@@ -53,6 +64,8 @@ class DashboardInfo(BaseModel):
 
     tables: int = Field(description="How many are in the library")
     levels: LevelCounts
-    findings: list[OpenFindingInfo] = Field(description="The worst 50 that are open")
-    changes: list[RecentChangeInfo] = Field(description="The newest 10")
+    by_table: list[TableLevelsInfo] = Field(
+        description="Only tables that have open findings, the worst first"
+    )
+    recent: RecentCountsInfo
     not_checked: list[NotCheckedInfo]

@@ -29,7 +29,7 @@ export default function Tasks() {
         {tasks?.length === TASK_LIMIT && <p>Showing the newest {TASK_LIMIT}.</p>}
       </div>
 
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-4 space-y-2">
         {tasks?.map((task) => (
           <TaskCard key={task.id} task={task} live={live} />
         ))}

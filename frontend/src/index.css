@@ -73,6 +73,12 @@
   --color-ember-800: #6e3d16;
   --color-ember-900: #4a2a10;
   --color-ember-950: #2e1a0a;
+
+  /* Only for findings of medium level, between gray and ember. */
+  --color-sand-100: #f8ecad;
+  --color-sand-200: #ecd983;
+  --color-sand-800: #5c4a0b;
+  --color-sand-900: #40340a;
 }
 
 /* Global dark mode toggle: activates any `dark:` utility whenever the
