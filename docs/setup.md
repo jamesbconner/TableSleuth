@@ -176,7 +176,7 @@ backup, and your settings are only in the one from the Status page.
 Make a backup, then:
 
     git fetch --tags
-    git switch --detach v1.0.5
+    git switch --detach v1.0.10
     docker compose up --detach --wait
 
 Take the version you want from the [releases](https://github.com/jamesbconner/TableSleuth/releases). The

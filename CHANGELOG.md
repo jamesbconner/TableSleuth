@@ -6,67 +6,41 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.10] - 2027-01-01
 
-### Added
-
-- The **Dashboard** says which connections are set up, AWS, local and REST, and whether they work
-- **Status** shows whether the folder with local tables can be read
-- **Tasks** can be filtered by kind and state, and has pages. The API has them at `GET /api/tasks/search`
-
-### Changed
-
-- **Profile** opens the columns that were read last, and folds those that were profiled earlier. The same goes for the
-  profile of a Parquet file
-
-## [1.0.9] - 2027-01-01
+This also has everything from 1.0.6 to 1.0.9, which were not released.
 
 ### Added
 
+- Delta tables in Glue are listed with the Iceberg ones, and are added in the same way. Until now, they could
+  only be added by their path. The commands that findings suggest name them as Spark does
+- **Find tables** lists the Iceberg and Delta tables in a folder and in all folders in it, on your computer or
+  on S3. They can be looked at, and added one by one or all at once. Those that the library has already are
+  marked, also when they were added from a catalog
 - The **Dashboard** starts with the number of tables, open findings, table changes in the past 7 days and tables
   that were not checked. Each number leads to its list
+- The **Dashboard** says which connections are set up, AWS, local and REST, and whether they work. **Status** shows
+  whether the folder with local tables can be read
 - The changes on the dashboard can be filtered by table, and you choose how many are shown
 - The new page **Findings** has a row for each table with open findings. It opens to show them. They are no longer on
   the dashboard
 - The **Tables** page can be sorted by every column except the state, and has a new column with the open findings.
   It remembers the order
+- **Tasks** can be filtered by kind and state, and has pages. Until now, only the newest 50 could be seen
 
 ### Changed
 
+- Earlier results are rows that open when they are clicked: speed tests, profiles of tables and Parquet files, and
+  dismissed and resolved findings. Only the newest speed test and profile are shown in full
 - High findings are orange and medium ones are yellow. Before, both had the same color
-- The API has the changes at `/api/changes`. `/api/dashboard` no longer has `findings` and `changes`
-- Dismissed and resolved findings are rows that open when they are clicked
 - Tasks that are completed or cancelled take one line. **Show log** shows the rest
+- In the API, `GET /catalogs/{name}/tables` gives each table's format with its name
+- In the API, the changes are at `GET /changes`. `GET /dashboard` no longer has `findings` and `changes`
+- The API has two new addresses: `GET /tasks/search` and `GET /local-folders`
 
 ### Fixed
 
 - **Sample**, **Profile** and **Files** let you choose the version. Before, **Choose another** led to the history, which
   had no way back to the sample or the profile. The history links to the sample of each version now
 - A table whose metadata states an impossible number of rows, files or bytes can be inspected. The number is unknown
-
-## [1.0.8] - 2027-01-01
-
-### Changed
-
-- On the **Speed** page, only the newest test of the chosen versions is shown in full. Earlier tests are rows
-  with the query, the result and the time, and open when they are clicked
-
-## [1.0.7] - 2027-01-01
-
-### Added
-
-- **Find tables** lists the Iceberg and Delta tables in a folder and in all folders in it, on your computer or
-  on S3. They can be looked at, and added one by one or all at once. Those that the library has already are
-  marked, also when they were added from a catalog
-
-## [1.0.6] - 2027-01-01
-
-### Added
-
-- Delta tables in Glue are listed with the Iceberg ones, and are added in the same way. Until now, they could
-  only be added by their path. The commands that findings suggest name them as Spark does
-
-### Changed
-
-- In the API, `GET /catalogs/{name}/tables` gives each table's format with its name
 
 ## [1.0.5] - 2027-01-01
 
