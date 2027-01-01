@@ -86,12 +86,18 @@ All checks must pass. The maintainer merges.
 
 ## Releases
 
-Version numbers follow [Semantic Versioning](https://semver.org/). For a release, the maintainer:
+Version numbers follow [Semantic Versioning](https://semver.org/). Not every version is released. For a new
+version, the maintainer:
 
-1. sets the version in `pyproject.toml`, `src/tablesleuth/__init__.py`, `docker-compose.yml`, `README.md`
-   and `docs/setup.md`, and runs `uv lock`. A test compares them;
-2. gives the changes in `CHANGELOG.md` a heading with the version, which become the release notes;
-3. merges that, and pushes a tag such as `v1.0.0`.
+1. sets it in `pyproject.toml` and `src/tablesleuth/__init__.py`, and runs `uv lock`;
+2. gives the changes in `CHANGELOG.md` a heading with the version.
+
+To release it as well, the maintainer:
+
+1. sets it in `docker-compose.yml`, `README.md` and `docs/setup.md`, which say what people install. They
+   keep the last released version until then, because nothing else can be downloaded;
+2. merges that, and pushes a tag such as `v1.0.0`. The part of `CHANGELOG.md` under that version becomes the
+   release notes, so it should also have what came with versions that were not released.
 
 GitHub then builds the images for Intel and ARM, tries them, publishes them, and follows the quickstart
 with them. Only when that worked, it makes them `latest` and creates the release. `.github/workflows/release.yml` has the steps.

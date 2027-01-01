@@ -39,12 +39,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: The tag, the version and the changelog agree
+      - name: The tag, the version, the changelog and the guides agree
         if: github.ref_type == 'tag'
         run: |
           version="${GITHUB_REF_NAME#v}"
           grep --fixed-strings --line-regexp "version = \"$version\"" pyproject.toml
           grep --fixed-strings "## [$version]" CHANGELOG.md
+          grep --fixed-strings "backend:\${TABLESLEUTH_VERSION:-$version}" docker-compose.yml
+          grep --fixed-strings "frontend:\${TABLESLEUTH_VERSION:-$version}" docker-compose.yml
+          grep --fixed-strings -- "--branch v$version " README.md
+          grep --fixed-strings --line-regexp "    git switch --detach v$version" docs/setup.md
 
       - name: Build
         env:

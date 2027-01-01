@@ -37,19 +37,26 @@ def test_links_lead_somewhere(page):
 
 
 def test_the_version_is_the_same_everywhere():
-    """Except while the next one is being developed, when people still install the last one."""
-    if "dev" in __version__:
-        return
-    for file, before in {
-        "pyproject.toml": 'version = "',
-        "docker-compose.yml": "tablesleuth-backend:${TABLESLEUTH_VERSION:-",
-        "./docker-compose.yml": "tablesleuth-frontend:${TABLESLEUTH_VERSION:-",
-        "README.md": "--branch v",
-        "docs/setup.md": "--detach v",
-        "CHANGELOG.md": "## [",
-    }.items():
+    for file, before in {"pyproject.toml": 'version = "', "CHANGELOG.md": "## ["}.items():
         text = (ROOT / file).read_text(encoding="utf-8")
         assert re.search(rf"{re.escape(before + __version__)}\b", text), file
+
+
+def test_people_are_told_to_install_one_version():
+    """It can be older than this one, because not every version is released."""
+    named = set()
+    for file, before in [
+        ("docker-compose.yml", "tablesleuth-backend:${TABLESLEUTH_VERSION:-"),
+        ("docker-compose.yml", "tablesleuth-frontend:${TABLESLEUTH_VERSION:-"),
+        ("README.md", "--branch v"),
+        ("docs/setup.md", "--detach v"),
+    ]:
+        text = (ROOT / file).read_text(encoding="utf-8")
+        found = re.findall(rf"{re.escape(before)}(\d+\.\d+\.\d+)", text)
+        assert found, file
+        named |= set(found)
+    [version] = named
+    assert f"## [{version}]" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
 def test_every_setting_in_the_guide_exists():
