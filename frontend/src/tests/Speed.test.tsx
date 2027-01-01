@@ -89,7 +89,9 @@ const server = setupServer(
   ),
   http.get('/api/tasks', () => HttpResponse.json(tasks)),
   http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
-  http.get('/api/tables/1/speed-tests', () => HttpResponse.json({ kinds: KINDS, runs: 6, tests })),
+  http.get('/api/tables/1/speed-tests', () =>
+    HttpResponse.json({ kinds: KINDS, runs: [5, 10, 20], tests }),
+  ),
   http.get('/api/tables/1/speed-tests/choice', () => HttpResponse.json(choice)),
   http.post('/api/tables/1/speed-tests', async ({ request }) => {
     sent.push({ search: new URL(request.url).search, body: await request.json() })
@@ -154,7 +156,7 @@ test('a test is started, followed and shown', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Run the test' }))
   expect(await screen.findByText(/Running the query/)).toHaveTextContent('(3 of 12)')
   expect(sent).toEqual([
-    { search: '?before=1&after=2', body: { kind: 'read_column', column: 'city' } },
+    { search: '?before=1&after=2', body: { kind: 'read_column', column: 'city', runs: 5 } },
   ])
 
   tests = [result()]
@@ -177,9 +179,17 @@ test('a condition is sent with its value', async () => {
   fireEvent.change(await screen.findByLabelText('Test'), { target: { value: 'find_rows' } })
   fireEvent.change(screen.getByLabelText('Comparison'), { target: { value: '>=' } })
   fireEvent.change(screen.getByLabelText('Value'), { target: { value: '7' } })
+  fireEvent.change(screen.getByLabelText('Runs'), { target: { value: '20' } })
+  expect(screen.getByText(/Each version is read 21 times/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Run the test' }))
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0].body).toEqual({ kind: 'find_rows', column: 'id', comparison: '>=', value: '7' })
+  expect(sent[0].body).toEqual({
+    kind: 'find_rows',
+    column: 'id',
+    runs: 20,
+    comparison: '>=',
+    value: '7',
+  })
 })
 
 test('overlapping times and different results are said', async () => {
@@ -196,11 +206,14 @@ test('does not make up a reason', async () => {
   expect(await screen.findByText('Nothing that was counted explains it.')).toBeInTheDocument()
 })
 
-test('asks before the files are read six times from S3', async () => {
+test('asks before the files are read many times from S3', async () => {
   place = 's3://lake/orders'
   open()
+  fireEvent.change(await screen.findByLabelText('Runs'), { target: { value: '10' } })
   fireEvent.click(await screen.findByRole('button', { name: 'Run the test' }))
-  expect(screen.getByText(/This reads up to 1.2 GB from S3/)).toBeInTheDocument()
+  expect(
+    screen.getByText(/This reads up to 2.2 GB from S3. That is every file, 11 times/),
+  ).toBeInTheDocument()
   expect(sent).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Read it' }))
   await waitFor(() => expect(sent).toHaveLength(1))

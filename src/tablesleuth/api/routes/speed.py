@@ -9,6 +9,7 @@ from tablesleuth.api.errors import QUEUE_UNAVAILABLE, http_error
 from tablesleuth.db import BackgroundTask
 from tablesleuth.schemas.inspections import SNAPSHOT_ID, SnapshotInfo
 from tablesleuth.schemas.speed import (
+    RUNS_OFFERED,
     SpeedChoice,
     SpeedKind,
     SpeedRequest,
@@ -35,7 +36,7 @@ async def list_speed_tests(session: Session, table_id: int) -> SpeedTests:
         raise http_error(exc) from None
     return SpeedTests(
         kinds=[SpeedKind.model_validate(kind) for kind in speed.KINDS.values()],
-        runs=speed.RUNS,
+        runs=list(RUNS_OFFERED),
         tests=[SpeedTestInfo.model_validate(each) for each in found],
     )
 

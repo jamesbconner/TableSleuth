@@ -65,6 +65,7 @@ async def test_results_are_kept(client, inspect, run, table_ids, address, path):
         assert task.progress_message == "Completed"
     found = (await client.get(address)).json()
     assert [kind["name"] for kind in found["kinds"]] == ["read_column", "find_rows", "group"]
+    assert found["runs"] == [5, 10, 20]
     newest, oldest = found["tests"]
     assert newest["inputs"] == {"column": "id", "comparison": "=", "value": "5"}
     assert oldest["inputs"] == {"column": "id", "comparison": None, "value": None}
@@ -73,6 +74,27 @@ async def test_results_are_kept(client, inspect, run, table_ids, address, path):
     assert oldest["results"]["before"]["bytes"] > 0
     assert oldest["results"]["before"]["median_ms"] > 0
     assert "faster" in oldest["results"]
+
+
+async def test_more_runs(client, sessions, inspect, run, address):
+    await inspect("/fixtures/delta/compacted")
+    task = await run({**READ, "runs": 10}, "0", "1")
+    assert task.arguments["runs"] == "10"
+    [kept] = (await client.get(address)).json()["tests"]
+    assert len(kept["results"]["before"]["times_ms"]) == 10
+
+
+async def test_a_task_from_before_runs_could_be_chosen(client, sessions, inspect, address):
+    await inspect("/fixtures/delta/compacted")
+    params = {"before": "0", "after": "1"}
+    started = (await client.post(address, params=params, json=READ)).json()["id"]
+    async with sessions() as session:
+        task = await tasks.get_task(session, started)
+        task.arguments = {name: value for name, value in task.arguments.items() if name != "runs"}
+        await session.commit()
+    await harness._run(started, _speed_test)
+    [kept] = (await client.get(address)).json()["tests"]
+    assert len(kept["results"]["before"]["times_ms"]) == 5
 
 
 async def test_choice_has_the_columns_of_both(client, inspect, table_ids, address):
@@ -95,6 +117,7 @@ async def test_choice_has_the_columns_of_both(client, inspect, table_ids, addres
         ({**FIND, "kind": "group"}, "has no condition"),
         ({**FIND, "comparison": "OR"}, "Input should be"),
         ({**READ, "value": "5"}, "comparison and a value"),
+        ({**READ, "runs": 1000}, "Input should be 5, 10 or 20"),
         (
             {
                 **READ,

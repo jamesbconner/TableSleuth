@@ -7,7 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tablesleuth.db import BackgroundTask, Snapshot, SpeedTest
-from tablesleuth.schemas.speed import SpeedColumn, SpeedInputs, SpeedRequest, SpeedResults
+from tablesleuth.schemas.speed import (
+    USUAL_RUNS,
+    SpeedColumn,
+    SpeedInputs,
+    SpeedRequest,
+    SpeedResults,
+)
 from tablesleuth.services import inspection, library, queries, tasks
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.queries.subjects import check_length
@@ -51,7 +57,8 @@ async def start(
     arguments = {
         "before": before.snapshot_id,
         "after": after.snapshot_id,
-        **request.model_dump(exclude_none=True),
+        **request.model_dump(exclude_none=True, exclude={"runs"}),
+        "runs": str(request.runs),
     }
     check_length(**arguments)
     return await inspection.start(session, before.table_id, SPEED_TEST, **arguments)
@@ -94,13 +101,15 @@ async def run_test(
     async with sessions() as session:
         task = await tasks.get_task(session, task_id)
     given, table_id = task.arguments, task.table_id or 0
+    # A task from before an update of TableSleuth doesn't say.
+    runs = int(given.get("runs", USUAL_RUNS))
     kind = KINDS[given["kind"]]
     inputs = SpeedInputs.model_validate(
         {name: given[name] for name in SpeedInputs.model_fields if name in given}
     )
 
     def work(opened: duckdb.DuckDBPyConnection, report: queries.Report) -> SpeedResults:
-        return measure(opened, (before, after), kind, inputs, report)
+        return measure(opened, (before, after), kind, inputs, runs, report)
 
     results = await queries.work_on(
         before, work, reporter, "Running the query", SECONDS, cached=False

@@ -36,15 +36,18 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
   const [column, setColumn] = useState(columns[0].name)
   const [comparison, setComparison] = useState<Comparison>('=')
   const [value, setValue] = useState('')
+  const [runs, setRuns] = useState(tests.runs[0])
   const [asking, setAsking] = useState(false)
   const { button, close } = useReturnFocus()
   const kind = tests.kinds.find((each) => each.name === name) ?? tests.kinds[0]
   const both = before.bytes === null || after.bytes === null ? null : before.bytes + after.bytes
-  const download = downloadOf(table, both === null ? null : both * tests.runs)
+  // The first read doesn't count, but is a download too.
+  const reads = runs + 1
+  const download = downloadOf(table, both === null ? null : both * reads)
 
   function begin() {
     setAsking(false)
-    const request: SpeedRequest = { kind: kind.name, column }
+    const request: SpeedRequest = { kind: kind.name, column, runs }
     start.mutate(kind.has_condition ? { ...request, comparison, value } : request)
   }
 
@@ -106,6 +109,17 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
               </label>
             </>
           )}
+          <label className={LABEL}>
+            Runs
+            <Select
+              value={runs}
+              onChange={(event) => setRuns(Number(event.target.value) as typeof runs)}
+            >
+              {tests.runs.map((each) => (
+                <option key={each}>{each}</option>
+              ))}
+            </Select>
+          </label>
           {!asking && (
             <Button ref={button} type="submit" disabled={start.isPending}>
               Run the test
@@ -113,14 +127,14 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
           )}
         </div>
         <p className={`mt-2 ${NOTE}`}>
-          {kind.description} Each version is read {tests.runs} times, and the first one doesn’t
-          count.
+          {kind.description} Each version is read {reads} times, and the first one doesn’t count.
+          More runs can show a smaller difference.
         </p>
       </form>
       {asking && (
         <LargeRead
           download={download}
-          note={`That is every file, ${tests.runs} times.`}
+          note={`That is every file, ${reads} times.`}
           onDone={(go) => (go ? begin() : close(() => setAsking(false)))}
         />
       )}

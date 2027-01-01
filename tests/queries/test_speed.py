@@ -1,6 +1,7 @@
 """Measures queries on the test tables, whose files and rows are known."""
 
 import json
+import random
 import shutil
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from tablesleuth.services.connections import ConnectionFailedError
 from tablesleuth.services.queries import duck
 from tablesleuth.services.queries.duck import Scan
 from tablesleuth.services.speed.kinds import KINDS
-from tablesleuth.services.speed.measure import COUNTED, RUNS, measure
+from tablesleuth.services.speed.measure import measure
 from tablesleuth.services.storage import LocationRules
 
 TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
@@ -22,7 +23,7 @@ TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
 def test_speed(tmp_path):
     """Compare two versions of a Delta test table. Returns the results, and the progress."""
 
-    def use(name, versions, kind, column, comparison=None, value=None):
+    def use(name, versions, kind, column, comparison=None, value=None, runs=5):
         folder = tmp_path / name
         if not folder.exists():
             shutil.copytree(TABLES / "delta" / name, folder)
@@ -35,7 +36,7 @@ def test_speed(tmp_path):
         steps = []
         with duck.open_for(scans[0], rules, cached=False) as connection:
             found = measure(
-                connection, scans, KINDS[kind], inputs, lambda *done: steps.append(done)
+                connection, scans, KINDS[kind], inputs, runs, lambda *done: steps.append(done)
             )
         return found, steps
 
@@ -74,8 +75,14 @@ def test_a_compacted_version_reads_fewer_files(test_speed):
     assert found.after.files == counts[after]
     assert found.after.requests < found.before.requests
     assert 0 < found.after.bytes < found.before.bytes
-    assert len(found.before.times_ms) == len(found.after.times_ms) == COUNTED
-    assert steps == [(done, 2 * RUNS) for done in range(2 * RUNS)]
+    assert len(found.before.times_ms) == len(found.after.times_ms) == 5
+    assert steps == [(done, 12) for done in range(12)]
+
+
+def test_more_runs(test_speed):
+    found, steps = test_speed("compacted", (0, 1), "read_column", "id", runs=10)
+    assert len(found.before.times_ms) == len(found.after.times_ms) == 10
+    assert steps[-1] == (21, 22)
 
 
 @pytest.mark.parametrize("kind", ["read_column", "group"])
@@ -141,19 +148,43 @@ def test_conditions_need_comparable_values(test_speed):
         test_speed("variant", (1, 1), "find_rows", "details", "=", "1")
 
 
-@pytest.mark.parametrize(
-    ("before", "after", "faster"),
-    [
-        ([10, 11, 12], [5, 6, 9], "after"),
-        ([5, 6, 9], [10, 11, 12], "before"),
-        ([10, 11, 12], [5, 6, 10], None),
-        ([10, 11, 12], [5, 6, 10.5], None),
-    ],
-)
-def test_overlapping_times_are_no_clear_difference(before, after, faster):
+def _results(before, after):
     def measured(times):
         return Measured(times_ms=times, files=1, row_groups=1, bytes=1, requests=1, answer=1)
 
-    results = SpeedResults(before=measured(before), after=measured(after), same_answer=True)
-    assert results.faster == faster
-    assert results.before.median_ms == before[1]
+    return SpeedResults(before=measured(before), after=measured(after), same_answer=True)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "faster"),
+    [
+        ([10, 11, 12, 13, 14], [5, 6, 7, 8, 9], "after"),
+        ([5, 6, 7, 8, 9], [10, 11, 12, 13, 14], "before"),
+        ([10, 11, 12, 13, 14], [5, 6, 7, 8, 10], None),
+        ([10, 11, 12, 13, 14], [5, 6, 7, 8, 10.5], None),
+        ([10] * 5, [10] * 5, None),
+        # Too few to tell, whatever they are.
+        ([10, 11, 12], [1, 2, 3], None),
+        # One slow moment doesn't hide the difference, when there are more runs.
+        ([*range(20, 30)], [*range(1, 10), 99], "after"),
+        ([*range(20, 30)], [*range(1, 7), 96, 97, 98, 99], None),
+    ],
+)
+def test_which_is_faster(before, after, faster):
+    assert _results(before, after).faster == faster
+
+
+def test_the_middle_time():
+    assert _results([3, 9, 1], [1]).before.median_ms == 3
+
+
+@pytest.mark.parametrize("runs", [5, 10, 20])
+def test_chance_rarely_looks_like_a_difference(runs):
+    """Both versions are as fast here, so every difference that is found is a mistake."""
+    numbers = random.Random(1)
+
+    def times():
+        return [numbers.random() for _ in range(runs)]
+
+    wrong = sum(_results(times(), times()).faster is not None for _ in range(5000))
+    assert 0 < wrong / 5000 < 0.015

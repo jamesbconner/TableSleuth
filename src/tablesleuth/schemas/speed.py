@@ -1,14 +1,48 @@
 """Request and response models for speed tests."""
 
 from datetime import datetime
+from functools import cache
+from math import comb
 from statistics import median
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from tablesleuth.schemas.inspections import SnapshotInfo
 
 Comparison = Literal["=", "<", "<=", ">", ">="]
+Runs = Literal[5, 10, 20]
+RUNS_OFFERED: Final[tuple[Runs, ...]] = get_args(Runs)
+USUAL_RUNS: Final[Runs] = 5
+
+# A difference counts as clear when chance alone shows one as large in fewer than 1 of 100 tests.
+_BY_CHANCE: Final = 0.01
+
+
+@cache
+def _orders(before: int, after: int, pairs: int) -> int:
+    """Count the orders of all runs in which this many pairs have the run before in front."""
+    if pairs < 0 or pairs > before * after:
+        return 0
+    if before == 0 or after == 0:
+        return 1
+    # The last run of all is one before, or one after, which has all those before in front.
+    return _orders(before - 1, after, pairs) + _orders(before, after - 1, pairs - before)
+
+
+@cache
+def _exceptions_allowed(before: int, after: int) -> int:
+    """Return in how many pairs of runs the slower version may still win. None at all is -1.
+
+    This is the test by Mann and Whitney. Unlike comparing the slowest run of one version with the
+    fastest of the other, it doesn't get stricter with every run.
+    """
+    allowed, orders = -1, 0
+    while (orders := orders + _orders(before, after, allowed + 1)) * 2 < _BY_CHANCE * comb(
+        before + after, before
+    ):
+        allowed += 1
+    return allowed
 
 
 class SpeedInputs(BaseModel):
@@ -31,6 +65,7 @@ class SpeedRequest(SpeedInputs):
     """A query to test."""
 
     kind: Annotated[str, Field(max_length=50)]
+    runs: Runs = Field(USUAL_RUNS, description="How often each version is measured")
 
 
 class SpeedKind(BaseModel):
@@ -72,11 +107,13 @@ class SpeedResults(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def faster(self) -> Literal["before", "after"] | None:
-        """The faster version. Empty when the ranges overlap, so there is no clear difference."""
+        """The faster version. Empty when the difference could be chance."""
         before, after = self.before.times_ms, self.after.times_ms
-        if max(before) < min(after):
+        allowed = _exceptions_allowed(len(before), len(after))
+        if sum(each >= other for each in before for other in after) <= allowed:
             return "before"
-        return "after" if max(after) < min(before) else None
+        slower = sum(each >= other for each in after for other in before)
+        return "after" if slower <= allowed else None
 
 
 class SpeedTestInfo(BaseModel):
@@ -98,7 +135,10 @@ class SpeedTests(BaseModel):
     """The tests of a table, newest first, and what can be tested."""
 
     kinds: list[SpeedKind]
-    runs: int = Field(description="How often each version is read in a test")
+    runs: list[Runs] = Field(
+        description="How often each version can be measured, the usual number first. One more read "
+        "comes before, which doesn't count"
+    )
     tests: list[SpeedTestInfo]
 
 

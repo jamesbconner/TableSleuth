@@ -871,7 +871,7 @@ export interface paths {
         put?: never;
         /**
          * Find Unused Files
-         * @description Look for unused files of an Iceberg table in the background. Nothing is deleted.
+         * @description Look for a table's unused files in the background. Nothing is deleted.
          */
         post: operations["find_unused_files_api_tables__table_id__unused_files_post"];
         delete?: never;
@@ -2415,6 +2415,13 @@ export interface components {
             value?: string | null;
             /** Kind */
             kind: string;
+            /**
+             * Runs
+             * @description How often each version is measured
+             * @default 5
+             * @enum {integer}
+             */
+            runs: 5 | 10 | 20;
         };
         /**
          * SpeedResults
@@ -2430,7 +2437,7 @@ export interface components {
             same_answer: boolean;
             /**
              * Faster
-             * @description The faster version. Empty when the ranges overlap, so there is no clear difference.
+             * @description The faster version. Empty when the difference could be chance.
              */
             readonly faster: ("before" | "after") | null;
         };
@@ -2464,9 +2471,9 @@ export interface components {
             kinds: components["schemas"]["SpeedKind"][];
             /**
              * Runs
-             * @description How often each version is read in a test
+             * @description How often each version can be measured, the usual number first. One more read comes before, which doesn't count
              */
-            runs: number;
+            runs: (5 | 10 | 20)[];
             /** Tests */
             tests: components["schemas"]["SpeedTestInfo"][];
         };
@@ -2838,6 +2845,12 @@ export interface components {
              * @description Their size
              */
             bytes: number;
+            /**
+             * Wait Days
+             * @description Files must be this old to be judged
+             * @default 3
+             */
+            wait_days: number;
             /**
              * Recent
              * @description Files that nothing uses yet, and that are too new to judge
