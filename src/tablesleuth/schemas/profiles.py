@@ -57,7 +57,7 @@ class ColumnProfile(BaseModel):
         description="The most common values, counted exactly. Empty when there are too many "
         "different ones to count, and for nested columns"
     )
-    read_at: datetime
+    read_at: datetime = Field(description="The same for all columns that were read together")
 
 
 class ProfiledColumn(BaseModel):

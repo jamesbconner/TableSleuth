@@ -912,6 +912,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Tasks
+         * @description List the tasks with a status and of a type, newest first, and say how many there are.
+         */
+        get: operations["search_tasks_api_tasks_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/test": {
         parameters: {
             query?: never;
@@ -1273,6 +1293,7 @@ export interface components {
             /**
              * Read At
              * Format: date-time
+             * @description The same for all columns that were read together
              */
             read_at: string;
         };
@@ -2967,6 +2988,19 @@ export interface components {
             level: "info" | "warning" | "error";
             /** Message */
             message: string;
+        };
+        /**
+         * TaskPage
+         * @description A part of the tasks that were asked for, newest first.
+         */
+        TaskPage: {
+            /**
+             * Total
+             * @description How many there are on all pages
+             */
+            total: number;
+            /** Tasks */
+            tasks: components["schemas"]["TaskSummary"][];
         };
         /**
          * TaskStatus
@@ -4921,6 +4955,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_tasks_api_tasks_search_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                status?: components["schemas"]["TaskStatus"] | null;
+                task_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskPage"];
                 };
             };
             /** @description Validation Error */

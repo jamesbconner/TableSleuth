@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router'
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
 import { FilePath } from '@/components/FilePath'
 import { RunningTask } from '@/components/InspectionStatus'
@@ -6,6 +5,7 @@ import { SaveCsv } from '@/components/SaveCsv'
 import { VersionHead } from '@/components/VersionHead'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Pages } from '@/components/ui/Pages'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { Select } from '@/components/ui/Select'
 import { SortHead } from '@/components/ui/SortHead'
@@ -155,14 +155,6 @@ function Row({ file, table, search }: { file: SnapshotFile; table: LibraryTable;
   )
 }
 
-function PageLink({ page, children }: { page: number; children: string }) {
-  const { search } = useLocation()
-  const params = new URLSearchParams(search)
-  if (page > 1) params.set('page', `${page}`)
-  else params.delete('page')
-  return <TextLink to={{ search: `${params}` }}>{children}</TextLink>
-}
-
 function FileTable({
   found,
   table,
@@ -230,15 +222,7 @@ function FileTable({
           </tbody>
         </table>
       )}
-      {(pages > 1 || page > 1) && (
-        <nav aria-label="Pages" className={`mt-3 flex justify-center gap-4 ${NOTE}`}>
-          {page > 1 && <PageLink page={Math.min(page - 1, Math.max(pages, 1))}>Previous</PageLink>}
-          <span>
-            Page {formatCount(page)} of {formatCount(pages)}
-          </span>
-          {page < pages && <PageLink page={page + 1}>Next</PageLink>}
-        </nav>
-      )}
+      <Pages page={page} pages={pages} />
     </>
   )
 }

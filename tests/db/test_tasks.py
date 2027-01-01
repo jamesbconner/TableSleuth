@@ -360,6 +360,31 @@ async def test_the_endpoints(sessions, client):
         assert response.status_code == 404
 
 
+async def test_tasks_are_found_by_status_and_type(sessions, client, table_ids):
+    async def search(**query):
+        response = await client.get("/api/tasks/search", params=query)
+        assert response.status_code == 200, response.text
+        found = response.json()
+        return found["total"], [task["id"] for task in found["tasks"]]
+
+    assert await search() == (0, [])
+    ids = [await _enqueue_for(sessions, table_ids[0], name) for name in ("test", "inspect")]
+    ids.append(await _enqueue_for(sessions, table_ids[1], "inspect"))
+    async with sessions() as session:
+        await tasks.cancel(session, ids[1])
+
+    assert await search() == (3, ids[::-1])
+    assert await search(limit=2) == (3, [ids[2], ids[1]])
+    assert await search(limit=2, offset=2) == (3, [ids[0]])
+    assert await search(limit=2, offset=4) == (3, [])
+    assert await search(task_type="inspect") == (2, [ids[2], ids[1]])
+    assert await search(status="cancelled") == (1, [ids[1]])
+    assert await search(status="pending", task_type="inspect") == (1, [ids[2]])
+    assert await search(status="failed") == (0, [])
+    for wrong in ({"status": "other"}, {"offset": -1}, {"offset": 2**63}, {"limit": 0}):
+        assert (await client.get("/api/tasks/search", params=wrong)).status_code == 422
+
+
 async def test_a_task_that_cannot_be_queued_is_marked_failed(client, monkeypatch):
     def unreachable(*args, **kwargs):
         raise ConnectionError("redis://secret")

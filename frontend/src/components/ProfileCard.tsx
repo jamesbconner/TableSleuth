@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { ColumnProfile } from '@/api/types'
+import { Foldout } from '@/components/ui/Foldout'
 import { formatCount, formatRange } from '@/utils/format'
 
 const SMALL = 'text-xs text-gray-600 dark:text-gray-400'
@@ -188,25 +189,67 @@ function Common({ profile }: { profile: ColumnProfile }) {
   )
 }
 
+function Content({ profile }: { profile: ColumnProfile }) {
+  const { name, distinct, bins } = profile
+  return (
+    <div className="mt-2 grid gap-x-8 gap-y-4 md:grid-cols-2">
+      <Facts profile={profile} />
+      <div className="space-y-4">
+        {bins && <Spread name={name} bins={bins} />}
+        <Common profile={profile} />
+        {distinct === null && (
+          <p className={SMALL}>Only nulls are counted for columns with others inside.</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const NAME = 'font-mono text-sm break-all text-gray-900 dark:text-gray-100'
+
 /** What is in one column. */
 export function ProfileCard({ profile }: { profile: ColumnProfile }) {
-  const { name, type, rows, distinct, bins } = profile
+  const { name, type, rows } = profile
   return (
     <article aria-label={name} className="card px-4 py-3">
-      <h3 className="font-mono text-sm break-all text-gray-900 dark:text-gray-100">{name}</h3>
+      <h3 className={NAME}>{name}</h3>
       <p className={`break-words ${SMALL}`}>
         {type} · {formatCount(rows)} rows · read {new Date(profile.read_at).toLocaleString()}
       </p>
-      <div className="mt-2 grid gap-x-8 gap-y-4 md:grid-cols-2">
-        <Facts profile={profile} />
-        <div className="space-y-4">
-          {bins && <Spread name={name} bins={bins} />}
-          <Common profile={profile} />
-          {distinct === null && (
-            <p className={SMALL}>Only nulls are counted for columns with others inside.</p>
-          )}
-        </div>
+      <Content profile={profile} />
+    </article>
+  )
+}
+
+function inShort({ type, rows, nulls, distinct, distinct_is_exact: exact }: ColumnProfile): string {
+  const found = [type, `${formatCount(rows)} rows`]
+  found.push(nulls === 0 ? 'no nulls' : `${formatCount(nulls)} nulls`)
+  if (distinct !== null) {
+    const values = distinct === 1 ? 'value' : 'different values'
+    found.push(`${exact ? '' : 'about '}${formatCount(distinct)} ${values}`)
+  }
+  return found.join(' · ')
+}
+
+/** A column that was profiled earlier: the main numbers, and the rest when it is opened. */
+export function FoldedProfile({ profile }: { profile: ColumnProfile }) {
+  const { name, read_at: time } = profile
+  const summary = (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span className={NAME}>{name}</span>
+        <time dateTime={time} className={SMALL}>
+          {new Date(time).toLocaleString()}
+        </time>
       </div>
+      <p className={`break-words ${SMALL}`}>{inShort(profile)}</p>
+    </>
+  )
+  return (
+    <article aria-label={name}>
+      <Foldout summary={summary}>
+        <Content profile={profile} />
+      </Foldout>
     </article>
   )
 }

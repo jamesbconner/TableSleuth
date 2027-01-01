@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { listenForTaskUpdates } from '@/api/taskUpdates'
-import type { Task, TaskDetail } from '@/api/types'
+import type { Task, TaskDetail, TaskPage } from '@/api/types'
 
-export const TASK_LIMIT = 50
+const TASK_LIMIT = 50
+export const TASKS_PAGE = 25
 export const TASKS_KEY = ['tasks']
 const REFRESH_INTERVAL_MS = 250
 
@@ -55,6 +56,23 @@ export function useTasks(live: boolean) {
   })
 }
 
+/** One page of the tasks with a status and of a type. Empty means all. */
+export function useTaskSearch(live: boolean, page: number, status: string, type: string) {
+  const query = new URLSearchParams({
+    limit: `${TASKS_PAGE}`,
+    offset: `${(page - 1) * TASKS_PAGE}`,
+  })
+  if (status) query.set('status', status)
+  if (type) query.set('task_type', type)
+  return useQuery({
+    queryKey: [...TASKS_KEY, 'search', `${query}`],
+    queryFn: () => api.get<TaskPage>(`/tasks/search?${query}`),
+    refetchInterval: live ? false : 5_000,
+    // So that the page doesn't jump while the next one loads.
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useTaskLog(id: number, live: boolean) {
   return useQuery({
     queryKey: [...TASKS_KEY, 'detail', id],
@@ -85,6 +103,6 @@ export function useStartTestTask() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.post<Task>('/tasks/test'),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [...TASKS_KEY, 'list'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TASKS_KEY }),
   })
 }
