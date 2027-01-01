@@ -49,8 +49,12 @@ TABLE_MAY_SET: Final = (
 READER: Final = "tablesleuth.services.storage.ReadOnlyFileIO"
 
 
-def _read_file() -> dict[str, Properties]:
-    """Return the properties of every catalog, by name."""
+def read_catalogs() -> dict[str, Properties]:
+    """Return the properties of every catalog in the user's file, by name. Some are secret.
+
+    Raises:
+        ConnectionFailedError: The file has a mistake.
+    """
     try:
         config = Config()
         return {name: config.get_catalog_config(name) or {} for name in config.get_known_catalogs()}
@@ -169,7 +173,7 @@ def properties_of(name: str) -> tuple[CatalogKind, Properties]:
     Raises:
         NotFoundError: The file has no catalog with this name.
     """
-    catalogs = _read_file()
+    catalogs = read_catalogs()
     if name not in catalogs:
         raise NotFoundError(f"There is no catalog named {name} in the configuration")
     return _kind(catalogs[name]), catalogs[name]
@@ -197,7 +201,7 @@ def open_catalog(name: str) -> Iterator[Catalog]:
 
 async def list_catalogs() -> list[CatalogInfo]:
     """List the catalogs in the user's file, without connecting to them."""
-    catalogs = await call("Catalog file", _read_file)
+    catalogs = await call("Catalog file", read_catalogs)
     return [CatalogInfo(name=name, kind=_kind(each)) for name, each in sorted(catalogs.items())]
 
 

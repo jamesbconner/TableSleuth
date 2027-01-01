@@ -123,20 +123,26 @@ Use letters and digits only, because the password becomes part of an address.
 
 ## Backups
 
-The library, the history and all findings are in PostgreSQL. With Python and
+The library, the history and all findings are in PostgreSQL. **Status → Download** gives you one ZIP file with
+a copy of it and your settings. Passwords, keys and catalog logins are left out, and the `README.txt` in the
+file says which. The file also has the names of your tables and columns, and the SQL that you ran.
+
+To restore one, or to make a copy without the browser, you need Python and
 [uv](https://docs.astral.sh/uv/):
 
     uv run python make.py backup
     uv run python make.py restore backups/FILE
 
-Restoring first saves the current database, and changes nothing if the backup can't be read.
+`FILE` can be either kind. Restoring first saves the current database, and changes nothing if the backup can't
+be read. It doesn't touch your `.env` and `config/`: copy what you need from `settings.env` and
+`pyiceberg.yaml` in the ZIP file yourself.
 
 With Docker only, in Bash, which on Windows comes with Git. PowerShell can't redirect files like this:
 
     docker compose exec -T postgres sh -c 'pg_dump --format=custom --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"' > tablesleuth.dump
 
-These commands restore it. **The second one deletes the current database,** so make a backup of that
-one first:
+These commands restore it. From a ZIP file, take out `database.dump` and use that. **The second command
+deletes the current database,** so make a backup of that one first:
 
     docker compose stop api worker
     docker compose exec -T postgres sh -c 'dropdb --force -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
@@ -144,8 +150,8 @@ one first:
     docker compose exec -T redis redis-cli FLUSHALL
     docker compose up --detach --wait
 
-A backup from an older version is brought up to date when the application starts. Your tables, `.env`
-and `config/` are not in a backup.
+A backup from an older version is brought up to date when the application starts. Your tables are not in a
+backup, and your settings are only in the one from the Status page.
 
 ## What is kept
 

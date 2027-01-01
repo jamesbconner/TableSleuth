@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.4] - 2027-01-01
+
+### Added
+
+- The Status page has a download with the database and your settings in one ZIP file. Passwords, keys and
+  catalog logins are left out, and the file says which. `make.py restore` reads it (#129)
+
 ## [1.0.3] - 2027-01-01
 
 ### Added

@@ -14,6 +14,7 @@ from tablesleuth.api.origin import SameOriginMiddleware
 from tablesleuth.api.routes import (
     connections,
     console,
+    export,
     findings,
     health,
     limits,
@@ -81,6 +82,7 @@ def create_app() -> FastAPI:
     invalid.add_to(app)
     app.include_router(docs.router, prefix="/api")
     app.include_router(console.router, prefix="/api")
+    app.include_router(export.router, prefix="/api")
     app.include_router(findings.router, prefix="/api")
     app.include_router(limits.router, prefix="/api")
     app.include_router(health.router, prefix="/api")

@@ -176,6 +176,15 @@ jobs:
           test "$(count)" = 0
           make restore backups/*.dump --yes
           test "$(count)" = "$before"
+          # The same with the download from the Status page.
+          curl --fail --silent --show-error --cookie jar --output download.zip http://localhost:3101/api/backup
+          docker compose exec -T postgres psql -U tablesleuth -c 'TRUNCATE background_tasks CASCADE'
+          test "$(count)" = 0
+          make restore download.zip --yes
+          test "$(count)" = "$before"
+          for secret in "$TABLESLEUTH_PASSWORD" "$TABLESLEUTH_API_KEY" tablesleuth_dev_password; do
+            if unzip -p download.zip | grep --text --fixed-strings --quiet -- "$secret"; then exit 1; fi
+          done
 
       - name: Show logs
         if: failure()
