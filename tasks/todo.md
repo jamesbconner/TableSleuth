@@ -64,7 +64,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
     part of M10, #47 has no plan
   - [x] #67: unused files of Delta tables
   - [x] #49: how often a speed test measures. More runs made a clear result less likely, so the rule changed too
-  - [ ] The user's own list, for 1.0.1
+  - [ ] The user's own list. 1.0.1 has #125, #126, #127 and #131, and 1.0.2 has #130
     - [x] #125: full progress bars, and a useful log for every task
     - [x] #126, #127: links to GitHub, TableSleuth.com and the API documentation, all in the navigation
     - [x] #131: catalogs on the Tables page, a notice when one is no longer configured, and moving its tables
