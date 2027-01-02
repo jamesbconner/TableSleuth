@@ -11,6 +11,7 @@ import type {
 } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { FilePath } from '@/components/FilePath'
+import { CompareRows } from '@/components/CompareRows'
 import { SchemaChanges } from '@/components/SchemaChanges'
 import { TwoVersions } from '@/components/TwoVersions'
 import { Badge, type Tone } from '@/components/ui/Badge'
@@ -304,10 +305,12 @@ interface Props {
   table: LibraryTable
   /** The newest listing of a version's files. */
   listing: (snapshotId: string) => Task | undefined
+  /** The newest task that compared the rows of two versions. */
+  comparing: (before: string, after: string) => Task | undefined
 }
 
 /** What is different between two versions. Both are in the address, to be bookmarked. */
-export function Compare({ table, listing }: Props) {
+export function Compare({ table, listing, comparing }: Props) {
   const [params, setParams] = useSearchParams()
   const [before, after] = [params.get('before') ?? '', params.get('after') ?? '']
   const change = params.get('change') ?? ''
@@ -350,6 +353,17 @@ export function Compare({ table, listing }: Props) {
           Schema
         </h2>
         <SchemaPart changes={data.schema_changes} />
+      </section>
+      <section className="mt-6" aria-labelledby="changed-rows">
+        <h2 id="changed-rows" className={HEADING}>
+          Rows
+        </h2>
+        <CompareRows
+          key={`${data.before.snapshot_id} ${data.after.snapshot_id}`}
+          table={table}
+          comparison={data}
+          task={comparing(data.before.snapshot_id, data.after.snapshot_id)}
+        />
       </section>
       <section className="mt-6" aria-labelledby="changed-files">
         <h2 id="changed-files" className={HEADING}>

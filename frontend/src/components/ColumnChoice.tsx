@@ -11,14 +11,17 @@ interface Props {
   /** Null for all of them. */
   chosen: string[] | null
   onChoose: (chosen: string[] | null) => void
+  /** For the button, when this isn't about which columns to read. */
+  label?: string
 }
 
 /** Chooses some of a table's columns. */
-export function ColumnChoice({ names, chosen, onChoose }: Props) {
+export function ColumnChoice({ names, chosen, onChoose, label }: Props) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const panel = useId()
   const ticked = new Set(chosen ?? names)
+  const all = `${formatCount(names.length)} columns`
   const wanted = text.trim().toLowerCase()
   const found = names.filter((name) => name.toLowerCase().includes(wanted))
 
@@ -36,9 +39,7 @@ export function ColumnChoice({ names, chosen, onChoose }: Props) {
         aria-controls={open ? panel : undefined}
         onClick={() => setOpen(!open)}
       >
-        {chosen
-          ? `${formatCount(chosen.length)} of ${formatCount(names.length)} columns`
-          : 'All columns'}
+        {label ?? (chosen ? `${formatCount(chosen.length)} of ${all}` : 'All columns')}
         <svg
           aria-hidden
           viewBox="0 0 24 24"
@@ -52,7 +53,7 @@ export function ColumnChoice({ names, chosen, onChoose }: Props) {
       </Button>
       {open && (
         <fieldset id={panel} className="card min-w-0 basis-full px-4 py-3">
-          <legend className="sr-only">Columns to read</legend>
+          <legend className="sr-only">{label ?? 'Columns to read'}</legend>
           <div className="flex flex-wrap items-center gap-2">
             {names.length > 10 && (
               <Input
@@ -64,9 +65,11 @@ export function ColumnChoice({ names, chosen, onChoose }: Props) {
                 onChange={(event) => setText(event.target.value)}
               />
             )}
-            <Button variant="quiet" disabled={!chosen} onClick={() => onChoose(null)}>
-              All
-            </Button>
+            {label === undefined && (
+              <Button variant="quiet" disabled={!chosen} onClick={() => onChoose(null)}>
+                All
+              </Button>
+            )}
             <Button variant="quiet" disabled={!ticked.size} onClick={() => onChoose([])}>
               None
             </Button>

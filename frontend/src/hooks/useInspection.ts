@@ -47,6 +47,12 @@ export function useTableTasks(id: number) {
   const forSnapshot = (type: string) => (snapshotId: string) =>
     tasks?.find((task) => task.task_type === type && task.arguments.snapshot_id === snapshotId)
 
+  const forVersions = (type: string) => (before: string, after: string) =>
+    tasks?.find(
+      ({ task_type: each, arguments: given }) =>
+        each === type && given.before === before && given.after === after,
+    )
+
   return {
     inspection: tasks?.find((task) => task.task_type === 'inspect'),
     older: tasks?.find((task) => task.task_type === 'read_older_versions'),
@@ -54,11 +60,8 @@ export function useTableTasks(id: number) {
     sampling: forSnapshot('sample'),
     profiling: forSnapshot('profile'),
     unused: tasks?.find((task) => task.task_type === 'find_unused_files'),
-    testing: (before: string, after: string) =>
-      tasks?.find(
-        ({ task_type: type, arguments: given }) =>
-          type === 'speed_test' && given.before === before && given.after === after,
-      ),
+    testing: forVersions('speed_test'),
+    comparing: forVersions('compare_rows'),
   }
 }
 

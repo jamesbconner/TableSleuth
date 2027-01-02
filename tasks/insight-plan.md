@@ -42,11 +42,12 @@ though never for boolean and binary columns. Rewriting the 17 manifests leaves t
 
 ## 1.0.20: Which rows changed between two versions
 
-- [ ] On **Compare**: how many rows were added and removed, and some of each
-- [ ] With columns that identify a row, also which ones changed, and in which columns
-- [ ] It reads both versions in full, so it only runs when asked, and says first how much that is
+- [x] On **Compare**: how many rows were added and removed, and some of each
+- [x] With columns that identify a row, also which ones changed, and in which columns
+- [x] It only runs when asked, and says first how much it reads. That is less than planned: DuckDB can read only the
+      files that differ, unless the schemas or deletes mean that the same files can have other rows
 
-Tried on a Delta table: it found the 20 deleted rows.
+Checked with 16 test tables: for each pair of versions, the numbers are those of comparing all rows of both.
 
 ## 1.0.21: Commands for Athena
 

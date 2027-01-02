@@ -21,6 +21,13 @@ def is_simple(kind: str) -> bool:
     return any(each.fullmatch(kind) for each in (NUMBER, TIME, _OTHER))
 
 
+def can_show(kind: str) -> bool:
+    """Return whether values of a type can be shown as text."""
+    # No test table has geometry, because PyIceberg can't open the ones that Spark writes. The
+    # type can also be inside another one.
+    return "GEOMETRY" not in kind and "GEOGRAPHY" not in kind
+
+
 def check_value(connection: duckdb.DuckDBPyConnection, kind: str, value: str) -> None:
     """Refuse a value that DuckDB would round, or can't read as this type.
 

@@ -1,6 +1,11 @@
 """Reads the history, schemas and files of a table, and keeps them."""
 
-from tablesleuth.services.inspection.comparisons import FileChange, compare_files
+from tablesleuth.services.inspection.comparisons import (
+    FileChange,
+    FilesToRead,
+    compare_files,
+    files_to_read,
+)
 from tablesleuth.services.inspection.delta import vector_path
 from tablesleuth.services.inspection.file_lists import (
     FilePage,
@@ -50,9 +55,11 @@ __all__ = [
     "FileChange",
     "FilePage",
     "FileQuery",
+    "FilesToRead",
     "Reporter",
     "SortColumn",
     "compare_files",
+    "files_to_read",
     "get_columns",
     "get_files",
     "get_schema_changes",

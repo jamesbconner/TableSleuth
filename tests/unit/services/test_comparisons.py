@@ -1,7 +1,9 @@
 """Compares file lists that no test table has."""
 
-from tablesleuth.services.inspection.comparisons import compare_files
+from tablesleuth.services.inspection import comparisons
+from tablesleuth.services.inspection.comparisons import compare_files, files_to_read
 from tablesleuth.services.inspection.facts import FILES, pack
+from tablesleuth.services.inspection.schemas import Change
 
 
 def _file(path, content="data", **more):
@@ -63,3 +65,58 @@ def test_unknown_rows_have_no_total():
 
 def test_empty_lists():
     assert _compare([], []).groups == []
+
+
+def _to_read(old, new, changes=()):
+    found = files_to_read(pack(old)[1], pack(new)[1], changes)
+    return found.before, found.after, found.files, found.bytes
+
+
+def test_only_files_that_differ_are_read():
+    old = [_file("a"), _file("b", bytes=5), _file("c")]
+    assert _to_read(old, [*old[1:], _file("d", bytes=7)]) == (["a"], ["d"], 2, 1007)
+    assert _to_read(old, old) == ([], [], 0, 0)
+
+
+def test_files_whose_deletes_differ_are_read():
+    old = [_file("a"), _file("b"), _vector("v1", "b", 2)]
+    new = [_file("a"), _file("b"), _vector("v1", "b", 2), _vector("v2", "a", 3)]
+    assert _to_read(old, new) == (["a"], ["a"], 2, 2040)
+    # Newer writers say which file a position delete file is for.
+    deletes = _file("p", "position deletes", applies_to="b", bytes=30)
+    assert _to_read(old[:2], [*old[:2], deletes]) == (["b"], ["b"], 2, 2030)
+
+
+def test_deletes_that_can_be_for_any_file():
+    old = [_file("a"), _file("b")]
+    for content in ("position deletes", "equality deletes"):
+        deletes = _file("p", content, bytes=30)
+        assert _to_read(old, [*old, deletes]) == (None, None, 4, 4030)
+        # The same in both, they change nothing in files that are the same.
+        new = [_file("b"), deletes]
+        assert _to_read([*old, deletes], new) == (["a"], [], 1, 1000)
+
+
+def test_a_file_that_is_there_twice():
+    assert _to_read([_file("a")], [_file("a"), _file("a")]) == (None, None, 3, 3000)
+
+
+def test_schemas_that_give_the_same_files_other_values():
+    files = [_file("a")]
+    for changes in (
+        None,
+        [Change("type", "x")],
+        [Change("renamed", "x")],
+        [Change("added", "x.y")],
+        [Change("dropped", "x"), Change("added", "x")],
+    ):
+        assert _to_read(files, files, changes) == (None, None, 2, 2000)
+    harmless = [Change("added", "x"), Change("dropped", "y"), Change("comment", "z")]
+    assert _to_read(files, files, [*harmless, Change("reordered", None)]) == ([], [], 0, 0)
+
+
+def test_too_many_names_to_compare(monkeypatch):
+    monkeypatch.setattr(comparisons, "_MOST_COMPARED", 3)
+    old = [_file("a"), _file("b"), _file("c")]
+    assert _to_read(old, old[1:]) == (["a"], [], 1, 1000)
+    assert _to_read(old, old[2:]) == (None, None, 4, 4000)
