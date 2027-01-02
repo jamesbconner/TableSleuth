@@ -30,7 +30,7 @@ function showSummary() {
 }
 
 function row(name: string) {
-  return within(screen.getByText(name).parentElement!)
+  return within(screen.getByText(name).closest('div')!)
 }
 
 function fail(reason: string) {
@@ -135,13 +135,17 @@ test('catalogs are grouped by where they are, and then by kind', async () => {
   expect(groups).toEqual([
     [
       'AWS',
-      'Credentials : Connected',
-      'c AWS Glue: Connected, 2 namespaces',
-      'e AWS Glue: Connected, 4 namespaces',
-      'a S3 Tables: Connected, 0 namespaces',
+      'Credentials: Connected',
+      'Catalog: c Type: AWS Glue: Connected, 2 namespaces',
+      'Catalog: e Type: AWS Glue: Connected, 4 namespaces',
+      'Catalog: a Type: S3 Tables: Connected, 0 namespaces',
     ],
-    ['Local', 'Tables folder : Nothing in it', 'b SQLite file: Connected, 1 namespace'],
-    ['REST', 'd REST: Connected, 3 namespaces'],
+    [
+      'Local',
+      'Tables folder: Nothing in it',
+      'Catalog: b Type: SQLite file: Connected, 1 namespace',
+    ],
+    ['REST', 'Catalog: d Type: REST: Connected, 3 namespaces'],
   ])
 })
 

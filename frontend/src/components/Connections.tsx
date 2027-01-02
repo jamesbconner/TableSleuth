@@ -1,12 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useId, type ReactNode } from 'react'
 import type { AwsStatus, Catalog, LocalStatus } from '@/api/types'
+import { CatalogTitle } from '@/components/CatalogTitle'
 import { StatusRow } from '@/components/StatusRow'
 import { Button } from '@/components/ui/Button'
 import type { State } from '@/components/ui/Dot'
 import { TextLink } from '@/components/ui/TextLink'
 import { catalogLink } from '@/utils/catalogLink'
-import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { PLACES } from '@/utils/places'
 import { useConnections } from '@/hooks/useConnections'
 
@@ -46,6 +46,9 @@ const NAMESPACE_LIMIT = 10
 function NamespaceLinks({ catalog, namespaces }: { catalog: string; namespaces: string[][] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label={`Namespaces in ${catalog}`}>
+      <li className="text-gray-500 dark:text-gray-400" aria-hidden>
+        Namespaces:
+      </li>
       {namespaces.slice(0, NAMESPACE_LIMIT).map((namespace) => (
         <li key={namespace.join('\0')} className="min-w-0 break-words">
           <TextLink to={catalogLink(catalog, namespace)}>{namespace.join('.')}</TextLink>
@@ -82,11 +85,11 @@ interface CatalogRowProps {
   namespaces: UseQueryResult<string[][]> | undefined
 }
 
-function CatalogRow({ catalog: { name, kind }, namespaces }: CatalogRowProps) {
+function CatalogRow({ catalog, namespaces }: CatalogRowProps) {
   return (
-    <StatusRow name={name} detail={CATALOG_KINDS[kind]} {...showCatalog(namespaces)}>
+    <StatusRow name={<CatalogTitle {...catalog} />} {...showCatalog(namespaces)}>
       {namespaces?.isSuccess && namespaces.data.length > 0 && (
-        <NamespaceLinks catalog={name} namespaces={namespaces.data} />
+        <NamespaceLinks catalog={catalog.name} namespaces={namespaces.data} />
       )}
     </StatusRow>
   )

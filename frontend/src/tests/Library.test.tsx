@@ -354,7 +354,7 @@ test('a table is found by going through a catalog, and added once', async () => 
     }),
   )
   const router = show('/tables/add')
-  fireEvent.click(await screen.findByRole('link', { name: 'my lake REST' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Catalog: my lake Type: REST' }))
   fireEvent.click(await screen.findByRole('link', { name: 'a.b' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Add orders' }))
   expect(await screen.findByRole('link', { name: 'In the library' })).toHaveAttribute(

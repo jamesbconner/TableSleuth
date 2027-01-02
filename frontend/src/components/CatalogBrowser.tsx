@@ -1,11 +1,11 @@
 import { Link, useSearchParams } from 'react-router'
 import { AddAll, SelectedTable, TableRow } from '@/components/AddTables'
+import { CatalogTitle } from '@/components/CatalogTitle'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { useCatalogs, useCatalogTables, useHiveTables, useNamespaces } from '@/hooks/useConnections'
 import { useAddTables } from '@/hooks/useLibrary'
 import { catalogLink } from '@/utils/catalogLink'
-import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { parquetLink } from '@/utils/parquetLink'
 
 const NOTE = 'px-4 py-3 text-sm text-gray-600 dark:text-gray-400'
@@ -31,8 +31,7 @@ function CatalogList() {
       {catalogs.map(({ name, kind }) => (
         <li key={name}>
           <Link to={catalogLink(name)} className={ROW}>
-            {name}{' '}
-            <span className="ml-1 text-gray-500 dark:text-gray-400">{CATALOG_KINDS[kind]}</span>
+            <CatalogTitle name={name} kind={kind} />
           </Link>
         </li>
       ))}
