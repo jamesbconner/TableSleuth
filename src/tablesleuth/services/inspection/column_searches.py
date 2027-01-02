@@ -6,7 +6,7 @@ It goes by what the metadata says about each file, as engines do before they ope
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final, Self
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -33,6 +33,8 @@ class ColumnFiles:
     empty: Sequence[bool] = ()
     # The partition of each file, as far as it follows from this column. None where it doesn't.
     parts: Sequence[str | None] | None = None
+    # Whether the format keeps limits for this type at all.
+    has_limits: bool = True
 
 
 @dataclass(frozen=True)
@@ -45,7 +47,8 @@ class ColumnSearch:
     # How many files on average, and which part of the table's size they are.
     files: float | None
     part: float | None
-    # Files that every search has to open, because the metadata has no limits for them.
+    # Files that every search has to open, because the metadata has no limits for them. None when
+    # the format never has limits for this type.
     without_limits: int | None
 
 
@@ -57,6 +60,12 @@ class ColumnSearches:
     # Columns that were too many to look at.
     left_out: int
     columns: list[ColumnSearch]
+
+    @classmethod
+    def of(cls, stored: dict[str, Any]) -> Self:
+        """Return them as they were before they were stored."""
+        columns = [ColumnSearch(**each) for each in stored["columns"]]
+        return cls(stored["files"], stored["left_out"], columns)
 
 
 def _places(low: pa.ChunkedArray, high: pa.ChunkedArray) -> tuple[list[int], list[int], list[bool]]:
@@ -130,7 +139,9 @@ def _search(column: ColumnFiles, sizes: Sequence[int], specs: Sequence[int]) -> 
         part=average(weights) / (sum(sizes) or 1),
         without_limits=sum(
             part is None and not known[place] for place, part in zip(full, parts, strict=True)
-        ),
+        )
+        if column.has_limits
+        else None,
     )
 
 

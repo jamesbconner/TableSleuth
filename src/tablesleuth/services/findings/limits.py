@@ -42,8 +42,16 @@ class Limits:
     # has a few, so they also have to be at least this part of all.
     old_snapshots: tuple[int, int, int] = (10, 100, 1000)
     old_snapshots_part: float = 0.5
+    # How many manifests rewriting them would remove. Iceberg merges them by itself once there are a
+    # hundred, so fewer than that come and go. Planning a query opens each one.
+    removable_manifests: tuple[int, int, int] = (100, 500, 2000)
+    removable_manifests_part: float = 0.5
+    # About what Iceberg makes when the table doesn't say, which is 8 MiB.
+    manifest_bytes: int = 8 * MB
     # The rows that changed since the statistics were made, as a part of those stored now.
     statistics_changed: tuple[float, float] = (0.1, 0.5)
+    # With fewer files than this, opening all of them costs little.
+    searched_files: int = 10
     # Unused files, by size, as a part of all that is stored. The first two are 0.6's.
     unused_files: int = 10
     unused_part: tuple[float, float, float] = (0.15, 0.3, 0.7)

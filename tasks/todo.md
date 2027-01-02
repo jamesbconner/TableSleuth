@@ -89,7 +89,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [ ] Five additions: `tasks/insight-plan.md`
   - [x] 1.0.17: which columns are fast to search
   - [x] 1.0.18: what expiring old Iceberg snapshots would free
-  - [ ] 1.0.19: problems in Iceberg's metadata
+  - [x] 1.0.19: problems in Iceberg's metadata
   - [ ] 1.0.20: which rows changed between two versions
   - [ ] 1.0.21: commands for Athena
 - [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0

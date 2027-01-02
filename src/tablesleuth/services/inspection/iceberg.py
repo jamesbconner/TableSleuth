@@ -11,6 +11,7 @@ from pyiceberg.manifest import (
     DataFile,
     DataFileContent,
     FileFormat,
+    ManifestContent,
     ManifestEntry,
     ManifestEntryStatus,
     ManifestFile,
@@ -26,6 +27,7 @@ from pyiceberg.transforms import IdentityTransform, VoidTransform
 from pyiceberg.types import IcebergType
 
 from tablesleuth.services.connections import NotFoundError
+from tablesleuth.services.findings import Manifest
 from tablesleuth.services.inspection import iceberg_columns
 from tablesleuth.services.inspection.column_searches import ColumnSearches, find_searches
 from tablesleuth.services.inspection.facts import (
@@ -157,6 +159,18 @@ def list_manifests(table: Table, snapshot_id: str) -> list[ManifestFile]:
     if snapshot is None:
         raise NotFoundError("The table no longer has this snapshot")
     return snapshot.manifests(table.io)
+
+
+def manifest_sizes(table: Table, snapshot_id: str) -> list[Manifest]:
+    """Return the size of each manifest of a snapshot, and what kind it is."""
+    return [
+        Manifest(
+            "data" if each.content == ManifestContent.DATA else "deletes",
+            each.partition_spec_id,
+            each.manifest_length,
+        )
+        for each in list_manifests(table, snapshot_id)
+    ]
 
 
 def _content(file: DataFile) -> str:

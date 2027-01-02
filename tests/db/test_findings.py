@@ -3,8 +3,9 @@
 import re
 import shutil
 
+import pyarrow as pa
 import pytest
-from deltalake import DeltaTable
+from deltalake import DeltaTable, write_deltalake
 from sqlalchemy import select, update
 
 from tablesleuth.db import Finding, TrackedTable
@@ -99,6 +100,28 @@ async def test_maintaining_an_iceberg_table_resolves_findings(tables, inspect, s
     await inspect("/fixtures/iceberg/v2_maintained")
     after = await show()
     assert _states(after) == {"old_snapshots": "resolved", "outdated_statistics": "resolved"}
+
+
+async def test_columns_without_limits_are_found(tables, inspect, show):
+    path = tables / "delta/limits"
+    settings = {"delta.dataSkippingNumIndexedCols": "1"}
+    for number in range(10):
+        data = pa.table({"id": [number], "note": ["x"]})
+        write_deltalake(path, data, mode="append", configuration=settings)
+    await inspect("/fixtures/delta/limits")
+    shown = await show()
+    [finding] = [each for each in shown["findings"] if each["rule"] == "without_limits"]
+    assert finding["level"] == "low"
+    assert [each["value"] for each in finding["content"]["evidence"]] == [10, 2, 1, "note"]
+
+
+async def test_many_manifests_are_found(client, tables, inspect, show):
+    limits = {"removable_manifests": [10, 20, 30]}
+    assert (await client.put("/api/limits", json={"limits": limits})).status_code == 200
+    await inspect("/fixtures/iceberg/v2_maintained")
+    [finding] = [each for each in (await show())["findings"] if each["rule"] == "many_manifests"]
+    # Spark's rewrite_manifests left two as well. They list one file that is still there.
+    assert [each["value"] for each in finding["content"]["evidence"]] == [17, 2, 1]
 
 
 async def test_equality_deletes_are_found(tables, inspect, show):

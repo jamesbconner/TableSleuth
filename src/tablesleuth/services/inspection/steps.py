@@ -346,20 +346,22 @@ async def _facts(
 async def _judge(run: _Run, facts: findings.TableFacts, current: str | None) -> findings.Verdict:
     """Look for problems in the current version."""
     await run.reporter.progress(0, 0, "Looking for problems")
-    data = None
+    data = searches = None
     if current is None:
         # Nothing was ever written, which is known for certain.
-        data = pack([])[1]
+        data, searches = pack([])[1], ColumnSearches(0, 0, [])
     else:
         async with run.sessions() as session:
             snapshot = await store.get_snapshot(session, run.entry.id, current)
             data = await store.get_files(session, snapshot)
+            stored = await store.get_searches(session, snapshot)
+            searches = None if stored is None else ColumnSearches.of(stored)
     async with run.sessions() as session:
         limits = await findings.load_limits(session)
 
     def work() -> findings.Verdict:
         files = None if data is None else read_list(data)
-        return findings.judge(replace(facts, files=files), limits)
+        return findings.judge(replace(facts, files=files, searches=searches), limits)
 
     verdict = await asyncio.to_thread(work)
     await run.reporter.log(f"Problems found: {len(verdict.problems)}")
@@ -399,7 +401,11 @@ async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     await _keep_details(run, replace(details, upkeep=upkeep))
     if upkeep.expired_files is not None and upkeep.expired_bytes is not None:
         unused = findings.Unused(upkeep.expired_files, upkeep.expired_bytes)
-        facts = replace(facts, iceberg=replace(own, unused=unused))
+        own = replace(own, unused=unused)
+    if (current := history.current) is not None:
+        sizes = await _known(run, lambda: iceberg.manifest_sizes(table, current))
+        own = replace(own, manifests=sizes)
+    facts = replace(facts, iceberg=own)
     return _Outcome(history.current, new, missing, await _judge(run, facts, history.current))
 
 

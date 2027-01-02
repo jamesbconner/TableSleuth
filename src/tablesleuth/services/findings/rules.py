@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from tablesleuth.schemas.tables import TableFormat
-from tablesleuth.services.findings import delta, files, iceberg
+from tablesleuth.services.findings import columns, delta, files, iceberg
 from tablesleuth.services.findings.facts import BAD_NUMBER, NotKnownError, Problem, TableFacts
 from tablesleuth.services.findings.limits import Limits
 
@@ -31,8 +31,10 @@ RULES: Final[dict[str, Rule]] = {
     "small_partitions": Rule("Partitions too small", files.small_partitions),
     "uneven_partitions": Rule("Uneven partitions", files.uneven_partitions),
     "deleted_rows": Rule("Deleted rows build up", files.deleted_rows),
+    "without_limits": Rule("Columns without smallest and largest value", columns.without_limits),
     "equality_deletes": Rule("Equality deletes", iceberg.equality_deletes, "iceberg"),
     "old_snapshots": Rule("Many old snapshots", iceberg.many_old_snapshots, "iceberg"),
+    "many_manifests": Rule("Too many manifests", iceberg.many_manifests, "iceberg"),
     "outdated_statistics": Rule("Outdated statistics", iceberg.outdated_statistics, "iceberg"),
     "aws_maintenance": Rule("Maintenance by AWS", iceberg.aws_maintenance, "iceberg"),
     "unused_files": Rule("Files of old versions", delta.unused_files, "delta"),

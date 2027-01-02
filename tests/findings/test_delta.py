@@ -14,6 +14,7 @@ from tablesleuth.services.findings import (
     commands_for,
     judge,
 )
+from tablesleuth.services.inspection.column_searches import ColumnSearches
 from tablesleuth.services.inspection.facts import pack
 from tablesleuth.services.inspection.file_lists import read_list
 
@@ -28,6 +29,7 @@ def _judge(*, live=100 * MB, properties=None, limits=None, **known):
         format="delta",
         files=read_list(pack([file])[1]),
         partitioned=False,
+        searches=ColumnSearches(0, 0, []),
         properties=properties or {},
         delta=DeltaFacts(**(own | known)),
         commands=commands_for(SOURCE, "delta"),
