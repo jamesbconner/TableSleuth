@@ -13,6 +13,8 @@ export function Columns({ columns }: { columns: TableColumn[] }) {
   const found = columns.filter((each) =>
     [each.path, each.type, each.comment].some((part) => part?.toLowerCase().includes(wanted)),
   )
+  // Delta only has them with column mapping.
+  const withIds = columns.some((each) => each.id !== null)
   return (
     <>
       <Input
@@ -34,6 +36,7 @@ export function Columns({ columns }: { columns: TableColumn[] }) {
             <tr>
               <th className="px-4 py-2 font-medium">Column</th>
               <th className="px-4 py-2 font-medium">Type</th>
+              {withIds && <th className="px-4 py-2 text-right font-medium">Field id</th>}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -58,6 +61,9 @@ export function Columns({ columns }: { columns: TableColumn[] }) {
                     </span>
                   )}
                 </td>
+                {withIds && (
+                  <td className="px-4 py-2.5 text-right align-top tabular-nums">{each.id}</td>
+                )}
               </tr>
             ))}
           </tbody>

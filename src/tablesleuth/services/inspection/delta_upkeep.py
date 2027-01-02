@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 from urllib.parse import unquote
 
@@ -17,22 +18,39 @@ from tablesleuth.services.tables import OpenDelta, read_clustering
 _PHYSICAL_NAME: Final = "delta.columnMapping.physicalName"
 
 
-def find_unused(delta: OpenDelta) -> Unused:
-    """Find the files that VACUUM would delete. This only looks, and deletes nothing.
+@dataclass(frozen=True)
+class OldFiles:
+    """Files that the current version doesn't have any more."""
+
+    all: Unused
+    # Those that VACUUM would delete now.
+    expired: Unused
+
+
+def find_old_files(delta: OpenDelta) -> OldFiles:
+    """Find the files that only older versions need. This only looks, and deletes nothing.
 
     delta-rs goes by the log, and still names files that were deleted long ago. So this also looks
     at what is there, which gives their sizes too.
     """
-    listed = delta.table.vacuum(dry_run=True)
+    table = delta.table
+    # As if the table kept them for no time at all. With dry_run, this only lists them.
+    listed = table.vacuum(retention_hours=0, dry_run=True, enforce_retention_duration=False)
     if not listed:
-        return Unused(0, 0)
-    # Some names are encoded once more in the log than in storage.
-    names = {name for path in listed for name in (path, unquote(path))}
+        return OldFiles(Unused(0, 0), Unused(0, 0))
+    expired = table.vacuum(dry_run=True)
     filesystem = delta.log.filesystem
     folder = filesystem.normalize_path(delta.log.folder).rstrip("/") + "/"
     there = filesystem.get_file_info(FileSelector(folder, recursive=True))
-    sizes = [each.size or 0 for each in there if each.path.removeprefix(folder) in names]
-    return Unused(len(sizes), sum(sizes))
+    sizes = {each.path.removeprefix(folder): each.size or 0 for each in there}
+
+    def add_up(paths: Iterable[str]) -> Unused:
+        # Some names are encoded once more in the log than in storage.
+        names = {name for path in paths for name in (path, unquote(path))}
+        found = [sizes[name] for name in names if name in sizes]
+        return Unused(len(found), sum(found))
+
+    return OldFiles(all=add_up(listed), expired=add_up(expired))
 
 
 def _physical(table: DeltaTable, column: Sequence[str]) -> tuple[str, ...]:

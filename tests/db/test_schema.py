@@ -5,9 +5,11 @@ import json
 import pyarrow as pa
 import pytest
 from deltalake import CommitProperties, write_deltalake
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from tablesleuth.db import Snapshot
+from tablesleuth.services.connections import ConnectionFailedError
+from tablesleuth.services.inspection import steps
 from tests.db.test_inspections import EXPECTED, _edit, _newest
 
 BRANCHES = "iceberg/v2_branches"
@@ -77,6 +79,7 @@ async def test_iceberg_details_match_spark(tables, inspect, ask):
     assert details["sorted_by"] == []
     assert details["properties"]["comment"] == "Made for tests"
     assert details["statistics"] == []
+    assert details["upkeep"] is None
 
 
 async def test_statistics_files_are_listed(tables, inspect, ask):
@@ -134,6 +137,63 @@ async def test_delta_changes_name_the_version(tables, inspect, ask, name, expect
     assert [(each["when"], each["snapshot_id"], _changes(each)) for each in steps] == expected
 
 
+async def test_the_columns_of_every_iceberg_version(tables, inspect, ask):
+    await inspect(_newest(tables, BRANCHES))
+    first, second, _, last = [each["id"] for each in EXPECTED[BRANCHES]["snapshots"]]
+    names = {}
+    for version in (first, second, last, "current"):
+        found = await ask(f"snapshots/{version}/schema")
+        assert found["snapshot"]["snapshot_id"] == (last if version == "current" else version)
+        names[version] = {each["path"]: each["id"] for each in found["columns"]}
+    assert "note" not in names[first]
+    assert "note" in names[second]
+    # The table was changed after its last version, which still has the older name.
+    assert "address.city" in names[last]
+    now = {each["path"]: each["id"] for each in (await ask("schema"))["columns"]}
+    assert now["address.town"] == names[last]["address.city"]
+    assert all(now.values())
+
+
+async def test_the_columns_of_delta_versions(sessions, tables, inspect, ask):
+    await inspect("/fixtures/delta/type_widening")
+    types = [
+        {each["path"]: each["type"] for each in found["columns"]}["id"]
+        for found in [await ask(f"snapshots/{version}/schema") for version in (0, 2)]
+    ]
+    assert types == ["integer", "long"]
+    assert {each["id"] for each in (await ask("schema"))["columns"]} == {None}
+    # As if this version had never been read.
+    async with sessions() as session:
+        await session.execute(
+            update(Snapshot).where(Snapshot.snapshot_id == "0").values(schema_id=None)
+        )
+        await session.commit()
+    assert (await ask("snapshots/0/schema"))["columns"] is None
+
+
+async def test_column_mapping_has_ids(tables, inspect, ask):
+    await inspect("/fixtures/delta/column_mapping")
+    assert all(each["id"] for each in (await ask("schema"))["columns"])
+
+
+async def test_what_changes_left_behind(tables, inspect, ask):
+    await inspect("/fixtures/delta/compacted")
+    upkeep = (await ask("details"))["upkeep"]
+    assert upkeep["commits_since_checkpoint"] == 4
+    assert (upkeep["old_files"], upkeep["expired_files"], upkeep["problem"]) == (24, 0, None)
+    assert upkeep["old_bytes"] > 0
+
+
+async def test_old_files_that_could_not_be_looked_for(tables, inspect, ask, monkeypatch):
+    def fail(_):
+        raise ConnectionFailedError("No access")
+
+    monkeypatch.setattr(steps, "find_old_files", fail)
+    await inspect("/fixtures/delta/compacted")
+    upkeep = (await ask("details"))["upkeep"]
+    assert (upkeep["old_files"], upkeep["problem"]) == (None, "No access")
+
+
 async def test_delta_details(tables, inspect, ask):
     await inspect("/fixtures/delta/partitioned")
     details = await ask("details")
@@ -148,7 +208,7 @@ async def test_a_default_value_is_shown(tables, inspect, ask):
 
 
 async def test_unknown_tables(client):
-    for part in ("schema", "details"):
+    for part in ("schema", "details", "snapshots/1/schema"):
         assert (await client.get(f"/api/tables/0/{part}")).status_code == 404
 
 

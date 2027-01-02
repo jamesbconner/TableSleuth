@@ -25,6 +25,7 @@ from tablesleuth.schemas.inspections import (
     SnapshotDetails,
     SnapshotInfo,
     SnapshotPage,
+    SnapshotSchema,
     TableComparison,
     TableDetails,
     TablePreview,
@@ -202,6 +203,22 @@ async def get_snapshot(session: Session, table_id: int, snapshot_id: SnapshotId)
     )
 
 
+@router.get("/{table_id}/snapshots/{snapshot_id}/schema")
+async def get_snapshot_schema(
+    session: Session, table_id: int, snapshot_id: SnapshotId
+) -> SnapshotSchema:
+    """Return the columns that a snapshot has. ``current`` is the current snapshot."""
+    try:
+        found = await inspection.get_snapshot(session, table_id, snapshot_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    columns = await inspection.get_version_columns(session, found)
+    return SnapshotSchema(
+        snapshot=SnapshotInfo.model_validate(found),
+        columns=None if columns is None else [ColumnInfo.model_validate(each) for each in columns],
+    )
+
+
 @router.get("/{table_id}/snapshots/{snapshot_id}/files")
 async def list_files(
     session: Session,
@@ -217,7 +234,7 @@ async def list_files(
         raise http_error(exc) from None
     data = await inspection.get_files(session, snapshot)
     if data is None:
-        page = inspection.FilePage(contents={}, total=0, bytes=0, files=[])
+        page = inspection.FilePage(contents={}, sizes=[], total=0, bytes=0, files=[])
     else:
         wanted = inspection.FileQuery(**query.model_dump())
         page = await asyncio.to_thread(inspection.search, data, wanted)

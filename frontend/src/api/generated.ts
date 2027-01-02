@@ -824,6 +824,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/snapshots/{snapshot_id}/schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Snapshot Schema
+         * @description Return the columns that a snapshot has. ``current`` is the current snapshot.
+         */
+        get: operations["get_snapshot_schema_api_tables__table_id__snapshots__snapshot_id__schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots/{snapshot_id}/files": {
         parameters: {
             query?: never;
@@ -1230,6 +1250,11 @@ export interface components {
          * @description One column, or one field inside a nested column.
          */
         ColumnInfo: {
+            /**
+             * Id
+             * @description Stays the same when it is renamed. Delta only has it with column mapping
+             */
+            id: number | null;
             /** Path */
             path: string;
             /** Type */
@@ -1438,6 +1463,33 @@ export interface components {
             not_checked: components["schemas"]["NotCheckedInfo"][];
         };
         /**
+         * DeltaUpkeep
+         * @description What is left behind by the changes to a Delta table.
+         */
+        DeltaUpkeep: {
+            /** Commits Since Checkpoint */
+            commits_since_checkpoint: number;
+            /**
+             * Old Files
+             * @description Files that only older versions need, or empty when they could not be looked for. Those that the log no longer names are not among them
+             */
+            old_files: number | null;
+            /** Old Bytes */
+            old_bytes: number | null;
+            /**
+             * Expired Files
+             * @description Those of them that VACUUM would delete now
+             */
+            expired_files: number | null;
+            /** Expired Bytes */
+            expired_bytes: number | null;
+            /**
+             * Problem
+             * @description Why they could not be looked for
+             */
+            problem: string | null;
+        };
+        /**
          * Engine
          * @description What a program can do with version 3, by its own documentation.
          */
@@ -1577,6 +1629,11 @@ export interface components {
             contents: {
                 [key: string]: number;
             };
+            /**
+             * Sizes
+             * @description Every range, with what the search finds when it is for any size
+             */
+            sizes: components["schemas"]["SizeRange"][];
             /**
              * Total
              * @description Entries that the search found
@@ -2455,6 +2512,23 @@ export interface components {
             signed_in: boolean;
         };
         /**
+         * SizeRange
+         * @description What the entries of some sizes add up to.
+         */
+        SizeRange: {
+            /** Min Bytes */
+            min_bytes: number;
+            /**
+             * Max Bytes
+             * @description Smaller than this. Empty for the last range
+             */
+            max_bytes: number | null;
+            /** Files */
+            files: number;
+            /** Bytes */
+            bytes: number;
+        };
+        /**
          * SkipCheck
          * @description How much of a file has to be read to find the rows with a value.
          *
@@ -2597,6 +2671,18 @@ export interface components {
             unread: number;
             /** Snapshots */
             snapshots: components["schemas"]["SnapshotInfo"][];
+        };
+        /**
+         * SnapshotSchema
+         * @description The columns of one version.
+         */
+        SnapshotSchema: {
+            snapshot: components["schemas"]["SnapshotInfo"];
+            /**
+             * Columns
+             * @description Empty when they are not known
+             */
+            columns: components["schemas"]["ColumnInfo"][] | null;
         };
         /**
          * SpeedChoice
@@ -2863,6 +2949,8 @@ export interface components {
              * @description Missing for Delta, and before the next inspection
              */
             statistics?: components["schemas"]["StatisticsInfo"][] | null;
+            /** @description Missing for Iceberg, and before the next inspection */
+            upkeep?: components["schemas"]["DeltaUpkeep"] | null;
         };
         /**
          * TableFindings
@@ -4809,6 +4897,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_snapshot_schema_api_tables__table_id__snapshots__snapshot_id__schema_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotSchema"];
                 };
             };
             /** @description Validation Error */

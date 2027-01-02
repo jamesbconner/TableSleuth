@@ -17,10 +17,14 @@ interface ChooserProps {
   table: LibraryTable
   /** The version that is shown, or that the address asks for. */
   version: string
+  /** Whether versions that the table no longer has can be chosen. */
   withGone: boolean
+  /** Whether there is something to show of the table itself, which an empty version stands for. */
+  withTable?: boolean
 }
 
-function VersionChooser({ table, version, withGone }: ChooserProps) {
+/** Lets the user choose another version. */
+export function VersionChooser({ table, version, withGone, withTable = false }: ChooserProps) {
   const { data, error } = useVersions(table.id)
   const { change } = useFileSearch()
   const word = table.report.format === 'delta' ? 'Version' : 'Snapshot'
@@ -39,7 +43,8 @@ function VersionChooser({ table, version, withGone }: ChooserProps) {
           value={version}
           onChange={(event) => change({ version: event.target.value })}
         >
-          {!isListed && <option value={version}>{version}</option>}
+          {withTable && <option value="">The table now</option>}
+          {!isListed && version && <option value={version}>{version}</option>}
           {snapshots.map((each) => (
             <option
               key={each.snapshot_id}
@@ -70,12 +75,15 @@ interface Props {
   snapshot: FilesOfSnapshot['snapshot'] | undefined
   /** Whether there can be something to show of versions that the table no longer has. */
   withGone?: boolean
+  /** Whether there is something to show of the table itself too. */
+  withTable?: boolean
   /** Leads to something else of the same version. */
   link: (version: string) => ReactNode
 }
 
 /** Says which version is shown, and lets the user choose another. */
-export function VersionHead({ table, title, named, snapshot, withGone = false, link }: Props) {
+export function VersionHead(props: Props) {
+  const { table, title, named, snapshot, withGone = false, withTable, link } = props
   const { data } = useVersions(table.id)
   const current = data?.snapshots.find((each) => each.is_current)?.snapshot_id
   const version = snapshot?.snapshot_id ?? (named === 'current' ? current : named)
@@ -98,7 +106,9 @@ export function VersionHead({ table, title, named, snapshot, withGone = false, l
           </p>
         )}
       </div>
-      {version && <VersionChooser table={table} version={version} withGone={withGone} />}
+      {version && (
+        <VersionChooser table={table} version={version} withGone={withGone} withTable={withTable} />
+      )}
     </div>
   )
 }

@@ -1,9 +1,11 @@
+import { useSearchParams } from 'react-router'
 import type { LibraryTable, SchemaStep } from '@/api/types'
 import { Columns } from '@/components/Columns'
 import { SchemaChanges } from '@/components/SchemaChanges'
 import { Badge } from '@/components/ui/Badge'
 import { TextLink } from '@/components/ui/TextLink'
-import { useSchema } from '@/hooks/useSchema'
+import { VersionChooser, VersionHead } from '@/components/VersionHead'
+import { useSchema, useVersionSchema } from '@/hooks/useSchema'
 import { formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
@@ -53,9 +55,51 @@ function Step({ id, step }: { id: number; step: SchemaStep }) {
   )
 }
 
-/** The columns now, and how they changed. */
+/** The columns of the version that the address names. */
+function ColumnsOfVersion({ table, version }: { table: LibraryTable; version: string }) {
+  const { data, error } = useVersionSchema(table.id, version)
+  return (
+    <section className="mt-6" aria-labelledby="of-version">
+      <VersionHead
+        table={table}
+        title="Columns"
+        named={version}
+        snapshot={error ? undefined : data?.snapshot}
+        withGone
+        withTable
+        link={(shown) => (
+          <TextLink to={`/tables/${table.id}/files?version=${shown}`}>Its files</TextLink>
+        )}
+      />
+      {error && (
+        <p role="alert" className={`mt-3 ${NOTE}`}>
+          {error.message}.
+        </p>
+      )}
+      {!error && !data && <p className={`mt-3 ${NOTE}`}>Loading…</p>}
+      {!error && data && !data.columns && (
+        <p className={`mt-3 ${NOTE}`}>
+          {data.snapshot.totals === 'not_read' ? (
+            <>
+              This version has not been read yet.{' '}
+              <TextLink to={`/tables/${table.id}/history`}>The history</TextLink> can read older
+              versions.
+            </>
+          ) : (
+            'The columns of this version are not known.'
+          )}
+        </p>
+      )}
+      {!error && data?.columns && <Columns columns={data.columns} />}
+    </section>
+  )
+}
+
+/** The columns now or of any version, and how they changed. */
 export function Schema({ table, inspecting }: { table: LibraryTable; inspecting: boolean }) {
   const { data, error } = useSchema(table.id)
+  const [params] = useSearchParams()
+  const version = params.get('version')
   if (error) {
     return (
       <p role="alert" className={`mt-6 ${NOTE}`}>
@@ -74,12 +118,19 @@ export function Schema({ table, inspecting }: { table: LibraryTable; inspecting:
   const count = data.steps.length - 1
   return (
     <>
-      <section className="mt-6" aria-labelledby="columns">
-        <h2 id="columns" className={HEADING}>
-          Columns
-        </h2>
-        <Columns columns={data.columns} />
-      </section>
+      {version ? (
+        <ColumnsOfVersion table={table} version={version} />
+      ) : (
+        <section className="mt-6" aria-labelledby="columns">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <h2 id="columns" className={HEADING}>
+              Columns
+            </h2>
+            <VersionChooser table={table} version="" withGone withTable />
+          </div>
+          <Columns columns={data.columns} />
+        </section>
+      )}
       <section className="mt-8" aria-labelledby="changes">
         <h2 id="changes" className={`flex items-center gap-2 ${HEADING}`}>
           Changes <Badge tone="neutral">{formatCount(count)}</Badge>

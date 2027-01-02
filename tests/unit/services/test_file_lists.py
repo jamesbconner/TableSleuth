@@ -65,6 +65,28 @@ def test_searching_and_sorting(query, names):
     assert _paths(**query) == [f"s3://lake/{name}.parquet" for name in names]
 
 
+def test_sizes_are_counted_for_the_rest_of_the_search():
+    sizes = [0, 999_999, 1_000_000, 31_999_999, 128_000_000, 512_000_000, 10**9, 10**12]
+    files = [_file(f"{size}", size) for size in sizes]
+    _, data = pack([*files, _file("x", 5, content="deletion vector")])
+
+    def counts(**query):
+        page = search(data, FileQuery(**query))
+        return page.total, [each.files for each in page.sizes]
+
+    assert counts() == (9, [3, 2, 0, 1, 1, 2])
+    assert counts(content="data") == (8, [2, 2, 0, 1, 1, 2])
+    # The chosen size is not among them, so that the others can be chosen next.
+    assert counts(content="data", min_bytes=10**6, max_bytes=32 * 10**6) == (2, [2, 2, 0, 1, 1, 2])
+    found = search(data, FileQuery()).sizes
+    assert (found[1].min_bytes, found[1].max_bytes, found[1].bytes) == (
+        10**6,
+        32 * 10**6,
+        32_999_999,
+    )
+    assert (found[0].min_bytes, found[-1].max_bytes) == (0, None)
+
+
 def test_files_without_a_number_come_last_either_way():
     for descending in (False, True):
         assert _paths(sort="rows", descending=descending)[-1] is None

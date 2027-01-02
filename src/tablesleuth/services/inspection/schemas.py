@@ -89,9 +89,11 @@ def _inside(kind: Any, path: str) -> Iterator[tuple[str, Fields]]:
 
 def _describe(each: dict[str, Any], prefix: str, parent: Column | None) -> Column:
     metadata = each.get("metadata") or {}
+    number = each.get("id", metadata.get("delta.columnMapping.id"))
     default = each.get("write-default", metadata.get("CURRENT_DEFAULT"))
     return Column(
-        id=each.get("id", metadata.get("delta.columnMapping.id")),
+        # Delta's log can have anything here.
+        id=number if isinstance(number, int) else None,
         name=each["name"],
         path=f"{prefix}{each['name']}",
         type=_type_name(each["type"]),

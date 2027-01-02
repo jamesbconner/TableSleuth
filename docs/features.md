@@ -105,16 +105,31 @@ be. With equality deletes it is unknown, because only reading the data would sho
 
 ![The history of a table](images/history.png)
 
+## What changes to a Delta table leave behind
+
+The overview of a Delta table shows these also when they are no problem:
+
+- The files that only old versions use, and their size. This says "at least", because Delta's log forgets old
+  files in time. It also says how many of them `VACUUM` would delete now. The others are still too young.
+- The commits since the last checkpoint. An engine reads each of them to open the table.
+
 ## Files
 
 The files of any version, with their partition, rows and size, and which delete files or deletion
 vectors belong to them. They can be sorted and filtered.
 
+Above the list you see how many there are of each size. Click one to list only those, and click it again to
+list all.
+
 ![The files of a table, with a deletion vector](images/files.png)
 
 ## Schema
 
-The columns, and in which version each one was added, removed, renamed or got another type.
+The columns, and in which version each one was added, removed, renamed or got another type. At the top you can
+choose any version to see the columns that it had.
+
+Each column of an Iceberg table has a field id, which stays the same when it is renamed. Delta tables only have
+them with column mapping.
 
 ## Sample
 

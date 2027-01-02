@@ -21,10 +21,10 @@ Each part is one pull request, and sets its own version.
 
 ## 1.0.15 Schema, file sizes and Delta's upkeep
 
-- [ ] The columns of any version, not only of the current one
-- [ ] Iceberg's field ids
-- [ ] How many files of a version are in each range of sizes. A click filters the list
-- [ ] For Delta: the size of files that only old versions use, and the commits since the last checkpoint, also
+- [x] The columns of any version, not only of the current one
+- [x] Iceberg's field ids
+- [x] How many files of a version are in each range of sizes. A click filters the list
+- [x] For Delta: the size of files that only old versions use, and the commits since the last checkpoint, also
   when they are no problem
 
 ## 1.0.16 Inside a Parquet file, and samples

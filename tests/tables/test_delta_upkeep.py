@@ -12,7 +12,7 @@ import pytest
 
 from tablesleuth.services.findings import DeltaFacts, Limits, TableFacts, Unused, judge
 from tablesleuth.services.inspection.delta import read_version
-from tablesleuth.services.inspection.delta_upkeep import find_unused, read_layout
+from tablesleuth.services.inspection.delta_upkeep import OldFiles, find_old_files, read_layout
 from tablesleuth.services.storage import LocationRules, iceberg_io
 from tablesleuth.services.tables import (
     commits_since_checkpoint,
@@ -21,6 +21,7 @@ from tablesleuth.services.tables import (
 from tablesleuth.services.tables import open as open_module
 
 TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables" / "delta"
+NONE = OldFiles(Unused(0, 0), Unused(0, 0))
 SMALL = replace(Limits(), ordered_bytes=0, ordered_files=2)
 
 
@@ -90,12 +91,12 @@ def test_only_files_that_are_there_are_unused(folder):
     delta = _open(table)
     named = delta.table.vacuum(dry_run=True)
     assert len(named) >= 10
-    assert find_unused(delta) == Unused(0, 0)
+    assert find_old_files(delta) == NONE
     for name in named[:3]:
         (table / name).write_bytes(b"12345")
     (table / "other.parquet").write_bytes(b"1")
     before = sorted(table.rglob("*"))
-    assert find_unused(delta) == Unused(3, 15)
+    assert find_old_files(delta) == OldFiles(Unused(3, 15), Unused(3, 15))
     assert sorted(table.rglob("*")) == before
 
 
@@ -105,8 +106,23 @@ def test_unused_files_in_partitions_with_odd_names(folder):
     delta = _open(table)
     (table / "area=a%20b").mkdir()
     (table / "area=a%20b" / "part.parquet").write_bytes(b"123")
-    named = SimpleNamespace(vacuum=lambda *, dry_run: ["area=a%2520b/part.parquet"])
-    assert find_unused(replace(delta, table=named)) == Unused(1, 3)
+    named = SimpleNamespace(vacuum=lambda **_: ["area=a%2520b/part.parquet"])
+    found = find_old_files(replace(delta, table=named))
+    assert found == OldFiles(Unused(1, 3), Unused(1, 3))
+
+
+@pytest.mark.parametrize("name", ["clustering", "row_tracking", "compacted", "deletion_vectors"])
+def test_files_that_old_versions_still_need(folder, name):
+    """The log names them, and they are too young for VACUUM."""
+    table = folder(name)
+    delta = _open(table)
+    live = set(pa.table(delta.table.get_add_actions())["path"].to_pylist())
+    there = {file.name: file.stat().st_size for file in table.glob("*.parquet")}
+    old = [size for path, size in there.items() if path not in live]
+    assert bool(old) == (name != "deletion_vectors")
+    before = sorted(table.rglob("*"))
+    assert find_old_files(delta) == OldFiles(Unused(len(old), sum(old)), Unused(0, 0))
+    assert sorted(table.rglob("*")) == before
 
 
 def test_commits_since_the_last_checkpoint(folder):

@@ -84,7 +84,7 @@ From M2 on, 0.6 code is rebuilt on the current libraries rather than carried ove
 - [ ] What 0.6.1 showed and 1.0 did not: `tasks/parity-plan.md`
   - [x] 1.0.13: what each version recorded, and its deleted rows
   - [x] 1.0.14: more speed tests
-  - [ ] 1.0.15: schema, file sizes and Delta's upkeep
+  - [x] 1.0.15: schema, file sizes and Delta's upkeep
   - [ ] 1.0.16: inside a Parquet file, and samples
 - [ ] M9 Run on AWS for a few days at a time, with the same containers. Starts after a round of fixes and interface changes to 1.0
   - Plan: `tasks/m9-plan.md`

@@ -124,12 +124,26 @@ class FileInfo(BaseModel):
     bytes: int = Field(description="Its size. A deletion vector can be a part of a larger file")
 
 
+class SizeRange(BaseModel):
+    """What the entries of some sizes add up to."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    min_bytes: int
+    max_bytes: int | None = Field(description="Smaller than this. Empty for the last range")
+    files: int
+    bytes: int
+
+
 class FilesOfSnapshot(BaseModel):
     """Some files of a snapshot."""
 
     snapshot: SnapshotInfo
     stored: bool = Field(description="False when the files have not been listed, or not kept")
     contents: dict[str, int] = Field(description="Entries of each kind, before searching")
+    sizes: list[SizeRange] = Field(
+        description="Every range, with what the search finds when it is for any size"
+    )
     total: int = Field(description="Entries that the search found")
     bytes: int = Field(description="Their size")
     files: list[FileInfo]
@@ -197,6 +211,20 @@ class StatisticsInfo(BaseModel):
     bytes: int
 
 
+class DeltaUpkeep(BaseModel):
+    """What is left behind by the changes to a Delta table."""
+
+    commits_since_checkpoint: int
+    old_files: int | None = Field(
+        description="Files that only older versions need, or empty when they could not be "
+        "looked for. Those that the log no longer names are not among them"
+    )
+    old_bytes: int | None
+    expired_files: int | None = Field(description="Those of them that VACUUM would delete now")
+    expired_bytes: int | None
+    problem: str | None = Field(description="Why they could not be looked for")
+
+
 class TableDetails(BaseModel):
     """What the table said about itself at the last inspection."""
 
@@ -207,6 +235,9 @@ class TableDetails(BaseModel):
     statistics: list[StatisticsInfo] | None = Field(
         default=None, description="Missing for Delta, and before the next inspection"
     )
+    upkeep: DeltaUpkeep | None = Field(
+        default=None, description="Missing for Iceberg, and before the next inspection"
+    )
 
 
 class ColumnInfo(BaseModel):
@@ -214,6 +245,9 @@ class ColumnInfo(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    id: int | None = Field(
+        description="Stays the same when it is renamed. Delta only has it with column mapping"
+    )
     path: str
     type: str
     required: bool
@@ -274,6 +308,13 @@ class TableSchema(BaseModel):
 
     columns: list[ColumnInfo]
     steps: list[SchemaStep] = Field(description="Newest first")
+
+
+class SnapshotSchema(BaseModel):
+    """The columns of one version."""
+
+    snapshot: SnapshotInfo
+    columns: list[ColumnInfo] | None = Field(description="Empty when they are not known")
 
 
 class TableComparison(BaseModel):
