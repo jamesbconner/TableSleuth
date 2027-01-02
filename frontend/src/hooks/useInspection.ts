@@ -2,7 +2,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useRef } from 'react'
 import { api } from '@/api/client'
 import { readAll } from '@/api/readAll'
-import type { Inspection, SnapshotPage, TableDetails, Task, Trend } from '@/api/types'
+import type {
+  Inspection,
+  SnapshotDetails,
+  SnapshotPage,
+  TableDetails,
+  Task,
+  Trend,
+} from '@/api/types'
 import { TABLES_KEY } from './useLibrary'
 import { isActive, TASKS_KEY, useLiveTasks } from './useTasks'
 
@@ -91,6 +98,14 @@ export function useSnapshots(id: number) {
       const loaded = pages.length * PAGE
       return loaded < last.total ? loaded : undefined
     },
+  })
+}
+
+/** One version, with what its writer recorded. */
+export function useVersion(id: number, version: string) {
+  return useQuery({
+    queryKey: [...TABLES_KEY, id, 'version', version],
+    queryFn: () => api.get<SnapshotDetails>(`/tables/${id}/snapshots/${version}`),
   })
 }
 

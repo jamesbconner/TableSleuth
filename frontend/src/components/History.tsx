@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { LibraryTable, Snapshot, TableRef, Task } from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { SaveCsv } from '@/components/SaveCsv'
@@ -6,10 +6,11 @@ import { Trends } from '@/components/Trends'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
+import { VersionDetails } from '@/components/VersionDetails'
 import { useReadOlder, useSnapshots, useWholeHistory } from '@/hooks/useInspection'
 import { useDetails } from '@/hooks/useSchema'
 import { isActive } from '@/hooks/useTasks'
-import { compareAddress, speedAddress } from '@/utils/compare'
+import { compareAddress, deletedText, speedAddress } from '@/utils/compare'
 import { formatBytes, formatCount } from '@/utils/format'
 import { historyCsv } from '@/utils/tableCsv'
 
@@ -17,21 +18,22 @@ const NOTE = 'mt-1 text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-1 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
 const NUMBER = 'px-4 py-2.5 text-right tabular-nums whitespace-nowrap'
 const HEAD = 'px-4 py-2 font-medium'
+const SMALL = 'block text-xs text-gray-600 dark:text-gray-400'
 
 const NO_TOTALS = { not_read: 'Totals not read yet', unavailable: 'Totals no longer available' }
 
-/** The rows, or the stored rows with a note when deletes hide how many are left. */
+/** The rows, or the stored rows with a note when deletes hide how many are left. Then the deletes. */
 function Rows({ snapshot }: { snapshot: Snapshot }) {
-  const { rows, stored_rows: stored } = snapshot
-  if (rows === null && stored !== null) {
-    return (
-      <>
-        {formatCount(stored)}
-        <span className="block text-xs text-gray-600 dark:text-gray-400">before deletes</span>
-      </>
-    )
-  }
-  return formatCount(rows)
+  const { rows, stored_rows: stored, deleted_rows: deleted } = snapshot
+  return (
+    <>
+      {formatCount(rows ?? stored)}
+      {rows === null && stored !== null && <span className={SMALL}>before deletes</span>}
+      {deleted !== null && deleted > 0 && (
+        <span className={SMALL}>{deletedText(snapshot)} deleted</span>
+      )}
+    </>
+  )
 }
 
 interface RowProps {
@@ -46,7 +48,9 @@ interface RowProps {
 function Row({ id, snapshot, refs, chosen, onChoose }: RowProps) {
   const { totals, in_table: inTable, is_current: isCurrent } = snapshot
   const time = snapshot.committed_at
-  return (
+  const [open, setOpen] = useState(false)
+  const details = useId()
+  const row = (
     <tr>
       <th scope="row" className="px-4 py-2.5 text-left font-normal">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -65,6 +69,16 @@ function Row({ id, snapshot, refs, chosen, onChoose }: RowProps) {
           {snapshot.snapshot_id}
         </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? details : undefined}
+            aria-label={`Details of ${snapshot.snapshot_id}`}
+            onClick={() => setOpen(!open)}
+            className="text-[var(--color-ocean-600)] hover:underline dark:text-[var(--color-ocean-300)]"
+          >
+            {open ? 'Hide details' : 'Details'}
+          </button>
           <TextLink
             to={`/tables/${id}/files?version=${snapshot.snapshot_id}`}
             aria-label={`Files of ${snapshot.snapshot_id}`}
@@ -115,6 +129,18 @@ function Row({ id, snapshot, refs, chosen, onChoose }: RowProps) {
         </td>
       )}
     </tr>
+  )
+  return (
+    <>
+      {row}
+      {open && (
+        <tr id={details}>
+          <td colSpan={6} className="bg-gray-50 px-4 py-3 dark:bg-gray-800/40">
+            <VersionDetails id={id} version={snapshot.snapshot_id} />
+          </td>
+        </tr>
+      )}
+    </>
   )
 }
 

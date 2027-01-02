@@ -804,6 +804,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Snapshot
+         * @description Return what the writer of a snapshot recorded. ``current`` is the current snapshot.
+         */
+        get: operations["get_snapshot_api_tables__table_id__snapshots__snapshot_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots/{snapshot_id}/files": {
         parameters: {
             query?: never;
@@ -2492,6 +2512,25 @@ export interface components {
             value: string;
         };
         /**
+         * SnapshotDetails
+         * @description One snapshot, or Delta version, with what its writer recorded about it.
+         */
+        SnapshotDetails: {
+            snapshot: components["schemas"]["SnapshotInfo"];
+            /**
+             * Written By
+             * @description The engine, if it says so
+             */
+            written_by: string | null;
+            /**
+             * Recorded
+             * @description Under the writer's own names, which are not the same for all engines. Without anything that looks like a secret
+             */
+            recorded: {
+                [key: string]: string;
+            };
+        };
+        /**
          * SnapshotInfo
          * @description One snapshot, or Delta version. A total is empty when the table's metadata doesn't say.
          */
@@ -2531,6 +2570,11 @@ export interface components {
              * @description Rows that are left after deletes
              */
             rows: number | null;
+            /**
+             * Deleted Rows
+             * @description Stored rows that are deleted. When rows is empty, the most that it can be
+             */
+            deleted_rows: number | null;
             /**
              * In Table
              * @description False when the table itself no longer has it
@@ -4707,6 +4751,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TableSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_snapshot_api_tables__table_id__snapshots__snapshot_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotDetails"];
                 };
             };
             /** @description Validation Error */

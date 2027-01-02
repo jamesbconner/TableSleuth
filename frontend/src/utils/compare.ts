@@ -1,4 +1,5 @@
 import type { Snapshot } from '@/api/types'
+import { formatCount, formatPart } from './format'
 
 /** The address of a comparison of two versions of a table. */
 export function compareAddress(id: number, before: string, after: string): string {
@@ -10,7 +11,10 @@ export function speedAddress(id: number, before: string, after: string): string 
   return `/tables/${id}/speed?before=${before}&after=${after}`
 }
 
-/** Rows that are stored in a version but deleted, or null when that isn't known. */
-export function deletedRows({ stored_rows: stored, rows }: Snapshot): number | null {
-  return stored === null || rows === null ? null : stored - rows
+/** How many rows of a version are deleted but still stored, with their share. */
+export function deletedText({ deleted_rows: deleted, stored_rows: stored, rows }: Snapshot) {
+  if (deleted === null || stored === null) return 'Unknown'
+  if (deleted === 0) return 'None'
+  const text = `${formatCount(deleted)} (${formatPart(deleted, stored)})`
+  return rows === null ? `At most ${text}` : text
 }

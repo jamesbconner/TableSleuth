@@ -26,6 +26,7 @@ _LISTED: Final = {"path", "partition", "num_records", "size_bytes", "deletion_ve
 # What is kept of a commit's own description. The rest can hold table properties, conditions with
 # data in them, or anything a user wrote.
 _KEPT: Final = {
+    "clientVersion",
     "engineInfo",
     "inCommitTimestamp",
     "isBlindAppend",

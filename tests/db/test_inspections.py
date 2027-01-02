@@ -63,6 +63,12 @@ async def test_history_and_files_match_spark(client, tables, table_ids, inspect,
         assert (found["snapshot_id"], found["operation"]) == (spark["id"], spark["operation"])
         assert found["rows"] == (None if found["delete_files"] else spark["rows"])
         assert found["stored_rows"] >= spark["rows"]
+        if found["deleted_rows"] is not None:
+            deleted = found["stored_rows"] - spark["rows"]
+            assert deleted <= found["deleted_rows"]
+            assert found["rows"] is None or deleted == found["deleted_rows"]
+    last = page["snapshots"][0]
+    assert (last["deleted_rows"] is None) == ("2" in answer["files_by_content"])
     assert [each["is_current"] for each in page["snapshots"]] == [True] + [False] * (
         len(oldest_first) - 1
     )
@@ -113,6 +119,16 @@ def test_partition_values_are_written_for_people():
         "on": "2024-10-03",
         "region": None,
     }
+
+
+async def test_what_the_writer_recorded(client, tables, table_ids, inspect):
+    await inspect(_newest(tables, "iceberg/v2_position_deletes"))
+    url = f"/api/tables/{table_ids[0]}/snapshots"
+    found = (await client.get(f"{url}/current")).json()
+    assert found["snapshot"] == (await _snapshots(client, table_ids))["snapshots"][0]
+    assert found["written_by"].startswith("spark 4.")
+    assert int(found["recorded"]["added-position-deletes"]) > 0
+    assert (await client.get(f"{url}/404")).status_code == 404
 
 
 async def _schemas(sessions):

@@ -83,6 +83,22 @@ class Snapshot(Base):
         Index("snapshots_by_time", "table_id", "table_uuid", "committed_at"),
     )
 
+    @property
+    def deleted_rows(self) -> int | None:
+        """Rows in the data files that are deleted, or None when that isn't known.
+
+        When ``rows`` is empty, it is the most that it can be: two deletes can name the same row.
+        """
+        if self.stored_rows is None:
+            return None
+        if self.rows is not None:
+            return self.stored_rows - self.rows
+        # One equality delete can remove any number of rows.
+        if self.summary.get("total-equality-deletes") != "0":
+            return None
+        positions = str(self.summary.get("total-position-deletes", ""))
+        return min(int(positions), self.stored_rows) if positions.isdecimal() else None
+
 
 class SchemaVersion(Base):
     """One schema that a table has or had, as its own metadata describes it."""

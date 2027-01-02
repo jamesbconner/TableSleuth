@@ -41,6 +41,7 @@ function snapshot(id: string, changes: Partial<Snapshot> = {}): Snapshot {
     bytes: 3_000_000,
     stored_rows: 1000,
     rows: 1000,
+    deleted_rows: 0,
     in_table: true,
     is_current: false,
     ...changes,
@@ -120,7 +121,13 @@ beforeEach(() => {
   asked = []
   found = {
     before: snapshot('7'),
-    after: snapshot('9', { data_files: 7, delete_files: 1, bytes: 2_000_000, rows: null }),
+    after: snapshot('9', {
+      data_files: 7,
+      delete_files: 1,
+      bytes: 2_000_000,
+      rows: null,
+      deleted_rows: 30,
+    }),
     not_listed: [],
     schema_changes: [{ kind: 'added', column: 'note', before: null, after: 'string' }],
     files: {
@@ -176,6 +183,7 @@ test('totals, schema and files say what is different, and what is not known', as
     'Rows in the files1,0001,000Same',
     'Rows after deletes1,000UnknownUnknown',
     'Size3 MB2 MB−1 MB',
+    'Deleted rowsNoneAt most 30 (3%)Unknown',
   ])
   expect(screen.getByRole('region', { name: 'Schema' })).toHaveTextContent('note added as string')
   expect(texts(files)).toEqual([

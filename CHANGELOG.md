@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.13] - 2027-01-01
+
+### Added
+
+- **History** opens a version with **Details**: the engine that wrote it, what it added and removed, and everything
+  else that its writer recorded, such as the id of the query
+- The deleted rows that a version still stores, with their share of all rows, in the history, in comparisons and in
+  speed tests. Iceberg tables only say how many there can be at most, and nothing when they have equality deletes
+
 ## [1.0.12] - 2027-01-01
 
 ### Changed

@@ -98,6 +98,11 @@ Every snapshot or version, with its files, rows and size, also those that the ta
 an earlier inspection. Charts show how size, rows and files developed. **Compare** shows the difference
 between two versions: totals, columns, and the files that were added, removed or got other deletes.
 
+**Details** opens a version: which engine wrote it, what it added and removed, and everything else that its
+writer recorded, such as the id of the query. Deleted rows that a version still stores are counted, with
+their share. Two deletes of an Iceberg table can name the same row, so there the number is the most that it can
+be. With equality deletes it is unknown, because only reading the data would show it.
+
 ![The history of a table](images/history.png)
 
 ## Files
