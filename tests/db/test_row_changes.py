@@ -50,12 +50,15 @@ async def find(client, sessions, table_ids):
 
 
 @pytest_asyncio.fixture
-async def read(sessions, table_ids, monkeypatch):
+async def read(sessions, table_ids):
     """Read every row of a version, as text."""
 
     class Silent:
-        async def progress(self, *_): ...
-        async def log(self, *_): ...
+        async def progress(self, *_):
+            pass
+
+        async def log(self, *_):
+            pass
 
     async def use(version, names):
         [scan] = await subjects.scan_versions(sessions, table_ids[0], [version], Silent())
