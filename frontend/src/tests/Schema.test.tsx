@@ -30,7 +30,7 @@ const TABLE = {
 } as unknown as LibraryTable
 
 const REF = { max_age_ms: null, min_snapshots: null, max_snapshot_age_ms: null }
-const COLUMN = { required: false, comment: null, default: null }
+const COLUMN = { id: null, required: false, comment: null, default: null }
 const TIME = '2026-12-30T12:00:00Z'
 
 function step(when: SchemaStep['when'], snapshot: string, ...changes: SchemaStep['changes']) {
@@ -38,6 +38,8 @@ function step(when: SchemaStep['when'], snapshot: string, ...changes: SchemaStep
 }
 
 let schema: TableSchema
+let older: TableSchema['columns'] | null
+let totals: string
 let details: TableDetails | null
 
 const server = setupServer(
@@ -45,6 +47,20 @@ const server = setupServer(
   http.get('/api/tasks', () => HttpResponse.json([])),
   http.get('/api/tables/1/inspections', () => HttpResponse.json([{ finished_at: TIME }])),
   http.get('/api/tables/1/schema', () => HttpResponse.json(schema)),
+  http.get('/api/tables/1/snapshots/:version/schema', ({ params }) =>
+    params.version === '9'
+      ? HttpResponse.json({ detail: 'There is no such snapshot' }, { status: 404 })
+      : HttpResponse.json({
+          snapshot: {
+            snapshot_id: params.version,
+            committed_at: TIME,
+            in_table: true,
+            is_current: false,
+            totals,
+          },
+          columns: older,
+        }),
+  ),
   http.get('/api/tables/1/details', () => HttpResponse.json(details)),
   http.get('/api/tables/1/snapshots', () =>
     HttpResponse.json({
@@ -65,6 +81,8 @@ const server = setupServer(
 beforeAll(() => server.listen())
 beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket)
+  older = [{ ...COLUMN, path: 'note', type: 'string' }]
+  totals = 'known'
   schema = {
     columns: [
       { ...COLUMN, path: 'id', type: 'long', required: true },
@@ -127,6 +145,49 @@ test('columns can be filtered', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('1 of 3 match')
 })
 
+test('field ids are shown when there are any', async () => {
+  schema.columns = [
+    { ...COLUMN, id: 4, path: 'id', type: 'long' },
+    { ...COLUMN, path: 'new', type: 'long' },
+  ]
+  show('/schema')
+  expect(await screen.findByRole('columnheader', { name: 'Field id' })).toBeVisible()
+  expect(screen.getByRole('row', { name: 'id long 4' })).toBeVisible()
+})
+
+test('the columns of another version can be chosen, and those of the table again', async () => {
+  show('/schema')
+  const chooser = () => screen.findByRole('combobox', { name: 'Snapshot' })
+  expect(await chooser()).toHaveDisplayValue('The table now')
+  expect(screen.queryByRole('columnheader', { name: 'Field id' })).toBeNull()
+  fireEvent.change(await chooser(), { target: { value: '7' } })
+  expect(await screen.findByRole('rowheader', { name: 'note' })).toBeVisible()
+  const section = screen.getByRole('region', { name: 'Columns of snapshot 7' })
+  expect(within(section).getAllByRole('rowheader')).toHaveLength(1)
+  expect(screen.getByRole('region', { name: /^Changes/ })).toBeVisible()
+  fireEvent.change(await chooser(), { target: { value: '' } })
+  expect(await screen.findByRole('rowheader', { name: 'id' })).toBeVisible()
+})
+
+test('columns that are not known are not guessed', async () => {
+  older = null
+  show('/schema?version=7')
+  expect(await screen.findByText('The columns of this version are not known.')).toBeVisible()
+})
+
+test('a version that was not read says where that can be done', async () => {
+  older = null
+  totals = 'not_read'
+  show('/schema?version=7')
+  const link = await screen.findByRole('link', { name: 'The history' })
+  expect(link).toHaveAttribute('href', '/tables/1/history')
+})
+
+test('an unknown version says so', async () => {
+  show('/schema?version=9')
+  expect(await screen.findByText('There is no such snapshot.')).toBeVisible()
+})
+
 test('each change says when it happened, and no more than is known', async () => {
   show('/schema')
   const [list] = await screen.findAllByRole('list')
@@ -181,6 +242,31 @@ test('a Delta table has no part for branches', async () => {
   expect(await screen.findByText('Nothing')).toBeVisible()
   expect(screen.queryByText('Statistics files')).toBeNull()
   expect(screen.queryByRole('region', { name: 'Branches and tags' })).toBeNull()
+})
+
+const UPKEEP = {
+  commits_since_checkpoint: 4,
+  old_files: 24,
+  old_bytes: 57_000,
+  expired_files: 0,
+  expired_bytes: 0,
+  problem: null,
+}
+
+test.each([
+  [{}, 'At least 24, 57 KB. VACUUM would delete none of them yet.', '4, which'],
+  [{ expired_files: 3, expired_bytes: 2000 }, 'would delete 3 of them now, 2 KB.', '4, which'],
+  [{ old_files: 0, old_bytes: 0, commits_since_checkpoint: 0 }, 'None that the log', '0'],
+  [{ old_files: null, old_bytes: null, problem: 'No access' }, 'Unknown. No access.', '4,'],
+])('what changes left behind is shown: %j', async (changes, files, commits) => {
+  details = {
+    ...{ refs: [], properties: {}, partitioned_by: [], sorted_by: [] },
+    upkeep: { ...UPKEEP, ...changes },
+  }
+  show()
+  const region = await screen.findByRole('region', { name: 'Left behind by changes' })
+  expect(region).toHaveTextContent(files)
+  expect(region).toHaveTextContent(`Commits since the last checkpoint${commits}`)
 })
 
 test('a table inspected before this was kept asks for another inspection', async () => {

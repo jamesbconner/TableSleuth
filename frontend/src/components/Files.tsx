@@ -1,5 +1,6 @@
 import type { FilesOfSnapshot, LibraryTable, SnapshotFile, Task } from '@/api/types'
 import { FilePath } from '@/components/FilePath'
+import { FileSizes } from '@/components/FileSizes'
 import { RunningTask } from '@/components/InspectionStatus'
 import { SaveCsv } from '@/components/SaveCsv'
 import { VersionHead } from '@/components/VersionHead'
@@ -12,7 +13,7 @@ import { SortHead } from '@/components/ui/SortHead'
 import { TextLink } from '@/components/ui/TextLink'
 import { FILES_PAGE, useAllFiles, useFiles, useFileSearch, useListFiles } from '@/hooks/useFiles'
 import { isActive } from '@/hooks/useTasks'
-import { KINDS, kindName, shortPath } from '@/utils/files'
+import { KINDS, kindName, shortPath, sizeLabel } from '@/utils/files'
 import { formatBytes, formatCount } from '@/utils/format'
 import { filesCsv } from '@/utils/tableCsv'
 
@@ -71,7 +72,11 @@ function Filters({ search, contents }: { search: Search; contents: Record<string
           change({ min_bytes: min, max_bytes: max })
         }}
       >
-        {size < 0 && <option value={-1}>Other size</option>}
+        {size < 0 && (
+          <option value={-1}>
+            {sizeLabel(params.get('min_bytes') ?? '', params.get('max_bytes') ?? '')}
+          </option>
+        )}
         {SIZES.map(([label], index) => (
           <option key={label} value={index}>
             {label}
@@ -177,6 +182,14 @@ function FileTable({
   return (
     <>
       <Filters search={search} contents={found.contents} />
+      {found.sizes.some(({ files }) => files > 0) && (
+        <FileSizes
+          sizes={found.sizes}
+          min={params.get('min_bytes')}
+          max={params.get('max_bytes')}
+          onChoose={(min, max) => search.change({ min_bytes: min, max_bytes: max })}
+        />
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-x-2">
         <p className={NOTE} role="status">
           {filtered

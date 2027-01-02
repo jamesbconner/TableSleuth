@@ -1,4 +1,4 @@
-import type { TableDetails, TableRef } from '@/api/types'
+import type { DeltaUpkeep, TableDetails, TableRef } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Fact } from '@/components/ui/Fact'
 import { TextLink } from '@/components/ui/TextLink'
@@ -91,6 +91,37 @@ function Layout({ id, details }: { id: number; details: TableDetails }) {
   )
 }
 
+/** What is left behind by the changes to a Delta table, also when it is no problem. */
+function Upkeep({ upkeep }: { upkeep: DeltaUpkeep }) {
+  const { commits_since_checkpoint: commits, old_files: files, problem } = upkeep
+  return (
+    <section className="mt-6" aria-labelledby="upkeep">
+      <h2 id="upkeep" className={HEADING}>
+        Left behind by changes
+      </h2>
+      <p className={`mt-1 ${NOTE}`}>A finding says so when it becomes a problem.</p>
+      <dl className="card mt-3 divide-y">
+        <Fact name="Files of old versions">
+          {files === null && `Unknown. ${problem}.`}
+          {files === 0 && 'None that the log still names'}
+          {!!files && (
+            <>
+              At least {formatCount(files)}, {formatBytes(upkeep.old_bytes)}.{' '}
+              {upkeep.expired_files
+                ? `VACUUM would delete ${formatCount(upkeep.expired_files)} of them now, ${formatBytes(upkeep.expired_bytes)}.`
+                : 'VACUUM would delete none of them yet.'}
+            </>
+          )}
+        </Fact>
+        <Fact name="Commits since the last checkpoint">
+          {formatCount(commits)}
+          {commits > 0 && ', which are read one by one to open the table'}
+        </Fact>
+      </dl>
+    </section>
+  )
+}
+
 /** What the table says about itself. `inspected` is whether an inspection could have read it. */
 export function Details({ id, inspected }: { id: number; inspected: boolean }) {
   const { data: details, error } = useDetails(id)
@@ -112,6 +143,7 @@ export function Details({ id, inspected }: { id: number; inspected: boolean }) {
   return (
     <>
       {details.refs.length > 0 && <Refs id={id} refs={details.refs} />}
+      {details.upkeep && <Upkeep upkeep={details.upkeep} />}
       <Layout id={id} details={details} />
     </>
   )

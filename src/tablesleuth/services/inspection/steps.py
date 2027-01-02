@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any, Final, Protocol
@@ -23,8 +23,8 @@ from tablesleuth.services.connections import (
 from tablesleuth.services.connections.catalogs import properties_of
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.inspection import delta, iceberg, store
-from tablesleuth.services.inspection.delta_upkeep import find_unused, read_layout
-from tablesleuth.services.inspection.facts import Details, History, pack
+from tablesleuth.services.inspection.delta_upkeep import OldFiles, find_old_files, read_layout
+from tablesleuth.services.inspection.facts import Details, History, Upkeep, pack
 from tablesleuth.services.inspection.file_lists import read_list
 from tablesleuth.services.tables import OpenDelta, OpenTable, commits_since_checkpoint, open_table
 
@@ -249,13 +249,23 @@ async def _known[T](run: _Run, read: Callable[[], T]) -> T | str:
         return str(exc)
 
 
-async def _delta_facts(run: _Run, table: OpenDelta) -> findings.DeltaFacts:
+def _upkeep(table: OpenDelta, old: OldFiles | str) -> Upkeep:
+    commits = len(commits_since_checkpoint(table.log))
+    if isinstance(old, str):
+        return Upkeep(commits, problem=old)
+    return Upkeep(commits, old.all.files, old.all.bytes, old.expired.files, old.expired.bytes)
+
+
+async def _delta_facts(run: _Run, table: OpenDelta, details: Details) -> findings.DeltaFacts:
     async with run.sessions() as session:
         versions = await store.snapshots_in_table(session, run.entry)
-    await run.reporter.progress(0, 0, "Looking for unused files")
+    await run.reporter.progress(0, 0, "Looking for files of old versions")
+    old = await _known(run, lambda: find_old_files(table))
+    upkeep = _upkeep(table, old)
+    await _keep_details(run, replace(details, upkeep=upkeep))
     return findings.DeltaFacts(
-        commits_since_checkpoint=len(commits_since_checkpoint(table.log)),
-        unused=await _known(run, lambda: find_unused(table)),
+        commits_since_checkpoint=upkeep.commits_since_checkpoint,
+        unused=old if isinstance(old, str) else old.expired,
         layout=await _known(run, lambda: read_layout(table, versions)),
         changes=versions,
     )
@@ -329,7 +339,7 @@ async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
         missing.append(f"The totals of some versions: {exc}")
     current = str(table.table.version())
     missing += await _keep_current_files(run, table, current)
-    facts = await _delta_facts(run, table)
+    facts = await _delta_facts(run, table, details)
     return _Outcome(current, new, missing, await _judge(run, details, current, facts))
 
 

@@ -50,6 +50,12 @@ function file(name: string, changes: Partial<SnapshotFile> = {}): SnapshotFile {
   }
 }
 
+const SIZES = [
+  { min_bytes: 0, max_bytes: 1_000_000, files: 1, bytes: 40 },
+  { min_bytes: 1_000_000, max_bytes: 32_000_000, files: 119, bytes: 600_000_000 },
+  { min_bytes: 32_000_000, max_bytes: null, files: 0, bytes: 0 },
+]
+
 let found: FilesOfSnapshot
 let tasks: Task[]
 let asked: string[]
@@ -107,6 +113,7 @@ beforeEach(() => {
     },
     stored: true,
     contents: { data: 119, 'deletion vector': 1 },
+    sizes: SIZES,
     total: 120,
     bytes: 2_000_000_000,
     files: [
@@ -192,6 +199,27 @@ test('pages are links', async () => {
   await waitFor(() => expect(pages.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument())
 })
 
+test('a click on a size lists only those files, and another one all again', async () => {
+  show()
+  const sizes = within(await screen.findByRole('group', { name: 'Files by size' }))
+  expect(sizes.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
+    'Under 1 MB: 1 file, 40 bytes',
+    '1 MB to 32 MB: 119 files, 600 MB',
+    '32 MB or more: 0 files, 0 bytes',
+  ])
+  expect(sizes.getByRole('button', { name: /^32 MB/ })).toBeDisabled()
+  const middle = () => sizes.getByRole('button', { name: /^1 MB to/ })
+  fireEvent.click(middle())
+  await waitFor(() =>
+    expect(asked[asked.length - 1]).toContain('min_bytes=1000000&max_bytes=32000000'),
+  )
+  expect(middle()).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('combobox', { name: 'Size' })).toHaveDisplayValue('1 MB to 32 MB')
+  fireEvent.click(middle())
+  await waitFor(() => expect(middle()).toHaveAttribute('aria-pressed', 'false'))
+  expect(screen.getByRole('combobox', { name: 'Size' })).toHaveDisplayValue('Any size')
+})
+
 test('a list that is not stored is read on request', async () => {
   const files = found
   found = { ...files, stored: false, contents: {}, total: 0, bytes: 0, files: [] }
@@ -207,7 +235,7 @@ test('a list that is not stored is read on request', async () => {
 
 test('a version that is gone cannot be listed any more', async () => {
   const snapshot = { ...found.snapshot, in_table: false, is_current: false }
-  found = { snapshot, stored: false, contents: {}, total: 0, bytes: 0, files: [] }
+  found = { snapshot, stored: false, contents: {}, sizes: [], total: 0, bytes: 0, files: [] }
   show('?version=77')
   expect(await screen.findByText(/were not listed while the table still had it/)).toBeVisible()
   expect(screen.getByText('Gone from the table')).toBeInTheDocument()

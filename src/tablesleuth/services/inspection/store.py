@@ -317,6 +317,18 @@ async def get_schema_steps(session: AsyncSession, table_id: int) -> list[Step]:
     return trace(versions, schemas, latest)
 
 
+async def get_version_columns(session: AsyncSession, snapshot: Snapshot) -> list[Column] | None:
+    """Return the columns of a snapshot with the fields inside them, or None if unknown."""
+    fields = await session.scalar(
+        select(SchemaVersion.fields).where(
+            SchemaVersion.table_id == snapshot.table_id,
+            SchemaVersion.table_uuid == snapshot.table_uuid,
+            SchemaVersion.schema_id == snapshot.schema_id,
+        )
+    )
+    return None if fields is None else list_columns(fields)
+
+
 async def get_columns(session: AsyncSession, snapshot: Snapshot) -> list[Column]:
     """Return the columns of a snapshot, without the fields inside them.
 

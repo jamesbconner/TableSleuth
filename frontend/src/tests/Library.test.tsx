@@ -460,7 +460,7 @@ test('a path that has no table says so, and a good one opens the table', async (
 })
 
 function preview(changes: Partial<TablePreview> = {}): TablePreview {
-  const column = { required: false, comment: null, default: null }
+  const column = { id: null, required: false, comment: null, default: null }
   return {
     report: table().report,
     changed_at: '2026-12-29T12:00:00Z',

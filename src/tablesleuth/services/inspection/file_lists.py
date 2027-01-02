@@ -2,7 +2,7 @@
 
 import io
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import reduce
 from typing import Any, Final, Literal
 from urllib.parse import unquote
@@ -16,6 +16,10 @@ from tablesleuth.services.inspection.facts import FILES
 SortColumn = Literal["path", "partition", "rows", "bytes"]
 
 _FULL: Final = re.compile(r"/|[a-z][a-z0-9+.-]*:/", re.IGNORECASE)
+
+# Where one range of sizes ends and the next begins. Under 32 MB is small for most engines, and they
+# aim for 128 MB to 1 GB.
+_SIZE_LIMITS: Final = (1_000_000, 32_000_000, 128_000_000, 512_000_000, 1_000_000_000)
 
 # The partition as text, such as "day=2026-01-31/area is empty".
 _LABEL: Final = "partition_label"
@@ -37,11 +41,24 @@ class FileQuery:
 
 
 @dataclass(frozen=True)
+class SizeRange:
+    """What the entries of some sizes add up to."""
+
+    min_bytes: int
+    # They are smaller than this. None for the last range.
+    max_bytes: int | None
+    files: int
+    bytes: int
+
+
+@dataclass(frozen=True)
 class FilePage:
     """Some files, and what the list and the search add up to."""
 
     # How many entries there are of each kind, before searching.
     contents: dict[str, int]
+    # Every range, with what the search finds when it is for any size.
+    sizes: list[SizeRange]
     # What the search found.
     total: int
     bytes: int
@@ -97,10 +114,21 @@ def size_of(table: pa.Table) -> int:
     return pc.sum(table["bytes"]).as_py() or 0
 
 
+def _by_size(table: pa.Table) -> list[SizeRange]:
+    """Add up the entries of each range of sizes."""
+    ranges = zip((0, *_SIZE_LIMITS), (*_SIZE_LIMITS, None), strict=True)
+    found = []
+    for low, high in ranges:
+        part = _matches(table, FileQuery(min_bytes=low, max_bytes=high))
+        found.append(SizeRange(low, high, len(part), size_of(part)))
+    return found
+
+
 def search(data: bytes, query: FileQuery) -> FilePage:
     """Search a stored list."""
     table = read_list(data)
-    found = _matches(table, query)
+    of_any_size = _matches(table, replace(query, min_bytes=None, max_bytes=None))
+    found = _matches(of_any_size, FileQuery(min_bytes=query.min_bytes, max_bytes=query.max_bytes))
     column = _LABEL if query.sort == "partition" else query.sort
     direction = "descending" if query.descending else "ascending"
     # Then by path, so that equal files keep their place from one page to the next.
@@ -108,6 +136,7 @@ def search(data: bytes, query: FileQuery) -> FilePage:
     counts = pc.value_counts(table["content"]).to_pylist()
     return FilePage(
         contents={each["values"]: each["counts"] for each in counts},
+        sizes=_by_size(of_any_size),
         total=len(found),
         bytes=size_of(found),
         files=found.take(order.slice(query.offset, query.limit)).to_pylist(),

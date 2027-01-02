@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.15] - 2027-01-01
+
+### Added
+
+- **Schema:** the columns of any version, and the field ids of Iceberg tables and of Delta tables with column mapping
+- **Files:** how many there are of each size. A click lists only those
+- **Overview of a Delta table:** the files that only old versions use with their size, how many of them `VACUUM` would
+  delete now, and the commits since the last checkpoint. These are shown also when they are no problem
+
 ## [1.0.14] - 2027-01-01
 
 ### Added
