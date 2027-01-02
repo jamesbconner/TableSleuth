@@ -57,9 +57,9 @@ def allowed(tables, monkeypatch):
 async def sample(client, sessions, table_ids, allowed):
     """Read rows of a snapshot of the table "orders". Returns them, or why there are none."""
 
-    async def use(snapshot_id):
+    async def use(snapshot_id, **wanted):
         path = f"/api/tables/{table_ids[0]}/snapshots/{snapshot_id}/sample"
-        started = await client.post(path)
+        started = await client.post(path, json=wanted or None)
         assert started.status_code == 202
         return await _finish(client, sessions, started.json()["id"], _sample)
 
@@ -68,8 +68,10 @@ async def sample(client, sessions, table_ids, allowed):
 
 @pytest_asyncio.fixture
 async def sample_file(client, sessions, allowed):
-    async def use(path, **query):
-        started = await client.post("/api/parquet/sample", params={"path": path, **query})
+    async def use(path, wanted=None, **query):
+        started = await client.post(
+            "/api/parquet/sample", params={"path": path, **query}, json=wanted
+        )
         assert started.status_code == 202
         return await _finish(client, sessions, started.json()["id"], _sample_file)
 
@@ -102,6 +104,37 @@ async def test_rows_of_an_older_version(client, inspect, sample, redis):
         redis.update(earlier)
         gone = await client.get("/api/samples/2")
         assert (gone.status_code, gone.json()["detail"]) == (404, "These rows are no longer kept")
+
+
+async def test_how_many_rows_and_which_columns(inspect, sample, sample_file, tables):
+    await inspect("/fixtures/delta/partitioned")
+    found = await sample("1", rows=7, columns=["id", "region", "id"])
+    assert [each["name"] for each in found["columns"]] == ["id", "region"]
+    assert len(found["rows"]) == 7
+    assert await sample("1", columns=["none"]) == "One of these columns is not there"
+    file = next((tables / "delta/compacted").glob("*.parquet"))
+    path = f"/fixtures/{file.relative_to(tables).as_posix()}"
+    found = await sample_file(path, {"rows": 3, "columns": ["id"]})
+    assert ([each["name"] for each in found["columns"]], len(found["rows"])) == (["id"], 3)
+
+
+async def test_choices_that_make_no_sense(client, inspect, table_ids, queue):
+    await inspect("/fixtures/delta/partitioned")
+    queue.clear()
+    wanted = (
+        {"rows": 0},
+        {"rows": 1001},
+        {"columns": []},
+        {"columns": ["a\0"]},
+        {"columns": [f"a long name {number}" for number in range(200)]},
+    )
+    for body in wanted:
+        for path in (
+            f"/api/tables/{table_ids[0]}/snapshots/current/sample",
+            "/api/parquet/sample?path=/fixtures/a.parquet",
+        ):
+            assert (await client.post(path, json=body)).status_code == 422
+    assert queue == []
 
 
 async def test_rows_of_a_file_of_a_table(inspect, sample_file, tables, table_ids):
@@ -145,7 +178,7 @@ def endless(monkeypatch):
     """Rows that take forever to read. Says when it started and why it stopped."""
     seen = {"started": threading.Event()}
 
-    def read(connection, _):
+    def read(connection, *_):
         seen["started"].set()
         try:
             connection.execute(

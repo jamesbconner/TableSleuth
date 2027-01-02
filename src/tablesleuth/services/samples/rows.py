@@ -1,15 +1,18 @@
 """Reads the first rows of a table or file, as text."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Final
 
 import duckdb
 
 from tablesleuth.schemas.samples import Sample, SampleColumn
+from tablesleuth.services.connections import ConnectionFailedError
 from tablesleuth.services.queries import Scan, quote_name, shorten
 
-ROWS: Final = 100
 COLUMNS: Final = 500
+# So that they fit into Redis and a browser. With 100 rows, this is for 500 columns.
+CELLS: Final = 50_000
 
 
 def _can_show(kind: str) -> bool:
@@ -41,15 +44,34 @@ def texts_of(
     return shown, len(columns), ", ".join(_as_text(each.name, each.type) for each in shown)
 
 
-def read_rows(connection: duckdb.DuckDBPyConnection, scan: Scan) -> Sample:
-    """Read the first rows that DuckDB finds."""
+def read_rows(
+    connection: duckdb.DuckDBPyConnection, scan: Scan, count: int, names: Sequence[str] | None
+) -> Sample:
+    """Read the first rows that DuckDB finds.
+
+    Args:
+        connection: Can read the table or file.
+        scan: How to read it.
+        count: How many rows.
+        names: Of the columns to read. All, if None.
+
+    Raises:
+        ConnectionFailedError: There is no such column.
+    """
+    wanted = "*" if names is None else ", ".join(quote_name(each) for each in names)
     # Kept in memory, because asking for the columns first would open the table twice. The
     # function is one of the texts above.
-    connection.execute(
-        f"CREATE TEMP TABLE found AS SELECT * FROM {scan.function} LIMIT {ROWS}",  # nosec B608
-        scan.arguments,
-    )
-    columns, total, texts = texts_of(connection, "found", COLUMNS)
+    try:
+        connection.execute(
+            f"CREATE TEMP TABLE found AS SELECT {wanted} "  # nosec B608
+            f"FROM {scan.function} LIMIT {count}",
+            scan.arguments,
+        )
+    except duckdb.BinderException:
+        if names is None:
+            raise
+        raise ConnectionFailedError("One of these columns is not there") from None
+    columns, total, texts = texts_of(connection, "found", min(COLUMNS, CELLS // count))
     rows = connection.execute(f"SELECT {texts} FROM found").fetchall()  # nosec B608
     return Sample(
         columns=columns,

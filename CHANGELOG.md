@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.16] - 2027-01-01
+
+### Added
+
+- **Inside a Parquet file:** a drawing of its row groups, indexes and footer where they really are, and of the
+  columns in a row group
+- **Details of a Parquet column:** whether it can have nulls, its definition and repetition levels with what they mean,
+  and where its dictionary, data and indexes start
+- How much smaller compression made each column
+- **Samples:** choose 10, 100 or 1,000 rows, and which columns to read
+
 ## [1.0.15] - 2027-01-01
 
 ### Added

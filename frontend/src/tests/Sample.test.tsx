@@ -72,8 +72,11 @@ let versions: Snapshot[]
 let tasks: Task[]
 let sample: Sample | null
 let asked: string[]
+let bodies: unknown[]
+let names: string[]
 
-function start({ request }: { request: Request }) {
+async function start({ request }: { request: Request }) {
+  bodies.push(await request.json())
   asked.push(new URL(request.url).pathname + new URL(request.url).search)
   const file = request.url.includes('/parquet/')
   tasks = [
@@ -106,6 +109,12 @@ const server = setupServer(
       },
     }),
   ),
+  http.get('/api/tables/1/snapshots/:version/schema', () =>
+    HttpResponse.json({
+      snapshot: version('7'),
+      columns: names.map((path) => ({ path, nested: path === 'address.city' })),
+    }),
+  ),
   http.get('/api/parquet', () => HttpResponse.json(FILE)),
   http.post('/api/tables/1/snapshots/:version/sample', start),
   http.post('/api/parquet/sample', start),
@@ -124,6 +133,8 @@ beforeEach(() => {
   versions = [version('7', { is_current: true }), version('6'), version('5', { in_table: false })]
   tasks = []
   asked = []
+  bodies = []
+  names = []
   sample = {
     columns: [column('id', 'BIGINT'), column('name'), column('place', 'GEOMETRY', false)],
     more_columns: 0,
@@ -186,6 +197,40 @@ test('rows are read only when asked for, and then shown', async () => {
   ])
   expect(screen.getByText('2 rows. 3 columns.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+})
+
+test('how many rows and which columns can be chosen', async () => {
+  names = ['id', 'address', 'address.city', 'note']
+  show('/tables/1/sample')
+  fireEvent.click(await screen.findByRole('button', { name: 'All columns' }))
+  const boxes = screen.getAllByRole('checkbox')
+  // Fields inside others can't be read alone.
+  expect(boxes).toHaveLength(3)
+  fireEvent.click(screen.getByRole('button', { name: 'None' }))
+  expect(screen.getByRole('button', { name: 'Read rows' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'note' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'id' }))
+  expect(screen.getByRole('button', { name: '2 of 3 columns' })).toBeVisible()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Rows' }), { target: { value: '1000' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Read rows' }))
+  await waitFor(() => expect(bodies).toEqual([{ rows: 1000, columns: ['id', 'note'] }]))
+  expect(await screen.findByText('Reading rows')).toBeInTheDocument()
+  finish()
+  // The choices stay, for reading again.
+  expect(await screen.findByRole('button', { name: '2 of 3 columns' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '2 of 3 columns' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'address' }))
+  expect(screen.getByRole('button', { name: 'All columns' })).toBeVisible()
+})
+
+test('a column is found among many', async () => {
+  names = Array.from({ length: 300 }, (_, index) => `c${index}`)
+  show('/tables/1/sample')
+  fireEvent.click(await screen.findByRole('button', { name: 'All columns' }))
+  expect(screen.getAllByRole('checkbox')).toHaveLength(200)
+  expect(screen.getByText(/The first 200 of 300/)).toBeVisible()
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'C299' } })
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1)
 })
 
 test('another version can be chosen, and its rows are read', async () => {
@@ -279,11 +324,12 @@ test('a Parquet file is read with the settings of its catalog', async () => {
   show('/parquet?path=s3%3A%2F%2Flake%2Fa+b.parquet&catalog=glue')
   fireEvent.click(await screen.findByRole('button', { name: 'Read rows' }))
   expect(await screen.findByText('Reading rows')).toBeInTheDocument()
+  expect(bodies).toEqual([{ rows: 100, columns: null }])
   expect(asked).toEqual(['/api/parquet/sample?path=s3%3A%2F%2Flake%2Fa+b.parquet&catalog=glue'])
 
   finish()
   expect(await screen.findByText('Ann')).toBeInTheDocument()
-  expect(screen.getByText(/100 rows as they are stored/)).toBeInTheDocument()
+  expect(screen.getByText(/first rows as they are stored/)).toBeInTheDocument()
 })
 
 test('rows of the same file with other settings are not shown', async () => {

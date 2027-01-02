@@ -55,9 +55,9 @@ async def _open(path):
     return opened.table
 
 
-async def _read(scan):
+async def _read(scan, count=100, names=None):
     connection = duck.open_for(scan, scans.rules())
-    return await duck.run(connection, lambda opened: rows.read_rows(opened, scan), 60)
+    return await duck.run(connection, lambda opened: rows.read_rows(opened, scan, count, names), 60)
 
 
 def _versions(name):
@@ -74,11 +74,11 @@ def _numbers(found, name):
 
 @pytest.mark.parametrize("name", READABLE)
 async def test_every_version_has_the_rows_that_spark_read(allow, monkeypatch, name):
-    monkeypatch.setattr(rows, "ROWS", 100_000)
+    monkeypatch.setattr(rows, "CELLS", 10_000_000)
     allow(TABLES)
     table = await _open(f"/fixtures/{name}")
     for version, answer in _versions(name).items():
-        ids = _numbers(await _read(scans.scan_table(table, version)), "id")
+        ids = _numbers(await _read(scans.scan_table(table, version), 100_000), "id")
         assert (len(ids), sum(ids)) == (answer["rows"], answer["sum_id"]), version
 
 
@@ -93,6 +93,23 @@ async def test_no_more_rows_and_columns_than_wanted(allow, tmp_path, monkeypatch
         ["c0", "c1", "c2"],
         2,
     )
+    # With more rows there are fewer columns.
+    monkeypatch.setattr(rows, "CELLS", 280)
+    found = await _read(scans.scan_file("/fixtures/a.parquet", None, None), 140)
+    assert (len(found.rows), len(found.columns), found.more_columns) == (140, 2, 3)
+
+
+async def test_only_the_chosen_columns_are_read(allow, tmp_path):
+    allow(tmp_path)
+    table = pa.table({"a": range(20), 'say "hi"': range(20, 40), "c": range(20)})
+    pq.write_table(table, tmp_path / "a.parquet")
+    scan = scans.scan_file("/fixtures/a.parquet", None, None)
+    found = await _read(scan, 10, ['say "hi"', "a"])
+    assert [column.name for column in found.columns] == ['say "hi"', "a"]
+    assert (found.rows[0], len(found.rows), found.more_columns) == (["20", "0"], 10, 0)
+    for name in ("missing", "a + 1", 'a" , "c'):
+        with pytest.raises(ConnectionFailedError, match="One of these columns is not there"):
+            await _read(scan, 10, ["a", name])
 
 
 async def test_values_keep_every_digit(allow, tmp_path):

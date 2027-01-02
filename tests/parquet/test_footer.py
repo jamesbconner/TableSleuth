@@ -9,6 +9,7 @@ import uuid
 from datetime import date, time
 from decimal import Decimal
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -29,7 +30,8 @@ def _read(data):
 
 
 def _describe(data, group=None):
-    return describe(_read(data), group)
+    with TemporaryDirectory() as folder:
+        return describe(_read(data), len(data), group, folder)
 
 
 def _write(table, **options):
@@ -207,21 +209,21 @@ def test_a_file_that_ends_the_process_only_ends_the_helper():
     # Without its signature, nothing tells that PyArrow will abort.
     footer = _read(_write_encrypted(plaintext_footer=True))[:-28]
     good = _read(_write(pa.table({"a": [1, 2]})))
-    assert describe_safely(good, None).rows == 2
+    assert describe_safely(good, 1000, None).rows == 2
     with pytest.raises(UnreadableError, match="can't be read"):
-        describe_safely(footer, None)
-    assert describe_safely(good, None).rows == 2
+        describe_safely(footer, 1000, None)
+    assert describe_safely(good, 1000, None).rows == 2
     # What the helper refuses by itself still says why.
     with pytest.raises(UnreadableError, match="is encrypted"):
-        describe_safely(good + b"x" * 28, None)
+        describe_safely(good + b"x" * 28, 1000, None)
 
 
 def test_nobody_waits_long_for_the_helper(monkeypatch):
     good = _read(_write(pa.table({"a": [1, 2]})))
     monkeypatch.setattr(isolated, "WAIT_SECONDS", 0.05)
     with isolated._helper._lock, pytest.raises(UnreadableError, match="Try again"):
-        describe_safely(good, None)
-    assert describe_safely(good, None).rows == 2
+        describe_safely(good, 1000, None)
+    assert describe_safely(good, 1000, None).rows == 2
 
 
 def test_a_huge_footer_is_not_read(monkeypatch):
@@ -245,5 +247,5 @@ def test_a_footer_that_takes_too_long_is_given_up_on(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(isolated, "SECONDS", 0)
         with pytest.raises(UnreadableError, match="can't be read"):
-            describe_safely(good, None)
-    assert describe_safely(good, None).rows == 2
+            describe_safely(good, 1000, None)
+    assert describe_safely(good, 1000, None).rows == 2

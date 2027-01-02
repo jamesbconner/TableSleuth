@@ -30,7 +30,7 @@ const TABLE = {
 } as unknown as LibraryTable
 
 const REF = { max_age_ms: null, min_snapshots: null, max_snapshot_age_ms: null }
-const COLUMN = { id: null, required: false, comment: null, default: null }
+const COLUMN = { id: null, nested: false, required: false, comment: null, default: null }
 const TIME = '2026-12-30T12:00:00Z'
 
 function step(when: SchemaStep['when'], snapshot: string, ...changes: SchemaStep['changes']) {

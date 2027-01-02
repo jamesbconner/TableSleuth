@@ -7,6 +7,7 @@ code can catch it. Here that only ends a helper, and not the API.
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import Final
 
@@ -27,7 +28,7 @@ class _Helper:
         self._lock = Lock()
         self._pool: ProcessPoolExecutor | None = None
 
-    def describe(self, footer: bytes, group: int | None) -> Description:
+    def describe(self, footer: bytes, size: int, group: int | None) -> Description:
         if not self._lock.acquire(timeout=WAIT_SECONDS):
             raise UnreadableError("Other Parquet files are being read. Try again in a moment")
         try:
@@ -36,8 +37,12 @@ class _Helper:
                 context = multiprocessing.get_context("spawn")
                 self._pool = ProcessPoolExecutor(max_workers=1, mp_context=context)
             pool = self._pool
+            # Made here, so that it is also deleted when the helper is ended.
+            folder = TemporaryDirectory(prefix="tablesleuth-", ignore_cleanup_errors=True)
             try:
-                return pool.submit(describe, footer, group).result(timeout=SECONDS)
+                with folder as name:
+                    described = pool.submit(describe, footer, size, group, name)
+                    return described.result(timeout=SECONDS)
             except BrokenProcessPool, TimeoutError:
                 self._pool = None
                 pool.kill_workers()
@@ -49,10 +54,10 @@ class _Helper:
 _helper = _Helper()
 
 
-def describe_safely(footer: bytes, group: int | None) -> Description:
-    """Describe a footer, whatever is in it.
+def describe_safely(footer: bytes, size: int, group: int | None) -> Description:
+    """Describe a footer, whatever is in it. See ``footer.describe``.
 
     Raises:
         UnreadableError: It is damaged or encrypted, or takes too long.
     """
-    return _helper.describe(footer, group)
+    return _helper.describe(footer, size, group)

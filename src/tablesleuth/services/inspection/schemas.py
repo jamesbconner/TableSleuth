@@ -42,6 +42,11 @@ class Column:
     default: str | None
     parent: Column | None = field(default=None, repr=False)
 
+    @property
+    def nested(self) -> bool:
+        """Whether it is a field inside another column."""
+        return self.parent is not None
+
 
 @dataclass(frozen=True)
 class Change:

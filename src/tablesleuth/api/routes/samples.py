@@ -8,7 +8,7 @@ from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import QUEUE_UNAVAILABLE, http_error
 from tablesleuth.db import BackgroundTask
 from tablesleuth.schemas.inspections import SNAPSHOT_ID
-from tablesleuth.schemas.samples import Sample
+from tablesleuth.schemas.samples import Sample, SampleRequest
 from tablesleuth.schemas.task import TaskSummary
 from tablesleuth.services import inspection, queries, samples
 from tablesleuth.services.connections import NotFoundError
@@ -23,14 +23,24 @@ router = APIRouter(tags=["samples"])
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def sample_table(
-    session: Session, table_id: int, snapshot_id: Annotated[str, Path(pattern=SNAPSHOT_ID)]
+    session: Session,
+    table_id: int,
+    snapshot_id: Annotated[str, Path(pattern=SNAPSHOT_ID)],
+    request: SampleRequest | None = None,
 ) -> BackgroundTask:
-    """Read up to 100 rows of a snapshot in the background, after its deletes."""
+    """Read some rows of a snapshot in the background, after its deletes."""
     try:
+        arguments = samples.arguments_for(request or SampleRequest())
         snapshot = await inspection.get_snapshot(session, table_id, snapshot_id)
         return await inspection.start(
-            session, table_id, samples.SAMPLE_TABLE, snapshot_id=snapshot.snapshot_id
+            session,
+            table_id,
+            samples.SAMPLE_TABLE,
+            snapshot_id=snapshot.snapshot_id,
+            **arguments,
         )
+    except queries.TooLongError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except NotFoundError as exc:
         raise http_error(exc) from None
     except QueueUnavailableError:
@@ -43,10 +53,16 @@ async def sample_file(
     path: Annotated[str, Query(min_length=1, max_length=2000)],
     catalog: Annotated[str | None, Query(max_length=200)] = None,
     table: Annotated[int | None, Query(description="The table in the library it is from")] = None,
+    request: SampleRequest | None = None,
 ) -> BackgroundTask:
-    """Read the first 100 rows of a Parquet file in the background, as they are stored."""
+    """Read the first rows of a Parquet file in the background, as they are stored."""
     try:
-        return await queries.start_file(session, samples.SAMPLE_FILE, path, catalog, table)
+        arguments = samples.arguments_for(request or SampleRequest())
+        return await queries.start_file(
+            session, samples.SAMPLE_FILE, path, catalog, table, **arguments
+        )
+    except queries.TooLongError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except NotFoundError as exc:
         raise http_error(exc) from None
     except QueueUnavailableError:

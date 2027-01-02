@@ -30,6 +30,9 @@ function column(path: string, changes: Partial<ParquetColumn> = {}): ParquetColu
     page_index: 0,
     bloom_filter: 0,
     shapes: null,
+    definition_level: 1,
+    repetition_level: 0,
+    places: null,
     ...changes,
   }
 }
@@ -44,6 +47,7 @@ const FILE: ParquetFile = {
   footer_bytes: 200,
   names: ['id'],
   variants: [],
+  parts: null,
   row_groups: [
     { rows: 20, bytes: 600, unpacked_bytes: 1200, sorted_by: ['id ascending'] },
     { rows: 10, bytes: 400, unpacked_bytes: 800, sorted_by: [] },
@@ -170,6 +174,101 @@ test('the columns of one row group can be chosen', async () => {
     'href',
     '/tables/7/files',
   )
+})
+
+const PLACES = { dictionary: null, bloom_filter: null, column_index: null, offset_index: null }
+const PARTS: ParquetFile['parts'] = [
+  { kind: 'header', start: 0, bytes: 4, row_group: null },
+  { kind: 'row group', start: 4, bytes: 600, row_group: 0 },
+  { kind: 'row group', start: 604, bytes: 380, row_group: 1 },
+  { kind: 'page indexes', start: 984, bytes: 8, row_group: null },
+  { kind: 'footer', start: 992, bytes: 208, row_group: null },
+]
+
+/** Nothing has a size in these tests, so each bar is made 1,200 pixels wide. */
+function widen(bar: HTMLElement) {
+  bar.getBoundingClientRect = () => ({ left: 100, width: 1200 }) as DOMRect
+  return bar
+}
+
+test('the parts of a file are drawn, and a click on a row group chooses it', async () => {
+  answer = { ...FILE, parts: PARTS }
+  const router = show('/parquet?path=s3://lake/t/a.parquet')
+  const bar = widen(await screen.findByRole('img', { name: /parts of the file/ }))
+  const table = screen.getAllByRole('table')[0]
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'Header4 bytes0.3%0',
+    '2 row groups980 bytes81.7%4',
+    'Page indexes8 bytes0.7%984',
+    'Footer208 bytes17.3%992',
+  ])
+  fireEvent.mouseMove(bar, { clientX: 900 })
+  expect(screen.getByText('Row group 2: 380 bytes, from byte 604')).toBeVisible()
+  // The index is small, so it is meant also a little beside it.
+  fireEvent.mouseMove(bar, { clientX: 1082 })
+  expect(screen.getByText('Page indexes: 8 bytes, from byte 984')).toBeVisible()
+  fireEvent.mouseLeave(bar)
+  expect(screen.getByText(/Click a row group to see its columns/)).toBeVisible()
+  fireEvent.click(bar, { clientX: 1200 })
+  expect(router.state.location.search).not.toContain('row_group')
+
+  answer = {
+    ...answer,
+    columns: [
+      column('id', { places: { ...PLACES, start: 604, data: 604 } }),
+      column('name', { bytes: 130, places: { ...PLACES, start: 854, data: 900, dictionary: 854 } }),
+      column('empty', { bytes: 0, places: { ...PLACES, start: 984, data: 984 } }),
+    ],
+  }
+  fireEvent.click(bar, { clientX: 900 })
+  expect(router.state.location.search).toContain('row_group=1')
+  const columns = widen(await screen.findByRole('img', { name: /columns of row group 2/ }))
+  fireEvent.mouseMove(columns, { clientX: 1200 })
+  expect(screen.getByText('name: 130 bytes, from byte 854')).toBeVisible()
+})
+
+test('a file whose parts are not known has no drawing', async () => {
+  show('/parquet?path=s3://lake/t/a.parquet')
+  expect(await screen.findByText('Footer')).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Inside the file' })).toBeNull()
+})
+
+test.each([
+  [[0, 0], 'Can have nullsNoDefinition levelsNoneEvery row has a value'],
+  [
+    [1, 0],
+    'Can have nullsYesDefinition levelsUp to 1They say which values are there. In its path, 1 part can be null.',
+  ],
+  [[3, 1], '2 parts can be null, and 1 list or map can be empty.Repetition levelsUp to 1'],
+  [[1, 1], 'Can have nullsNo, but a list can be empty'],
+])('what the levels %j mean', async ([definition, repetition], expected) => {
+  const levels = { definition_level: definition, repetition_level: repetition }
+  answer = { ...FILE, columns: [column('id', levels)] }
+  show('/parquet?path=s3://lake/t/a.parquet')
+  fireEvent.click(await screen.findByRole('button', { name: 'Details of id' }))
+  const details = screen.getByText('Definition levels').closest('tr')
+  expect(details).toHaveTextContent(expected)
+  expect(details).toHaveTextContent('Choose a single row group')
+})
+
+test('the details of a column say where its parts start', async () => {
+  const places = { ...PLACES, start: 4, dictionary: 4, data: 1234, offset_index: 99 }
+  answer = { ...FILE, columns: [column('id', { places })] }
+  show('/parquet?path=s3://lake/t/a.parquet')
+  const button = await screen.findByRole('button', { name: 'Details of id' })
+  fireEvent.click(button)
+  const details = screen.getByText('Definition levels').closest('tr')
+  expect(details).toHaveTextContent('Dictionary from byte4Data from byte1,234')
+  expect(details).toHaveTextContent('Bloom filter from byteNone')
+  fireEvent.click(button)
+  expect(screen.queryByText('Definition levels')).toBeNull()
+})
+
+test('each column says how much smaller compression made it', async () => {
+  show('/parquet?path=s3://lake/t/a.parquet')
+  expect(await screen.findByRole('row', { name: /^id/ })).toHaveTextContent('2.0× smaller')
+  expect(screen.getByRole('row', { name: /^empty/ })).not.toHaveTextContent('smaller')
 })
 
 test('a folder leads to what is in it, with the same settings', async () => {

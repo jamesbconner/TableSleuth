@@ -11,7 +11,7 @@ from typing import Any, Final
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from tablesleuth.schemas.parquet import ParquetColumn, ParquetVariant, RowGroup
+from tablesleuth.schemas.parquet import FilePart, ParquetColumn, ParquetVariant, RowGroup
 from tablesleuth.services.parquet.newer import (
     describe_shapes,
     describe_variants,
@@ -46,6 +46,8 @@ class Description:
     # Of the columns, without the fields inside them.
     names: list[str]
     row_groups: list[RowGroup]
+    # None when it can't be told where they are.
+    parts: list[FilePart] | None
     columns: list[ParquetColumn]
     variants: list[ParquetVariant]
 
@@ -200,6 +202,8 @@ def _column(metadata: pq.FileMetaData, index: int, groups: Sequence[int]) -> Par
         path=column.path,
         type=_type(column),
         physical_type=column.physical_type,
+        definition_level=column.max_definition_level,
+        repetition_level=column.max_repetition_level,
         values=sum(chunk.num_values for chunk in chunks),
         nulls=None if None in nulls else sum(each for each in nulls if each is not None),
         smallest=smallest,
@@ -214,6 +218,7 @@ def _column(metadata: pq.FileMetaData, index: int, groups: Sequence[int]) -> Par
         shapes=describe_shapes(chunks)
         if _logical(column)["Type"] in ("Geometry", "Geography")
         else None,
+        places=None,
     )
 
 
@@ -254,18 +259,44 @@ def _names(metadata: pq.FileMetaData) -> list[str]:
         return list(dict.fromkeys(path.split(".")[0] for path in paths))
 
 
-def describe(footer: bytes, group: int | None) -> Description:
+def _locate(
+    footer: bytes,
+    size: int,
+    columns: list[ParquetColumn],
+    group: int | None,
+    groups: int,
+    folder: str,
+) -> list[FilePart] | None:
+    """Return the parts of the file, and add their places to the columns of a single row group."""
+    # DuckDB takes a while to load, which the helper process shouldn't do before it is needed.
+    from tablesleuth.services.parquet.layout import find_parts, places_of, read_chunks
+
+    chunks = read_chunks(footer, groups * len(columns), folder)
+    parts = None if chunks is None else find_parts(chunks, size, len(footer))
+    if chunks is None or parts is None:
+        return None
+    only = 0 if groups == 1 else group
+    for chunk in chunks:
+        if chunk.group == only:
+            columns[chunk.column].places = places_of(chunk)
+    return parts
+
+
+def describe(footer: bytes, size: int, group: int | None, folder: str) -> Description:
     """Describe a file from its footer. PyArrow can end the process here, so use another one.
 
     Args:
         footer: As ``read_footer`` returned it.
+        size: Of the whole file.
         group: Describe the columns of only this row group, or none if there is no such group.
+        folder: An empty one, for a temporary file.
 
     Raises:
         UnreadableError: It is damaged or encrypted.
     """
     metadata = _parse(footer)
-    known = group is None or group < metadata.num_row_groups
+    groups = metadata.num_row_groups
+    known = group is None or group < groups
     columns = _describe_columns(metadata, group) if known else []
     return Description(
         rows=metadata.num_rows,
@@ -273,6 +304,7 @@ def describe(footer: bytes, group: int | None) -> Description:
         format_version=str(metadata.format_version),
         names=_names(metadata),
         row_groups=_describe_groups(metadata),
+        parts=_locate(footer, size, columns, group, groups, folder) if known else None,
         columns=columns,
         variants=describe_variants(metadata.schema, columns),
     )

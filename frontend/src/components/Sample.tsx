@@ -2,6 +2,7 @@ import type { FilesOfSnapshot, LibraryTable, Task } from '@/api/types'
 import { OfVersion } from '@/components/OfVersion'
 import { SampleRows } from '@/components/SampleRows'
 import { useSampleTable } from '@/hooks/useSample'
+import { useVersionSchema } from '@/hooks/useSchema'
 
 interface Props {
   table: LibraryTable
@@ -17,6 +18,8 @@ function Rows({
 }: Omit<Props, 'inspecting'> & { snapshot: FilesOfSnapshot['snapshot'] }) {
   const { snapshot_id: version } = snapshot
   const start = useSampleTable(table.id, version)
+  const { data: schema } = useVersionSchema(table.id, version)
+  const names = schema?.columns?.filter(({ nested }) => !nested).map(({ path }) => path)
   if (!snapshot.in_table) {
     return (
       <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
@@ -25,8 +28,8 @@ function Rows({
     )
   }
   return (
-    <SampleRows task={sampling(version)} start={start}>
-      Up to 100 rows, in no particular order and without deleted ones. They are kept for an hour.
+    <SampleRows task={sampling(version)} start={start} names={names}>
+      Rows in no particular order, without deleted ones. They are kept for an hour.
     </SampleRows>
   )
 }

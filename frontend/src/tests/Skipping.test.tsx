@@ -34,6 +34,9 @@ function column(path: string, changes: Partial<ParquetColumn> = {}): ParquetColu
     page_index: 0,
     bloom_filter: 0,
     shapes: null,
+    definition_level: 1,
+    repetition_level: 0,
+    places: null,
     ...changes,
   }
 }
@@ -100,6 +103,7 @@ beforeEach(() => {
     row_groups: [GROUP, GROUP, GROUP, GROUP],
     columns: [column('id'), column('list.element')],
     variants: [],
+    parts: null,
   }
   tasks = []
   check = CHECK

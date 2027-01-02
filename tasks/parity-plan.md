@@ -29,11 +29,11 @@ Each part is one pull request, and sets its own version.
 
 ## 1.0.16 Inside a Parquet file, and samples
 
-- [ ] How much smaller compression made each column
-- [ ] A drawing of the file: header, row groups with their columns, indexes and footer, at their real places
-- [ ] For each column: whether it can have nulls, its definition and repetition levels with what they mean, and
+- [x] How much smaller compression made each column
+- [x] A drawing of the file: header, row groups with their columns, indexes and footer, at their real places
+- [x] For each column: whether it can have nulls, its definition and repetition levels with what they mean, and
   where its dictionary, data and indexes start
-- [ ] Samples: how many rows to read, and which columns to show
+- [x] Samples: how many rows to read, and which columns to show
 
 ## Left out on purpose
 
