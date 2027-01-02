@@ -1,19 +1,14 @@
 import type { Measured, SpeedKind, SpeedTest } from '@/api/types'
 import { TwoVersions } from '@/components/TwoVersions'
 import { Foldout } from '@/components/ui/Foldout'
-import { deletedRows } from '@/utils/compare'
-import { formatBytes, formatCount } from '@/utils/format'
+import { deletedText } from '@/utils/compare'
+import { formatBytes, formatCount, formatTime } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const SMALL = 'text-xs text-gray-600 dark:text-gray-400'
 const NUMBER = 'px-4 py-2 text-right tabular-nums whitespace-nowrap'
 const HEAD = 'px-4 py-2 font-medium'
 const ABOUT = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 })
-const SHORT = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 })
-
-function formatTime(ms: number): string {
-  return ms < 1000 ? `${SHORT.format(ms)} ms` : `${SHORT.format(ms / 1000)} s`
-}
 
 const limits = ({ times_ms: times }: Measured) => [Math.min(...times), Math.max(...times)]
 
@@ -36,7 +31,7 @@ function reasons(test: SpeedTest): string | null {
     ['fewer files', fast.files, slow.files],
     ['less data', fast.bytes, slow.bytes],
     ['fewer requests', fast.requests, slow.requests],
-    ['fewer deletes', deletedRows(test[faster]), deletedRows(test[slower])],
+    ['fewer deletes', test[faster].deleted_rows, test[slower].deleted_rows],
   ]
   const less = counted
     .filter(([, some, more]) => some !== null && more !== null && some < more)
@@ -103,11 +98,7 @@ function Measurements({ test, kinds, format }: Omit<Props, 'id'>) {
     ['Row groups read', formatCount(before.row_groups), formatCount(after.row_groups)],
     ['Data read', formatBytes(before.bytes), formatBytes(after.bytes)],
     ['Requests to storage', formatCount(before.requests), formatCount(after.requests)],
-    [
-      'Deleted rows in the version',
-      formatCount(deletedRows(test.before)),
-      formatCount(deletedRows(test.after)),
-    ],
+    ['Deleted rows in the version', deletedText(test.before), deletedText(test.after)],
     [kind?.answer ?? 'Result', formatCount(before.answer), formatCount(after.answer)],
   ]
   return (

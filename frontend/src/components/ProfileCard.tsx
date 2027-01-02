@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { ColumnProfile } from '@/api/types'
 import { Foldout } from '@/components/ui/Foldout'
-import { formatCount, formatRange } from '@/utils/format'
+import { formatCount, formatPart, formatRange } from '@/utils/format'
 
 const SMALL = 'text-xs text-gray-600 dark:text-gray-400'
 const HEADING = 'text-xs font-medium text-gray-900 dark:text-gray-100'
@@ -17,15 +17,6 @@ function calculated(value: number): string {
 /** Without digits that an estimate can't know. Other types than these have few or need them all. */
 function estimated(value: string, type: string): string {
   return type === 'DOUBLE' || type === 'FLOAT' ? ESTIMATE.format(Number(value)) : value
-}
-
-function part(count: number, all: number): string {
-  if (all === 0) return ''
-  const percent = (count / all) * 100
-  if (count > 0 && percent < 0.1) return 'less than 0.1%'
-  // Never "100%" when some are left.
-  if (count < all && percent > 99.9) return 'more than 99.9%'
-  return `${Number(percent.toFixed(1))}%`
 }
 
 function Value({ children }: { children: string | null }) {
@@ -83,7 +74,7 @@ function Facts({ profile }: { profile: ColumnProfile }) {
     <dl className="text-sm">
       <Line name="Nulls">
         {formatCount(nulls)}
-        {nulls > 0 && ` (${part(nulls, rows)})`}
+        {nulls > 0 && ` (${formatPart(nulls, rows)})`}
       </Line>
       {distinct !== null && (
         <Line name="Different values">
@@ -180,7 +171,7 @@ function Common({ profile }: { profile: ColumnProfile }) {
           <li key={index} className="flex items-baseline justify-between gap-4 py-0.5">
             <Value>{value}</Value>
             <span className="shrink-0 text-gray-900 tabular-nums dark:text-gray-100">
-              {formatCount(count)} <span className={SMALL}>{part(count, rows - nulls)}</span>
+              {formatCount(count)} <span className={SMALL}>{formatPart(count, rows - nulls)}</span>
             </span>
           </li>
         ))}

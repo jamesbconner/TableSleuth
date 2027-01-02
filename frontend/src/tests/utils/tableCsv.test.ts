@@ -16,6 +16,7 @@ const SNAPSHOT: Snapshot = {
   bytes: 1_234_567_890,
   stored_rows: 1000,
   rows: 990,
+  deleted_rows: 10,
   in_table: true,
   is_current: false,
 }
@@ -44,6 +45,7 @@ test('history has exact numbers, and says what is not known', () => {
     'Delete files': '1',
     Rows: '990',
     'Rows before deletes': '1000',
+    'Deleted rows (at most)': '10',
     Bytes: '1234567890',
   })
   const unknown = { ...SNAPSHOT, totals: 'unavailable' as const, data_files: null, rows: null }
@@ -136,7 +138,7 @@ test('a speed test has a row for each version, with every time', () => {
     kind: 'find_rows',
     inputs: { column: 'id', comparison: '=', value: '5' },
     before: SNAPSHOT,
-    after: { ...SNAPSHOT, snapshot_id: '2', stored_rows: null },
+    after: { ...SNAPSHOT, snapshot_id: '2', stored_rows: null, deleted_rows: null },
     results: { before: measured, after: measured, same_answer: true, faster: 'after' },
     engine: 'DuckDB 2.0.1',
     created_at: TIME,
@@ -152,13 +154,13 @@ test('a speed test has a row for each version, with every time', () => {
     'Middle time in ms': '950.25',
     'All times in ms': '"900.5; 1000"',
     'Row groups read': '',
-    'Deleted rows in the version': '10',
+    'Deleted rows in the version (at most)': '10',
   })
   expect(rowOf(text, 2)).toMatchObject({
     Side: 'after',
     Version: '2',
     Faster: 'yes',
-    'Deleted rows in the version': '',
+    'Deleted rows in the version (at most)': '',
   })
   const unclear = { ...found, results: { ...found.results, faster: null } }
   expect(rowOf(speedCsv('orders', [unclear], kinds)).Faster).toBe('not clear')

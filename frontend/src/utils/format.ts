@@ -1,5 +1,5 @@
 const NUMBER = new Intl.NumberFormat('en-US')
-const SIZE = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 })
+const THREE_DIGITS = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 })
 const UNITS = ['bytes', 'KB', 'MB', 'GB', 'TB', 'PB']
 
 /** A count, or "Unknown" when the table doesn't say. */
@@ -17,7 +17,12 @@ export function formatBytes(value: number | null | undefined): string {
     size /= 1000
     unit += 1
   }
-  return `${SIZE.format(size)} ${UNITS[unit]}`
+  return `${THREE_DIGITS.format(size)} ${UNITS[unit]}`
+}
+
+/** A time that was measured. */
+export function formatTime(ms: number): string {
+  return ms < 1000 ? `${THREE_DIGITS.format(ms)} ms` : `${THREE_DIGITS.format(ms / 1000)} s`
 }
 
 const TIMES: [ms: number, name: string][] = [
@@ -33,6 +38,16 @@ export function formatDuration(ms: number): string {
   const [size, name] = TIMES.find(([each]) => ms % each === 0) ?? TIMES[TIMES.length - 1]
   const count = ms / size
   return `${NUMBER.format(count)} ${name}${count === 1 ? '' : 's'}`
+}
+
+/** How much of something a count is, or nothing when there is nothing. */
+export function formatPart(count: number, all: number): string {
+  if (all === 0) return ''
+  const percent = (count / all) * 100
+  if (count > 0 && percent < 0.1) return 'less than 0.1%'
+  // Never "100%" when some are left.
+  if (count < all && percent > 99.9) return 'more than 99.9%'
+  return `${Number(percent.toFixed(1))}%`
 }
 
 /** A part of a column's range, such as "1 to 20". */

@@ -5,7 +5,7 @@ under the same name, which starts a new history.
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import (
     BigInteger,
@@ -49,6 +49,10 @@ class Inspection(Base):
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+# Digits of the largest number that the database holds.
+_LONGEST_TOTAL: Final = 19
+
+
 class Snapshot(Base):
     """One snapshot, or Delta version. It is kept after the table itself has dropped it."""
 
@@ -82,6 +86,25 @@ class Snapshot(Base):
         UniqueConstraint("table_id", "table_uuid", "snapshot_id"),
         Index("snapshots_by_time", "table_id", "table_uuid", "committed_at"),
     )
+
+    @property
+    def deleted_rows(self) -> int | None:
+        """Rows in the data files that are deleted, or None when that isn't known.
+
+        When ``rows`` is empty, it is the most that it can be: two deletes can name the same row.
+        """
+        if self.stored_rows is None:
+            return None
+        if self.rows is not None:
+            return self.stored_rows - self.rows
+        # One equality delete can remove any number of rows.
+        if self.summary.get("total-equality-deletes") != "0":
+            return None
+        positions = str(self.summary.get("total-position-deletes", ""))
+        # A longer number can't be true, and Python refuses to read one that is far too long.
+        if not positions.isdecimal() or len(positions) > _LONGEST_TOTAL:
+            return None
+        return min(int(positions), self.stored_rows)
 
 
 class SchemaVersion(Base):

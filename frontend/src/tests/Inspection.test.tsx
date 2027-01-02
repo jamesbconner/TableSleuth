@@ -78,6 +78,7 @@ function snapshot(version: number, changes: Partial<Snapshot> = {}): Snapshot {
     bytes: 2_000_000,
     stored_rows: 5000,
     rows: 4900,
+    deleted_rows: 100,
     in_table: true,
     is_current: false,
     ...changes,
@@ -223,19 +224,83 @@ test('an incomplete inspection names what is missing', async () => {
 test('the history says what is not known instead of showing a number', async () => {
   snapshots = [
     snapshot(5, { is_current: true }),
-    snapshot(4, { rows: null, delete_files: 3 }),
-    snapshot(3, { in_table: false, data_files: null, stored_rows: null, rows: null, bytes: null }),
+    snapshot(4, { rows: null, delete_files: 3, deleted_rows: 2 }),
+    snapshot(3, {
+      in_table: false,
+      data_files: null,
+      stored_rows: null,
+      rows: null,
+      deleted_rows: null,
+      bytes: null,
+    }),
     snapshot(2, { totals: 'not_read', operation: null }),
     snapshot(1, { totals: 'unavailable' }),
   ]
   show('/history')
   const history = within(await screen.findByRole('region', { name: 'History' }))
   const rows = (await history.findAllByRole('row')).slice(1).map((row) => row.textContent)
-  expect(rows[0]).toMatch(/Current5FilesSampleCompareWRITE10504,9002 MB$/)
-  expect(rows[1]).toMatch(/4FilesSampleCompareWRITE10435,000before deletes2 MB$/)
-  expect(rows[2]).toMatch(/Gone from the table3FilesCompareWRITEUnknown0UnknownUnknown$/)
-  expect(rows[3]).toMatch(/2FilesSampleCompareUnknownTotals not read yet$/)
-  expect(rows[4]).toMatch(/1FilesSampleCompareWRITETotals no longer available$/)
+  expect(rows[0]).toMatch(/Current5DetailsFilesSampleCompareWRITE10504,900100 \(2%\) deleted2 MB$/)
+  expect(rows[1]).toMatch(
+    /4DetailsFilesSampleCompareWRITE10435,000before deletesAt most 2 \(less than 0.1%\) deleted2 MB$/,
+  )
+  expect(rows[2]).toMatch(/Gone from the table3DetailsFilesCompareWRITEUnknown0UnknownUnknown$/)
+  expect(rows[3]).toMatch(/2DetailsFilesSampleCompareUnknownTotals not read yet$/)
+  expect(rows[4]).toMatch(/1DetailsFilesSampleCompareWRITETotals no longer available$/)
+})
+
+test('a version opens to show what its writer recorded', async () => {
+  snapshots = [snapshot(5, { is_current: true, parent_id: '4' }), snapshot(4)]
+  const asked: string[] = []
+  server.use(
+    http.get('/api/tables/1/snapshots/:version', ({ params }) => {
+      asked.push(`${params.version}`)
+      return HttpResponse.json({
+        snapshot: snapshots[0],
+        written_by: 'Trino or Athena',
+        recorded: {
+          'added-records': '1200',
+          'added-files-size': '3000000',
+          executionTimeMs: '5086',
+          'added-data-files': 'many',
+          trino_query_id: '20270101_1',
+        },
+      })
+    }),
+  )
+  show('/history')
+  const button = await screen.findByRole('button', { name: 'Details of 5' })
+  expect(asked).toEqual([])
+  fireEvent.click(button)
+  const facts = (await screen.findAllByRole('term')).map(
+    (term) => `${term.textContent}: ${term.nextSibling?.textContent}`,
+  )
+  expect(facts).toEqual([
+    'Written by: Trino or Athena',
+    'Made from: 4',
+    'Deleted rows that are still stored: 100 (2%)',
+    'Rows added: 1,200',
+    'Size added: 3 MB',
+    'Time it took: 5.09 s',
+    // Not a number, so it is shown as it is.
+    'added-data-files: many',
+    'trino_query_id: 20270101_1',
+  ])
+  expect(asked).toEqual(['5'])
+  expect(button).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(button)
+  expect(screen.queryByRole('term')).not.toBeInTheDocument()
+})
+
+test('details that can not be loaded say so', async () => {
+  snapshots = [snapshot(5)]
+  server.use(
+    http.get('/api/tables/1/snapshots/5', () =>
+      HttpResponse.json({ detail: 'No inspection has found this version' }, { status: 404 }),
+    ),
+  )
+  show('/history')
+  fireEvent.click(await screen.findByRole('button', { name: 'Details of 5' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('No inspection has found this version')
 })
 
 test('older versions are read on request, and long histories are loaded in parts', async () => {
@@ -286,6 +351,8 @@ test('the whole history is saved, not only what was loaded', async () => {
   expect(saved[0].name).toBe('orders-history.csv')
   const lines = saved[0].text.split('\r\n')
   expect(lines).toHaveLength(622)
-  expect(lines[1]).toMatch(/^orders,620,.*,yes,yes,"branch main; tag audit",known,720,0,4900,5000,/)
+  expect(lines[1]).toMatch(
+    /^orders,620,.*,yes,yes,"branch main; tag audit",known,720,0,4900,5000,100,/,
+  )
   expect(lines[620]).toMatch(/^orders,1,/)
 })

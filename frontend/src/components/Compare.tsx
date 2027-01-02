@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/Button'
 import { TextLink } from '@/components/ui/TextLink'
 import { CHANGES_PAGE, useComparison, usePrepareComparison } from '@/hooks/useComparison'
 import { isActive } from '@/hooks/useTasks'
-import { speedAddress } from '@/utils/compare'
+import { deletedText, speedAddress } from '@/utils/compare'
 import { KINDS, kindName, shortPath } from '@/utils/files'
 import { formatBytes, formatCount } from '@/utils/format'
 
@@ -54,6 +54,13 @@ function difference(
   return `${after > before ? '+' : '−'}${format(Math.abs(after - before))}`
 }
 
+/** Without a number where one of the two is only the most that it can be. */
+function deletedDifference(before: Snapshot, after: Snapshot): string {
+  const known = [before, after].every((each) => each.rows !== null || each.deleted_rows === 0)
+  const [first, second] = known ? [before.deleted_rows, after.deleted_rows] : [null, null]
+  return difference(first, second, formatCount)
+}
+
 function Totals({ before, after }: { before: Snapshot; after: Snapshot }) {
   return (
     <table className="card mt-4 w-full text-sm text-gray-700 dark:text-gray-300">
@@ -78,6 +85,16 @@ function Totals({ before, after }: { before: Snapshot; after: Snapshot }) {
             </td>
           </tr>
         ))}
+        <tr>
+          <th scope="row" className="px-4 py-2.5 text-left font-normal">
+            Deleted rows
+          </th>
+          <td className={`${NUMBER} hidden sm:table-cell`}>{deletedText(before)}</td>
+          <td className={NUMBER}>{deletedText(after)}</td>
+          <td className={`${NUMBER} text-gray-900 dark:text-gray-100`}>
+            {deletedDifference(before, after)}
+          </td>
+        </tr>
       </tbody>
     </table>
   )

@@ -22,6 +22,7 @@ from tablesleuth.schemas.inspections import (
     InspectionInfo,
     SchemaChange,
     SchemaStep,
+    SnapshotDetails,
     SnapshotInfo,
     SnapshotPage,
     TableComparison,
@@ -185,6 +186,19 @@ async def get_schema(session: Session, table_id: int) -> TableSchema:
     return TableSchema(
         columns=[ColumnInfo.model_validate(each) for each in steps[-1].columns] if steps else [],
         steps=[SchemaStep.model_validate(each) for each in reversed(steps)],
+    )
+
+
+@router.get("/{table_id}/snapshots/{snapshot_id}")
+async def get_snapshot(session: Session, table_id: int, snapshot_id: SnapshotId) -> SnapshotDetails:
+    """Return what the writer of a snapshot recorded. ``current`` is the current snapshot."""
+    try:
+        found = await inspection.get_snapshot(session, table_id, snapshot_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    written_by, recorded = inspection.recorded_by_writer(found.summary)
+    return SnapshotDetails(
+        snapshot=SnapshotInfo.model_validate(found), written_by=written_by, recorded=recorded
     )
 
 

@@ -260,3 +260,13 @@ async def test_asking_for_older_versions(client, queue, table_ids):
 )  # fmt: skip
 def test_the_file_of_a_deletion_vector(vector, path):
     assert delta.vector_path(vector) == path
+
+
+async def test_what_spark_recorded_about_a_delete(client, table_ids, tables, inspect):
+    await inspect("/fixtures/delta/deletion_vectors")
+    found = (await client.get(f"/api/tables/{table_ids[0]}/snapshots/current")).json()
+    assert found["snapshot"]["deleted_rows"] == 20
+    assert found["written_by"] == "Apache-Spark/4.1.4 Delta-Lake/4.5.0"
+    assert found["recorded"]["numDeletedRows"] == "20"
+    # Its condition can hold data, so it is not kept.
+    assert "predicate" not in str(found)

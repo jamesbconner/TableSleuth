@@ -47,8 +47,22 @@ class SnapshotInfo(BaseModel):
     bytes: int | None
     stored_rows: int | None = Field(description="Rows in the data files, before deletes")
     rows: int | None = Field(description="Rows that are left after deletes")
+    deleted_rows: int | None = Field(
+        description="Stored rows that are deleted. When rows is empty, the most that it can be"
+    )
     in_table: bool = Field(description="False when the table itself no longer has it")
     is_current: bool
+
+
+class SnapshotDetails(BaseModel):
+    """One snapshot, or Delta version, with what its writer recorded about it."""
+
+    snapshot: SnapshotInfo
+    written_by: str | None = Field(description="The engine, if it says so")
+    recorded: dict[str, str] = Field(
+        description="Under the writer's own names, which are not the same for all engines. "
+        "Without anything that looks like a secret"
+    )
 
 
 class SnapshotPage(BaseModel):

@@ -100,6 +100,7 @@ beforeEach(() => {
       delete_files: 1,
       bytes: 1,
       stored_rows: 1,
+      deleted_rows: 0,
       rows: 1,
       in_table: true,
       is_current: true,

@@ -11,6 +11,7 @@ from tablesleuth.services.inspection.file_lists import (
 )
 from tablesleuth.services.inspection.iceberg import live_files
 from tablesleuth.services.inspection.preview import preview
+from tablesleuth.services.inspection.recorded import recorded_by_writer
 from tablesleuth.services.inspection.schemas import Column
 from tablesleuth.services.inspection.steps import (
     INSPECT,
@@ -68,6 +69,7 @@ __all__ = [
     "preview",
     "read_all",
     "read_older",
+    "recorded_by_writer",
     "search",
     "snapshots_in_table",
     "start",

@@ -6,7 +6,6 @@ import type {
   SpeedTest,
   TableRef,
 } from '@/api/types'
-import { deletedRows } from './compare'
 import { csvOf } from './csv'
 import { KINDS } from './files'
 import { formatRange } from './format'
@@ -50,6 +49,7 @@ export function historyCsv(table: string, snapshots: Snapshot[], refs: TableRef[
       'Delete files',
       'Rows',
       'Rows before deletes',
+      'Deleted rows (at most)',
       'Bytes',
     ],
     snapshots.map((each) => [
@@ -66,6 +66,7 @@ export function historyCsv(table: string, snapshots: Snapshot[], refs: TableRef[
       each.delete_files,
       each.rows,
       each.stored_rows,
+      each.deleted_rows,
       each.bytes,
     ]),
   )
@@ -164,7 +165,7 @@ export function speedCsv(table: string, tests: SpeedTest[], kinds: SpeedKind[]):
       'Row groups read',
       'Bytes read',
       'Requests to storage',
-      'Deleted rows in the version',
+      'Deleted rows in the version (at most)',
       'Result',
       'Result is the same',
       'Engine',
@@ -190,7 +191,7 @@ export function speedCsv(table: string, tests: SpeedTest[], kinds: SpeedKind[]):
           measured.row_groups,
           measured.bytes,
           measured.requests,
-          deletedRows(test[side]),
+          test[side].deleted_rows,
           measured.answer,
           results.same_answer,
           test.engine,
