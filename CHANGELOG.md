@@ -6,42 +6,24 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.21] - 2027-01-02
 
-### Added
-
-- **Findings** about small files, deletes and old snapshots of an Iceberg table in Glue also have the command for
-  Athena, and say how it differs from the one for Spark. The CSV file has it in a column of its own
-
-## [1.0.20] - 2027-01-02
-
-### Added
-
-- **Compare** finds the rows that changed between two versions: how many were added and removed, and some of each. With
-  columns that identify a row, also which rows changed, and their values before and after. It only reads the files that
-  differ where that is enough, and says first how much that is
-
-## [1.0.19] - 2027-01-02
-
-### Added
-
-- **Finding:** columns without smallest and largest value. When the metadata doesn't have these, a search by the column
-  has to open every file. Iceberg keeps these for the first 100 columns unless a table says otherwise, and Delta for 32
-- **Finding:** too many manifests for what an Iceberg table has, with the command that rewrites them
-- Limits for both under **Settings**
-
-## [1.0.18] - 2027-01-02
-
-### Added
-
-- **Overview** of an Iceberg table: how many files only other snapshots than the current one have, their size, and how
-  many of them expiring old snapshots would delete now. The finding **Many old snapshots** says it too
-
-## [1.0.17] - 2027-01-02
+This also has everything from 1.0.17 to 1.0.20, which were not released.
 
 ### Added
 
 - **Schema:** how many data files a search for one value of a column has to open, and how much of the data that is.
   This shows which columns are fast to search, and which ones the table could be sorted or partitioned by
 - The size of each column of an Iceberg table
+- **Overview** of an Iceberg table: how many files only other snapshots than the current one have, their size, and how
+  many of them expiring old snapshots would delete now. The finding **Many old snapshots** says it too
+- **Compare** finds the rows that changed between two versions: how many were added and removed, and some of each. With
+  columns that identify a row, also which rows changed, and their values before and after. It only reads the files that
+  differ where that is enough, and says first how much that is
+- **Finding:** columns without smallest and largest value. When the metadata doesn't have these, a search by the column
+  has to open every file. Iceberg keeps these for the first 100 columns unless a table says otherwise, and Delta for 32
+- **Finding:** too many manifests for what an Iceberg table has, with the command that rewrites them
+- Limits for both findings under **Settings**
+- **Findings** about small files, deletes and old snapshots of an Iceberg table in Glue also have the command for
+  Athena, and say how it differs from the one for Spark. The CSV file has it in a column of its own
 
 ### Changed
 
