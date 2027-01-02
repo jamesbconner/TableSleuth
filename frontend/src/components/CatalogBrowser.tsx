@@ -1,11 +1,12 @@
+import { useId, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { AddAll, SelectedTable, TableRow } from '@/components/AddTables'
+import { CatalogTitle } from '@/components/CatalogTitle'
 import { Input } from '@/components/ui/Input'
 import { TextLink } from '@/components/ui/TextLink'
 import { useCatalogs, useCatalogTables, useHiveTables, useNamespaces } from '@/hooks/useConnections'
 import { useAddTables } from '@/hooks/useLibrary'
 import { catalogLink } from '@/utils/catalogLink'
-import { CATALOG_KINDS } from '@/utils/catalogKinds'
 import { parquetLink } from '@/utils/parquetLink'
 
 const NOTE = 'px-4 py-3 text-sm text-gray-600 dark:text-gray-400'
@@ -15,6 +16,19 @@ const ROW =
 interface Place {
   catalog: string
   namespace: string[]
+}
+
+/** A list with a heading that says what is in it. */
+function ListSection({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="px-4 pt-3 pb-1 text-sm font-medium text-gray-900 dark:text-gray-100">
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
 }
 
 function CatalogList() {
@@ -31,8 +45,7 @@ function CatalogList() {
       {catalogs.map(({ name, kind }) => (
         <li key={name}>
           <Link to={catalogLink(name)} className={ROW}>
-            {name}{' '}
-            <span className="ml-1 text-gray-500 dark:text-gray-400">{CATALOG_KINDS[kind]}</span>
+            <CatalogTitle name={name} kind={kind} />
           </Link>
         </li>
       ))}
@@ -51,15 +64,17 @@ function NamespaceList({ catalog, namespace }: Place) {
   if (isLoading) return <p className={NOTE}>Loading namespaces…</p>
   if (!data?.length) return nested ? null : <p className={NOTE}>This catalog has no namespaces.</p>
   return (
-    <ul className="divide-y" aria-label="Namespaces">
-      {data.map((each) => (
-        <li key={each.join('\0')}>
-          <Link to={catalogLink(catalog, each)} className={ROW}>
-            {each[each.length - 1]}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <ListSection title="Namespaces">
+      <ul className="divide-y" aria-label="Namespaces">
+        {data.map((each) => (
+          <li key={each.join('\0')}>
+            <Link to={catalogLink(catalog, each)} className={ROW}>
+              {each[each.length - 1]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </ListSection>
   )
 }
 
@@ -89,7 +104,7 @@ function TableList({ catalog, namespace }: Place) {
       source: { kind: 'catalog' as const, catalog, namespace, table },
     }))
   return (
-    <>
+    <ListSection title="Tables">
       {tables.length > 10 && (
         <div className="px-4 py-2">
           <Input
@@ -116,7 +131,7 @@ function TableList({ catalog, namespace }: Place) {
           />
         ))}
       </ul>
-    </>
+    </ListSection>
   )
 }
 
@@ -128,10 +143,7 @@ function HiveTables({ catalog, namespace }: Place) {
   if (error) return <p className={NOTE}>Hive tables could not be listed: {error.message}.</p>
   if (!tables?.length) return null
   return (
-    <section aria-labelledby="hive">
-      <h3 id="hive" className="px-4 pt-3 text-sm font-medium text-gray-900 dark:text-gray-100">
-        Hive tables
-      </h3>
+    <ListSection title="Hive tables">
       <p className="px-4 pb-2 text-xs text-gray-600 dark:text-gray-400">
         Folders of Parquet files without versions. They open here but are not added to the library.
       </p>
@@ -147,7 +159,7 @@ function HiveTables({ catalog, namespace }: Place) {
           </li>
         ))}
       </ul>
-    </section>
+    </ListSection>
   )
 }
 

@@ -11,7 +11,25 @@ export interface CatalogCheck extends Check {
   kind: Catalog['kind']
 }
 
-/** Where tables can be, and whether TableSleuth reaches it. */
+/** Where tables can be, in the order that is shown, with the kinds of catalogs for each place. */
+export const PLACES = [
+  { name: 'AWS', kinds: ['glue', 's3tables'] },
+  { name: 'Local', kinds: ['sqlite'] },
+  // They can be anywhere.
+  { name: 'REST', kinds: ['rest'] },
+  { name: 'Other', kinds: ['unsupported'] },
+] as const satisfies { name: string; kinds: Catalog['kind'][] }[]
+
+const KINDS: Catalog['kind'][] = PLACES.flatMap(({ kinds }) => [...kinds])
+
+/** Puts catalogs of the same place and kind together. Those of one kind keep their order. */
+export function byPlace(catalogs: Catalog[]): Catalog[] {
+  return [...catalogs].sort(
+    (first, second) => KINDS.indexOf(first.kind) - KINDS.indexOf(second.kind),
+  )
+}
+
+/** Whether TableSleuth reaches a place. */
 export interface Place {
   name: string
   state: 'checking' | 'ok' | 'failed'
@@ -53,13 +71,16 @@ const OFF: Check = { state: 'off' }
 
 /** Sums up the connections by the place where the tables are. Leaves out what is not set up. */
 export function placesOf(aws: Check, local: Check, catalogs: CatalogCheck[]): Place[] {
-  const of = (...kinds: Catalog['kind'][]) => catalogs.filter(({ kind }) => kinds.includes(kind))
-  const places = [
-    { name: 'AWS', about: describe(aws, 'Connected', of('glue', 's3tables')) },
-    { name: 'Local', about: describe(local, 'Folder readable', of('sqlite')) },
-    // They can be anywhere.
-    { name: 'REST', about: describe(OFF, '', of('rest')) },
-    { name: 'Other', about: describe(OFF, '', of('unsupported')) },
-  ]
-  return places.flatMap(({ name, about }) => (about ? [{ name, ...about }] : []))
+  const own = {
+    AWS: [aws, 'Connected'],
+    Local: [local, 'Folder readable'],
+    REST: [OFF, ''],
+    Other: [OFF, ''],
+  } as const
+  return PLACES.flatMap(({ name, kinds }) => {
+    const [check, working] = own[name]
+    const here = catalogs.filter(({ kind }) => (kinds as readonly string[]).includes(kind))
+    const about = describe(check, working, here)
+    return about ? [{ name, ...about }] : []
+  })
 }

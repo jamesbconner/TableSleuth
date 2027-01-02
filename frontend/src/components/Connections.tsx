@@ -1,11 +1,13 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { AwsStatus, LocalStatus } from '@/api/types'
+import { useId, type ReactNode } from 'react'
+import type { AwsStatus, Catalog, LocalStatus } from '@/api/types'
+import { CatalogTitle } from '@/components/CatalogTitle'
 import { StatusRow } from '@/components/StatusRow'
 import { Button } from '@/components/ui/Button'
 import type { State } from '@/components/ui/Dot'
 import { TextLink } from '@/components/ui/TextLink'
 import { catalogLink } from '@/utils/catalogLink'
-import { CATALOG_KINDS } from '@/utils/catalogKinds'
+import { PLACES } from '@/utils/places'
 import { useConnections } from '@/hooks/useConnections'
 
 interface Shown {
@@ -20,7 +22,7 @@ function showAws({ data, error, isFetching }: UseQueryResult<AwsStatus>): Shown 
   if (error) return { state: 'failed', text: error.message }
   if (data?.state === 'ok') return { state: 'ok', text: 'Connected' }
   if (data?.state === 'failed') return { state: 'failed', text: data.error ?? 'Not reachable' }
-  return { state: 'off', text: 'No credentials' }
+  return { state: 'off', text: 'Not set up' }
 }
 
 function showLocal({ data, error, isFetching }: UseQueryResult<LocalStatus>): Shown {
@@ -44,6 +46,9 @@ const NAMESPACE_LIMIT = 10
 function NamespaceLinks({ catalog, namespaces }: { catalog: string; namespaces: string[][] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label={`Namespaces in ${catalog}`}>
+      <li className="text-gray-500 dark:text-gray-400" aria-hidden>
+        Namespaces:
+      </li>
       {namespaces.slice(0, NAMESPACE_LIMIT).map((namespace) => (
         <li key={namespace.join('\0')} className="min-w-0 break-words">
           <TextLink to={catalogLink(catalog, namespace)}>{namespace.join('.')}</TextLink>
@@ -58,8 +63,50 @@ function NamespaceLinks({ catalog, namespaces }: { catalog: string; namespaces: 
   )
 }
 
+interface GroupProps {
+  title: string
+  children: ReactNode
+}
+
+function Group({ title, children }: GroupProps) {
+  const id = useId()
+  return (
+    <section className="mt-4" aria-labelledby={id}>
+      <h3 id={id} className="text-sm font-medium text-gray-900 dark:text-gray-100">
+        {title}
+      </h3>
+      <dl className="card mt-2 divide-y">{children}</dl>
+    </section>
+  )
+}
+
+interface CatalogRowProps {
+  catalog: Catalog
+  namespaces: UseQueryResult<string[][]> | undefined
+}
+
+function CatalogRow({ catalog, namespaces }: CatalogRowProps) {
+  return (
+    <StatusRow name={<CatalogTitle {...catalog} />} {...showCatalog(namespaces)}>
+      {namespaces?.isSuccess && namespaces.data.length > 0 && (
+        <NamespaceLinks catalog={catalog.name} namespaces={namespaces.data} />
+      )}
+    </StatusRow>
+  )
+}
+
+/** Every connection, by the place where the tables are. */
 export function Connections() {
   const { aws, local, catalogs, namespaces, isChecking, checkAgain } = useConnections()
+  // What the catalogs of a place rely on. These places are also shown when they are not set up.
+  const first: Partial<Record<string, ReactNode>> = {
+    AWS: <StatusRow name="Credentials" {...showAws(aws)} />,
+    Local: <StatusRow name="Tables folder" {...showLocal(local)} />,
+  }
+  const rows = (catalogs.data ?? []).map((catalog, index) => ({
+    catalog,
+    namespaces: namespaces[index],
+  }))
 
   return (
     <section className="mt-8" aria-labelledby="connections">
@@ -71,25 +118,27 @@ export function Connections() {
           Check again
         </Button>
       </div>
-      <dl className="card mt-4 divide-y" aria-live="polite">
-        <StatusRow name="AWS" {...showAws(aws)} />
-        <StatusRow name="Local folder" {...showLocal(local)} />
-        {catalogs.data?.map(({ name, kind }, index) => (
-          <StatusRow
-            key={name}
-            name={name}
-            detail={CATALOG_KINDS[kind]}
-            {...showCatalog(namespaces[index])}
-          >
-            {namespaces[index]?.isSuccess && namespaces[index].data.length > 0 && (
-              <NamespaceLinks catalog={name} namespaces={namespaces[index].data} />
-            )}
-          </StatusRow>
-        ))}
+      <div aria-live="polite">
+        {PLACES.map(({ name, kinds }) => {
+          const here = rows.filter(({ catalog }) =>
+            (kinds as readonly string[]).includes(catalog.kind),
+          )
+          if (!first[name] && here.length === 0) return null
+          return (
+            <Group key={name} title={name}>
+              {first[name]}
+              {here.map((row) => (
+                <CatalogRow key={row.catalog.name} {...row} />
+              ))}
+            </Group>
+          )
+        })}
         {catalogs.error && (
-          <StatusRow name="Catalogs" state="failed" text={catalogs.error.message} />
+          <Group title="Catalogs">
+            <StatusRow name="Catalog file" state="failed" text={catalogs.error.message} />
+          </Group>
         )}
-      </dl>
+      </div>
       {catalogs.data?.length === 0 && (
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           No catalogs yet. Put your .pyiceberg.yaml file in the config folder, then check again.

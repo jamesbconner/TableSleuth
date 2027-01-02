@@ -10,13 +10,14 @@ import type {
   TablesBelow,
   TableSource,
 } from '@/api/types'
+import { byPlace } from '@/utils/places'
 
 // Every check calls the user's catalogs, so it only runs when the page opens or on request.
 const ONCE = { staleTime: 60_000, retry: false, refetchOnWindowFocus: false } as const
 
 const CATALOGS = queryOptions({
   queryKey: ['connections', 'catalogs'],
-  queryFn: () => api.get<Catalog[]>('/catalogs'),
+  queryFn: async () => byPlace(await api.get<Catalog[]>('/catalogs')),
   ...ONCE,
 })
 

@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.12] - 2027-01-01
+
+### Changed
+
+- The connections on the **Status** page are grouped by place: AWS, local and REST. Each place starts with what its
+  catalogs rely on, such as the AWS credentials. **Add a table** lists the catalogs in the same order
+- Both say which word is the name of a catalog, and which is its type. Under **Add a table**, the lists of namespaces
+  and tables have headings
+
 ## [1.0.11] - 2027-01-01
 
 ### Changed

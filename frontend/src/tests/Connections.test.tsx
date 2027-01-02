@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { MemoryRouter } from 'react-router'
@@ -30,7 +30,7 @@ function showSummary() {
 }
 
 function row(name: string) {
-  return within(screen.getByText(name).parentElement!)
+  return within(screen.getByText(name).closest('div')!)
 }
 
 function fail(reason: string) {
@@ -60,7 +60,7 @@ test('shows each catalog by itself, and checks again on request', async () => {
 
   expect(await screen.findByText('No permission')).toBeInTheDocument()
   expect(await screen.findByText('Connected, 1 namespace')).toBeInTheDocument()
-  expect(row('AWS').getByText('Expired')).toBeInTheDocument()
+  expect(row('Credentials').getByText('Expired')).toBeInTheDocument()
   expect(row('slow').getByText('Checking…')).toBeInTheDocument()
   const button = screen.getByRole('button', { name: 'Check again' })
   expect(button).toBeDisabled()
@@ -99,15 +99,66 @@ test('leads to the tables of each namespace, and shortens a long list', async ()
   )
 })
 
+test('catalogs are grouped by where they are, and then by kind', async () => {
+  server.use(
+    http.get('/api/aws', () => HttpResponse.json({ state: 'ok', error: null })),
+    http.get('/api/catalogs', () =>
+      HttpResponse.json([
+        { name: 'a', kind: 's3tables' },
+        { name: 'b', kind: 'sqlite' },
+        { name: 'c', kind: 'glue' },
+        { name: 'd', kind: 'rest' },
+        { name: 'e', kind: 'glue' },
+      ]),
+    ),
+    // Each has as many as its place in the alphabet, which shows that none are mixed up.
+    http.get('/api/catalogs/:name/namespaces', ({ params }) =>
+      HttpResponse.json(
+        Array.from({ length: 'abcde'.indexOf(`${params.name as string}`) }, () => ['n']),
+      ),
+    ),
+  )
+  show()
+  await screen.findByText('Connected, 4 namespaces')
+  await waitFor(() => expect(screen.queryByText('Checking…')).not.toBeInTheDocument())
+  const groups = screen
+    .getAllByRole('heading', { level: 3 })
+    .map(({ textContent, parentElement }) => [
+      textContent,
+      ...[...parentElement!.querySelectorAll('dl > div')].map((each) =>
+        [...each.children]
+          .slice(0, 2)
+          .map(({ textContent: text }) => text)
+          .join(': '),
+      ),
+    ])
+  expect(groups).toEqual([
+    [
+      'AWS',
+      'Credentials: Connected',
+      'Catalog: c Type: AWS Glue: Connected, 2 namespaces',
+      'Catalog: e Type: AWS Glue: Connected, 4 namespaces',
+      'Catalog: a Type: S3 Tables: Connected, 0 namespaces',
+    ],
+    [
+      'Local',
+      'Tables folder: Nothing in it',
+      'Catalog: b Type: SQLite file: Connected, 1 namespace',
+    ],
+    ['REST', 'Catalog: d Type: REST: Connected, 3 namespaces'],
+  ])
+})
+
 test('explains how to start when nothing is set up', async () => {
   server.use(
     http.get('/api/aws', () => HttpResponse.json({ state: 'not_set_up', error: null })),
     http.get('/api/catalogs', () => HttpResponse.json([])),
   )
   show()
-  expect(await screen.findByText('No credentials')).toBeInTheDocument()
+  expect(await screen.findByText('Not set up')).toBeInTheDocument()
   expect(await screen.findByText('Nothing in it')).toBeInTheDocument()
   expect(await screen.findByText(/No catalogs yet/)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'REST' })).not.toBeInTheDocument()
 })
 
 test('reports a mistake in the catalog file', async () => {

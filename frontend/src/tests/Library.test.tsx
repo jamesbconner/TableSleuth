@@ -354,9 +354,14 @@ test('a table is found by going through a catalog, and added once', async () => 
     }),
   )
   const router = show('/tables/add')
-  fireEvent.click(await screen.findByRole('link', { name: 'my lake REST' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Catalog: my lake Type: REST' }))
+  expect(await screen.findByRole('heading', { name: 'Namespaces' })).toBeVisible()
   fireEvent.click(await screen.findByRole('link', { name: 'a.b' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Add orders' }))
+  const tables = within(await screen.findByRole('region', { name: 'Tables' }))
+  expect(tables.getByRole('heading', { name: 'Tables' })).toBeVisible()
+  // It has no namespaces in it, so there is no heading for them.
+  expect(screen.queryByRole('heading', { name: 'Namespaces' })).not.toBeInTheDocument()
+  fireEvent.click(tables.getByRole('button', { name: 'Add orders' }))
   expect(await screen.findByRole('link', { name: 'In the library' })).toHaveAttribute(
     'href',
     '/tables/1',
