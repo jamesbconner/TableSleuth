@@ -61,6 +61,7 @@ def small_files(facts: TableFacts, limits: Limits) -> Problem | None:
         why="Every file has to be opened, so many small ones make queries and planning slow.",
         advice=advice,
         command=None if facts.in_s3_tables else facts.commands.compact,
+        athena=facts.athena.compact,
     )
 
 
@@ -172,4 +173,5 @@ def deleted_rows(facts: TableFacts, limits: Limits) -> Problem | None:
             else "Compact the table in the way that also removes deleted rows."
         ),
         command=None if facts.in_s3_tables else facts.commands.compact_deletes,
+        athena=facts.athena.compact_deletes,
     )

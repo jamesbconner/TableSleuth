@@ -55,6 +55,10 @@ What is wrong with a table, with the numbers behind it and, where there is one, 
 **Findings** page has them for all tables: a row for each table with open findings, the worst first, which opens to
 show them. **Open table** leads to the table's own findings, where you can dismiss them.
 
+Small files, deletes and old snapshots of an Iceberg table in Glue also have a command for Athena, and say how it
+differs from the one for Spark. Athena only works on tables of version 2, so others don't have it, and neither do
+names with other characters than lowercase letters, digits and underscores.
+
 | Finding | For |
 |---|---|
 | Small files | Iceberg, Delta |

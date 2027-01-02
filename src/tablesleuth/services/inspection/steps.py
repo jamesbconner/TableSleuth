@@ -11,7 +11,7 @@ from pyiceberg.table import Table
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tablesleuth.db import BackgroundTask, Inspection, TrackedTable
-from tablesleuth.schemas.connections import MaintenanceStatus
+from tablesleuth.schemas.connections import CatalogKind, MaintenanceStatus
 from tablesleuth.schemas.tables import CatalogSource, PathSource, read_source
 from tablesleuth.schemas.task import LogLevel
 from tablesleuth.services import findings, library, tasks
@@ -237,8 +237,8 @@ async def _delta_history(run: _Run, table: OpenDelta) -> History:
     )
 
 
-def _is_in_s3_tables(source: CatalogSource | PathSource) -> bool:
-    return isinstance(source, CatalogSource) and properties_of(source.catalog)[0] == "s3tables"
+def _catalog_kind(source: CatalogSource | PathSource) -> CatalogKind | None:
+    return properties_of(source.catalog)[0] if isinstance(source, CatalogSource) else None
 
 
 async def _ask_aws(source: CatalogSource | PathSource) -> tuple[MaintenanceStatus | None, str]:
@@ -327,7 +327,8 @@ async def _facts(
     """Return what the rules need to know, other than the files."""
     source = read_source(run.entry.source)
     table_format = run.entry.report["format"]
-    in_s3_tables = _is_in_s3_tables(source)
+    kind = _catalog_kind(source)
+    in_s3_tables = kind == "s3tables"
     status, error = await _ask_aws(source) if in_s3_tables else (None, "")
     return findings.TableFacts(
         format=table_format,
@@ -340,6 +341,11 @@ async def _facts(
         maintenance=status,
         maintenance_error=error,
         commands=findings.commands_for(source, table_format),
+        athena=findings.athena_commands(
+            source,
+            run.entry.report["format_version"] if table_format == "iceberg" else None,
+            in_glue=kind == "glue",
+        ),
     )
 
 

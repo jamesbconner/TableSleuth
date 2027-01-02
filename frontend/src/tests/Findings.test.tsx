@@ -119,6 +119,19 @@ test('the command can be copied, and says so when the browser refuses', async ()
   expect(await screen.findByText(/did not allow it/)).toBeInTheDocument()
 })
 
+test('a command for Athena has its own button, and says how it differs', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  const athena = { text: 'VACUUM sales.orders', note: 'It also deletes unused files.' }
+  const { content } = shown.findings[0]
+  shown.findings = [finding(5, 'Many old snapshots', { content: { ...content, athena } })]
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy for Athena' }))
+  expect(writeText).toHaveBeenCalledWith('VACUUM sales.orders')
+  expect(screen.getByText('It also deletes unused files.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Copy for Spark' })).toBeVisible()
+})
+
 test('dismissing sends the note, and moves the finding', async () => {
   answer = () => {
     shown.findings = [finding(5, 'Small files', { state: 'dismissed', note: 'Tiny table' })]

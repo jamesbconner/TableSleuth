@@ -69,6 +69,14 @@ export function FindingContent({ finding: { content, state } }: { finding: Findi
             {content.why} {content.advice}
           </p>
           {content.command && <Command text={content.command} />}
+          {content.athena && (
+            <>
+              <Command text={content.athena.text} engine="Athena" />
+              <p className="mt-1 max-w-prose text-sm text-gray-700 dark:text-gray-300">
+                {content.athena.note}
+              </p>
+            </>
+          )}
           <p className="mt-2 max-w-prose text-xs text-gray-600 dark:text-gray-400">
             Limit: {content.limit}.
           </p>

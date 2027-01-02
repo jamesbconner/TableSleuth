@@ -61,6 +61,7 @@ def equality_deletes(facts: TableFacts, limits: Limits) -> Problem | None:
             else "Compact the table in the way that also removes deleted rows."
         ),
         command=None if facts.in_s3_tables else facts.commands.compact_deletes,
+        athena=facts.athena.compact_deletes,
     )
 
 
@@ -170,6 +171,7 @@ def many_old_snapshots(facts: TableFacts, limits: Limits) -> Problem | None:
         ),
         advice=advice,
         command=command,
+        athena=facts.athena.expire,
     )
 
 

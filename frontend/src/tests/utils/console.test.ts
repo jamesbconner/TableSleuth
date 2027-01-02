@@ -74,6 +74,7 @@ test('findings as CSV have exact numbers, and name what was not checked', () => 
           why: 'Slow.',
           advice: 'Compact it.',
           command: "CALL x('a', 1)",
+          athena: { text: 'OPTIMIZE x', note: 'It differs.' },
         },
         note: '=1+1',
         first_seen_at: time,
@@ -83,12 +84,12 @@ test('findings as CSV have exact numbers, and name what was not checked', () => 
     ],
   })
   const [head, finding, unchecked, rest] = text.split('\r\n')
-  expect(head.split(',')).toHaveLength(14)
+  expect(head.split(',')).toHaveLength(15)
   expect(finding).toBe(
     `"'=sales",Small files,,dismissed,high,"Size: 1234567 bytes; Part: 29.999%; Largest: =day",` +
-      `At least 10,Slow.,Compact it.,"CALL x('a', 1)","'=1+1",${time},${time},`,
+      `At least 10,Slow.,Compact it.,"CALL x('a', 1)",OPTIMIZE x,"'=1+1",${time},${time},`,
   )
-  expect(unchecked).toBe(`"'=sales",Unused files,,not checked,,,,No permission,,,,,,`)
+  expect(unchecked).toBe(`"'=sales",Unused files,,not checked,,,,No permission,,,,,,,`)
   expect(rest).toBe('')
 })
 

@@ -11,6 +11,7 @@ import pyarrow.compute as pc
 
 from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.tables import CatalogSource, PathSource, TableFormat
+from tablesleuth.services.findings.athena import AthenaCommand, AthenaCommands
 
 if TYPE_CHECKING:
     # An inspection runs the rules, so importing these for real would go in a circle.
@@ -60,6 +61,8 @@ class Problem:
     advice: str
     # For Spark. None when there is no single right one.
     command: str | None = None
+    # The same for Athena, where it can be used.
+    athena: AthenaCommand | None = None
     # What it is about, if a rule can find several things in one table.
     subject: str = ""
 
@@ -188,6 +191,7 @@ class TableFacts:
     maintenance: MaintenanceStatus | None = None
     maintenance_error: str = ""
     commands: Commands = Commands()
+    athena: AthenaCommands = field(default_factory=AthenaCommands)
 
     def of_kind(self, *kinds: str) -> pa.Table:
         """Return the files of some kinds.
