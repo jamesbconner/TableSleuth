@@ -10,6 +10,7 @@ from tablesleuth.schemas.tables import CatalogSource
 from tablesleuth.services.findings import (
     IcebergFacts,
     Limits,
+    Manifest,
     TableFacts,
     Unused,
     commands_for,
@@ -17,6 +18,7 @@ from tablesleuth.services.findings import (
 )
 from tablesleuth.services.findings.rules import RULES
 from tablesleuth.services.findings.snapshots import Retention, old_snapshots
+from tablesleuth.services.inspection.column_searches import ColumnSearches
 from tablesleuth.services.inspection.facts import (
     Ref,
     SnapshotFacts,
@@ -108,6 +110,7 @@ def _judge(metadata, *, files=(), properties=None, **others):
         format="iceberg",
         files=read_list(pack(list(files))[1]),
         partitioned=False,
+        searches=ColumnSearches(0, 0, []),
         properties=properties or {},
         iceberg=metadata,
         commands=commands_for(SOURCE, "iceberg"),
@@ -285,3 +288,48 @@ def test_delta_tables_are_not_asked_about_iceberg():
     verdict = judge(TableFacts(format="delta", files=None, partitioned=False), Limits())
     titles = {name for name, rule in RULES.items() if rule.format != "iceberg"}
     assert set(verdict.unchecked) == titles
+
+
+def _manifests(*sizes, content="data", spec=0):
+    return [Manifest(content, spec, size) for size in sizes]
+
+
+@pytest.mark.parametrize(
+    ("count", "level"), [(100, None), (101, "low"), (501, "medium"), (2002, "high")]
+)
+def test_many_manifests(count, level):
+    metadata = replace(EMPTY, manifests=_manifests(*[7000] * count))
+    problems, unchecked = _judge(metadata, files=_equality(1)[:0])
+    assert unchecked == {}
+    assert [(name, each.level) for name, each in problems] == (
+        [("many_manifests", level)] if level else []
+    )
+    if level:
+        [(_, problem)] = problems
+        # All of them fit in one or two of 8 MB.
+        assert [each.value for each in problem.evidence] == [count, 2 if count == 2002 else 1, 0]
+        assert problem.command == "CALL lake.system.rewrite_manifests(table => 'sales.orders')"
+
+
+def test_manifests_that_can_not_be_merged():
+    full = 8_000_000
+    assert _judge(replace(EMPTY, manifests=_manifests(*[full] * 300))) == ([], {})
+    # Half of them have to go at least.
+    some = _manifests(*[full] * 200, *[100] * 150)
+    assert _judge(replace(EMPTY, manifests=some)) == ([], {})
+    # Those for other files, or for another way of partitioning, stay apart.
+    apart = [
+        each
+        for spec in range(60)
+        for content in ("data", "deletes")
+        for each in _manifests(9, 9, content=content, spec=spec)
+    ]
+    [(_, problem)], _ = _judge(replace(EMPTY, manifests=apart))
+    assert [each.value for each in problem.evidence[:2]] == [240, 120]
+    smaller = {"commit.manifest.target-size-bytes": "9"}
+    assert _judge(replace(EMPTY, manifests=apart), properties=smaller) == ([], {})
+
+
+def test_manifests_that_are_not_known():
+    _, unchecked = _judge(replace(EMPTY, manifests="Access was denied"))
+    assert unchecked == {"many_manifests": "Access was denied"}

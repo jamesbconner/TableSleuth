@@ -268,7 +268,8 @@ class ColumnSearch(BaseModel):
     )
     part: float | None = Field(description="The size of those files, as a part of all data files")
     without_limits: int | None = Field(
-        description="Files that every search opens, as the metadata has no limits for them"
+        description="Files that every search opens, as the metadata has no limits for them. Empty "
+        "when the format never has limits for this type"
     )
 
 

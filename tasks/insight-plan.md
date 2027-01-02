@@ -31,11 +31,14 @@ named before.
 
 ## 1.0.19: Problems in Iceberg's metadata
 
-- [ ] Finding: too many manifests for the number of files, with the command that rewrites them
-- [ ] Finding: columns without limits, which no search can skip files for. Iceberg only has them for the first 100
+- [x] Finding: too many manifests for the number of files, with the command that rewrites them
+- [x] Finding: columns without limits, which no search can skip files for. Iceberg only has them for the first 100
   columns unless the table says otherwise, and Delta for the first 32
 
 Tried: `v2_maintained` has 17 manifests for one data file.
+
+Checked with Spark: a table with 103 columns has limits for 100 in Iceberg, and one with 36 has them for 32 in Delta,
+though never for boolean and binary columns. Rewriting the 17 manifests leaves two, one of them for deletes.
 
 ## 1.0.20: Which rows changed between two versions
 

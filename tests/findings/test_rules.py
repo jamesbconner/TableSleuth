@@ -8,6 +8,7 @@ import pytest
 from tablesleuth.schemas.tables import CatalogSource, PathSource
 from tablesleuth.services.findings import IcebergFacts, Limits, TableFacts, commands_for, judge
 from tablesleuth.services.findings.rules import RULES
+from tablesleuth.services.inspection.column_searches import ColumnSearches
 from tablesleuth.services.inspection.facts import FILES, pack
 from tablesleuth.services.inspection.file_lists import read_list
 
@@ -33,6 +34,7 @@ def _facts(files, **others):
         format="iceberg",
         files=read_list(pack(files)[1]),
         partitioned=partitioned,
+        searches=ColumnSearches(0, 0, []),
         iceberg=IcebergFacts(datetime.now(UTC), None, [], [], []),
         commands=commands_for(SOURCE, "iceberg"),
         **others,

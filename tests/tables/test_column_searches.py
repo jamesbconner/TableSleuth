@@ -9,7 +9,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from deltalake import DeltaTable
+from deltalake import DeltaTable, write_deltalake
 from pyiceberg.expressions import EqualTo
 from pyiceberg.manifest import DataFile, DataFileContent, FileFormat
 from pyiceberg.partitioning import PartitionSpec
@@ -207,6 +207,18 @@ def test_partitions_and_renamed_columns_of_a_delta_table():
     assert columns["id"].files == 1
     _, columns = _of_delta("variant")
     assert (columns["id"].files, columns["details"].files) == (1, None)
+
+
+def test_types_that_delta_never_has_limits_for(tmp_path):
+    data = pa.table({"flag": [True, False], "raw": [b"a", b"b"], "id": [1, 2]})
+    write_deltalake(tmp_path, data)
+    _, columns = _of_delta(tmp_path)
+    assert {name: each.without_limits for name, each in columns.items()} == {
+        "flag": None,
+        "raw": None,
+        "id": 0,
+    }
+    assert columns["raw"].files == 1
 
 
 def test_too_many_columns_are_left_out(monkeypatch):

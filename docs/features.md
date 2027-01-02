@@ -60,8 +60,10 @@ show them. **Open table** leads to the table's own findings, where you can dismi
 | Small files | Iceberg, Delta |
 | Partitions too small, uneven partitions | Iceberg, Delta |
 | Deleted rows build up | Iceberg, Delta |
+| Columns without smallest and largest value, so that a search by them opens every file | Iceberg, Delta |
 | Equality deletes | Iceberg |
 | Many old snapshots | Iceberg |
+| Too many manifests | Iceberg |
 | Outdated statistics | Iceberg |
 | Maintenance by AWS that fails or is off | Iceberg in S3 Tables |
 | Files of old versions, past the time they are kept | Delta |

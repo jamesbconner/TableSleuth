@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.19] - 2027-01-02
+
+### Added
+
+- **Finding:** columns without smallest and largest value. When the metadata doesn't have these, a search by the column
+  has to open every file. Iceberg keeps these for the first 100 columns unless a table says otherwise, and Delta for 32
+- **Finding:** too many manifests for what an Iceberg table has, with the command that rewrites them
+- Limits for both under **Settings**
+
 ## [1.0.18] - 2027-01-02
 
 ### Added

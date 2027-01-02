@@ -11,6 +11,8 @@ from tablesleuth.services.inspection.column_searches import MOST_VALUES, ColumnF
 
 PHYSICAL_NAME: Final = "delta.columnMapping.physicalName"
 _NOT_SEARCHED: Final = {"variant", "void"}
+# Spark never writes limits for these.
+_WITHOUT_LIMITS: Final = {"binary", "boolean"}
 
 type _Path = tuple[str, ...]
 
@@ -79,6 +81,7 @@ def read_columns(files: pa.Table, fields: list[dict[str, Any]]) -> tuple[list[Co
             found.append(column)
         elif room:
             room -= 1
+            column = replace(column, has_limits=kind not in _WITHOUT_LIMITS)
             found.append(_with_limits(files, column, names))
         else:
             left_out += 1

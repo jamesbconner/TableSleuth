@@ -66,9 +66,19 @@ KINDS: Final[dict[str, LimitKind]] = {
     ),
     "old_snapshots": LimitKind("old_snapshots", "Snapshots older than wanted", "count", LEVELS),
     "old_snapshots_part": LimitKind("old_snapshots", "And as a part of all snapshots", "percent"),
+    "removable_manifests": LimitKind(
+        "many_manifests", "Manifests that rewriting would remove", "count", LEVELS
+    ),
+    "removable_manifests_part": LimitKind(
+        "many_manifests", "And as a part of all manifests", "percent"
+    ),
+    "manifest_bytes": LimitKind(
+        "many_manifests", "Size of a manifest, if the table doesn't say", "bytes"
+    ),
     "statistics_changed": LimitKind(
         "outdated_statistics", "Rows changed since, compared to those stored", "percent", _TWO
     ),
+    "searched_files": LimitKind("without_limits", "In tables with a number of data files", "count"),
     "unused_part": LimitKind("unused_files", "Unused part of what is stored", "percent", LEVELS),
     "unused_files": LimitKind("unused_files", "And a number of files", "count"),
     "log_intervals": LimitKind("long_log", "Times the table's own interval", "times", LEVELS),

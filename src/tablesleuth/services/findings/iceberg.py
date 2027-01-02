@@ -1,6 +1,8 @@
 """Rules that only fit Iceberg tables."""
 
+from collections import defaultdict
 from datetime import datetime, timedelta
+from math import ceil
 from typing import TYPE_CHECKING
 
 import pyarrow.compute as pc
@@ -168,6 +170,45 @@ def many_old_snapshots(facts: TableFacts, limits: Limits) -> Problem | None:
         ),
         advice=advice,
         command=command,
+    )
+
+
+def many_manifests(facts: TableFacts, limits: Limits) -> Problem | None:
+    """Find metadata that is spread over far more files than it needs."""
+    manifests = _of_iceberg(facts).manifests
+    if isinstance(manifests, str):
+        raise NotKnownError(manifests)
+    target = _number(facts, "commit.manifest.target-size-bytes", limits.manifest_bytes)
+    sizes: defaultdict[tuple[str, int], int] = defaultdict(int)
+    for each in manifests:
+        sizes[each.content, each.spec_id] += each.bytes
+    left = sum(max(ceil(size / max(target, 1)), 1) for size in sizes.values())
+    removable = len(manifests) - left
+    level = level_of(removable, limits.removable_manifests)
+    if level is None or removable < len(manifests) * limits.removable_manifests_part:
+        return None
+    evidence = [
+        Evidence("Manifests", len(manifests)),
+        Evidence("Manifests after rewriting, estimated", left),
+    ]
+    if facts.files is not None:
+        evidence.append(Evidence("Files that they list", len(facts.files)))
+    return Problem(
+        level=level,
+        evidence=evidence,
+        limit=(
+            f"Rewriting would remove at least {limits.removable_manifests[0]} manifests, and at "
+            f"least {limits.removable_manifests_part:.0%} of all"
+        ),
+        why=(
+            "Manifests are the files that list the table's files. Every query opens them before "
+            "it reads any data, so many small ones make it start slowly."
+        ),
+        advice=(
+            "Rewrite them. This only changes metadata, and makes a new snapshot. If the table was "
+            "partitioned in another way before, that only covers the current way."
+        ),
+        command=facts.commands.rewrite_manifests,
     )
 
 

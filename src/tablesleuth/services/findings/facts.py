@@ -14,6 +14,7 @@ from tablesleuth.schemas.tables import CatalogSource, PathSource, TableFormat
 
 if TYPE_CHECKING:
     # An inspection runs the rules, so importing these for real would go in a circle.
+    from tablesleuth.services.inspection.column_searches import ColumnSearches
     from tablesleuth.services.inspection.facts import Ref, SnapshotFacts, StatisticsFact
 
 Level = Literal["low", "medium", "high"]
@@ -70,6 +71,7 @@ class Commands:
     compact: str | None = None
     compact_deletes: str | None = None
     expire: str | None = None
+    rewrite_manifests: str | None = None
     statistics: str | None = None
     vacuum: str | None = None
     deletion_vectors: str | None = None
@@ -116,6 +118,16 @@ class Unused:
 
 
 @dataclass(frozen=True)
+class Manifest:
+    """One of the files that list the files of an Iceberg snapshot."""
+
+    # Data files and delete files are never in the same one, nor are different partitionings.
+    content: str
+    spec_id: int
+    bytes: int
+
+
+@dataclass(frozen=True)
 class IcebergFacts:
     """What the metadata of an Iceberg table says."""
 
@@ -126,6 +138,8 @@ class IcebergFacts:
     statistics: Sequence[StatisticsFact]
     # What expiring old snapshots would delete. None when that is not known.
     unused: Unused | None = None
+    # Those of the current snapshot, or why they are not known.
+    manifests: Sequence[Manifest] | str = ()
 
 
 @dataclass(frozen=True)
@@ -161,6 +175,8 @@ class TableFacts:
     # The list of its files, or None if it could not be read.
     files: pa.Table | None
     partitioned: bool
+    # What searches have to open, or None if the files could not be read.
+    searches: ColumnSearches | None = None
     properties: Mapping[str, str] = field(default_factory=dict)
     # None for a Delta table.
     iceberg: IcebergFacts | None = None
@@ -267,6 +283,7 @@ def commands_for(source: CatalogSource | PathSource, table_format: TableFormat) 
         ),
         # Uses the table's own settings.
         expire=procedure("expire_snapshots"),
+        rewrite_manifests=procedure("rewrite_manifests"),
         statistics=procedure("compute_table_stats"),
         # Only lists them. Without the last part it deletes.
         unused_files=procedure("remove_orphan_files", more=", dry_run => true"),
