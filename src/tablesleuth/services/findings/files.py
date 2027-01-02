@@ -15,15 +15,15 @@ from tablesleuth.services.findings.facts import (
     level_of,
 )
 from tablesleuth.services.findings.limits import MB, Limits
+from tablesleuth.services.tables import whole_number
 
 
 def _target(facts: TableFacts, limits: Limits) -> int:
     """Return the size that compaction aims for."""
     for name in ("write.target-file-size-bytes", "delta.targetFileSize"):
         # Delta also allows forms such as "100mb", for which the default is close enough.
-        value = facts.properties.get(name, "")
-        if value.isdecimal() and int(value) > 0:
-            return int(value)
+        if value := whole_number(facts.properties.get(name, "")):
+            return value
     return limits.target_file_bytes
 
 

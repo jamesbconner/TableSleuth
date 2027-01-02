@@ -137,38 +137,36 @@ async def open_scan(scan: duck.Scan, *, cached: bool = True) -> duckdb.DuckDBPyC
     return await call("DuckDB", lambda: duck.open_for(scan, rules(), cached=cached))
 
 
-async def open_together(scans: list[duck.Scan]) -> duckdb.DuckDBPyConnection:
+async def open_together(
+    scans: list[duck.Scan], *, cached: bool = True
+) -> duckdb.DuckDBPyConnection:
     """Open a connection for several tables. See ``duck.open_for_all``.
 
     Raises:
         ConnectionFailedError: There is no way to sign in.
     """
-    return await call("DuckDB", lambda: duck.open_for_all(scans, rules()))
+    return await call("DuckDB", lambda: duck.open_for_all(scans, rules(), cached=cached))
 
 
 async def work_on[T](
-    scan: duck.Scan,
+    connection: duckdb.DuckDBPyConnection,
     work: Callable[[duckdb.DuckDBPyConnection, Report], T],
     reporter: inspection.Reporter,
     message: str,
     seconds: float,
-    *,
-    cached: bool = True,
 ) -> T:
     """Run queries in a thread, and show how far they are.
 
     Args:
-        scan: What the connection may read. Other versions of the same table are included.
+        connection: Closed at the end.
         work: Runs the queries.
         reporter: Told how many steps are done.
         message: What is being done.
         seconds: How long all of them may take.
-        cached: Whether a query may use what an earlier one read.
 
     Raises:
         ConnectionFailedError: They failed or took too long.
     """
-    connection = await open_scan(scan, cached=cached)
     loop = asyncio.get_running_loop()
 
     def report(done: int, steps: int) -> None:

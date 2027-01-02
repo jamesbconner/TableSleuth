@@ -9,14 +9,30 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from statistics import median_low
-from typing import Any
+from typing import Any, Final
 
 import duckdb
 
 from tablesleuth.schemas.speed import Measured, SpeedInputs, SpeedResults
 from tablesleuth.services.connections import ConnectionFailedError
-from tablesleuth.services.queries import Report, Scan, check_value, is_simple, quote_name
-from tablesleuth.services.speed.kinds import Kind
+from tablesleuth.services.queries import (
+    Report,
+    Scan,
+    check_value,
+    is_simple,
+    quote_name,
+    written_out,
+)
+from tablesleuth.services.speed.kinds import OWN_NAME, Kind
+
+# About the query and the names in it.
+_ABOUT_NAMES: Final = (duckdb.BinderException, duckdb.CatalogException, duckdb.ParserException)
+# These can repeat a value from the table.
+_ABOUT_VALUES: Final = (
+    duckdb.ConversionException,
+    duckdb.InvalidInputException,
+    duckdb.OutOfRangeException,
+)
 
 
 @dataclass(frozen=True)
@@ -29,34 +45,50 @@ class _Reads:
 
 @dataclass
 class _Version:
+    # The one to measure, and the one that gives its result in two numbers.
     query: str
+    counting: str
     arguments: list[Any]
     answer: tuple[int, int | None] = (0, None)
     times: list[float] = field(default_factory=list)
     reads: list[_Reads] = field(default_factory=list)
 
 
+def _own(scan: Scan, sql: str) -> _Version:
+    """Put a user's own query, which was checked, on top of a version."""
+    table = f"WITH {OWN_NAME} AS NOT MATERIALIZED (SELECT * FROM {written_out(scan)})"  # nosec B608
+    return _Version(
+        # Just this, because counting could leave out some of the work, such as sorting.
+        f"{table} SELECT * FROM ({sql})",  # nosec B608
+        f"{table} SELECT count(*), sum(hash(found)) FROM ({sql}) found",  # nosec B608
+        [],
+    )
+
+
 def _prepare(
     connection: duckdb.DuckDBPyConnection, scan: Scan, kind: Kind, inputs: SpeedInputs
 ) -> _Version:
+    if inputs.sql is not None:
+        return _own(scan, inputs.sql)
     described = connection.execute(
         f"DESCRIBE SELECT * FROM {scan.function}",  # nosec B608
         scan.arguments,
     ).fetchall()
     types = {str(name): str(of_type) for name, of_type, *_ in described}
-    if inputs.column not in types:
+    if inputs.column is None or kind.query is None or inputs.column not in types:
         raise ConnectionFailedError(f"One of the versions has no column {inputs.column}")
     column = quote_name(inputs.column)
-    query = kind.query(scan.function, column)
-    if inputs.comparison is None or inputs.value is None:
-        return _Version(query, scan.arguments)
     # Each version's own type, because a column can have become wider in between.
     of_type = types[inputs.column]
+    query = kind.query(scan.function, column, of_type)
+    if inputs.comparison is None or inputs.value is None:
+        return _Version(query, query, scan.arguments)
     if not is_simple(of_type):
         raise ConnectionFailedError("Rows can't be found by a column of this type")
     check_value(connection, of_type, inputs.value)
     where = f"WHERE {column} {inputs.comparison} CAST(? AS {of_type})"
-    return _Version(query.replace("{where}", where), [*scan.arguments, inputs.value])
+    query = query.replace("{where}", where)
+    return _Version(query, query, [*scan.arguments, inputs.value])
 
 
 def _nodes(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -72,6 +104,8 @@ def _sum(values: list[Any]) -> int | None:
 
 def _read_plan(plan: dict[str, Any]) -> _Reads:
     # There is no scan when DuckDB sees beforehand that nothing can match.
+    if "operator" not in plan:
+        raise ConnectionFailedError("There is nothing to measure in this query")
     scans = [
         node
         for operator in plan["operator"]
@@ -113,6 +147,19 @@ def _summary(version: _Version) -> Measured:
     )
 
 
+def _explained(error: duckdb.Error, sql: str | None) -> Exception:
+    """Return why the user's own query failed. Values from the table can't be in it."""
+    if sql is None:
+        return error
+    if isinstance(error, _ABOUT_VALUES):
+        return ConnectionFailedError("A value in the table doesn't fit this query")
+    if not isinstance(error, _ABOUT_NAMES):
+        return error
+    # The rest repeats the query, with what was put around it.
+    text = " ".join(str(error).partition("LINE ")[0].split())
+    return ConnectionFailedError(f"DuckDB can't run the query. {text}".rstrip(".!"))
+
+
 def measure(
     connection: duckdb.DuckDBPyConnection,
     scans: tuple[Scan, Scan],
@@ -134,12 +181,27 @@ def measure(
     Raises:
         ConnectionFailedError: This query can't be run on both.
     """
+    try:
+        return _measure(connection, scans, kind, inputs, runs, report)
+    except duckdb.Error as exc:
+        raise _explained(exc, inputs.sql) from None
+
+
+def _measure(
+    connection: duckdb.DuckDBPyConnection,
+    scans: tuple[Scan, Scan],
+    kind: Kind,
+    inputs: SpeedInputs,
+    runs: int,
+    report: Report,
+) -> SpeedResults:
     before, after = (_prepare(connection, scan, kind, inputs) for scan in scans)
     steps = 2 * (runs + 1)
     # The run that isn't counted also gets the result, which a measured one doesn't return.
     for done, version in enumerate((before, after)):
         report(done, steps)
-        [version.answer] = connection.execute(version.query, version.arguments).fetchall()
+        [answer] = connection.execute(version.counting, version.arguments).fetchall()
+        version.answer = answer[:2]
     for turn in range(runs):
         pair = (before, after) if turn % 2 == 0 else (after, before)
         for place, version in enumerate(pair):

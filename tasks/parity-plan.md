@@ -14,9 +14,9 @@ Each part is one pull request, and sets its own version.
 
 ## 1.0.14 More speed tests (issue #42)
 
-- [ ] Count the different values of a column
-- [ ] Smallest, largest and average of a column
-- [ ] Your own query on both versions. It goes through the same checks as the SQL page, and is only offered
+- [x] Count the different values of a column
+- [x] Smallest, largest and average of a column
+- [x] Your own query on both versions. It goes through the same checks as the SQL page, and is only offered
   when that page is turned on
 
 ## 1.0.15 Schema, file sizes and Delta's upkeep

@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import type { LibraryTable, SpeedChoice, SpeedRequest, SpeedTests, Task } from '@/api/types'
+import type {
+  LibraryTable,
+  SpeedChoice,
+  SpeedKind,
+  SpeedRequest,
+  SpeedTests,
+  Task,
+} from '@/api/types'
 import { RunningTask } from '@/components/InspectionStatus'
 import { LargeRead } from '@/components/LargeRead'
 import { SaveCsv } from '@/components/SaveCsv'
@@ -9,6 +16,7 @@ import { TwoVersions } from '@/components/TwoVersions'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { SqlInput } from '@/components/ui/SqlInput'
 import { TextLink } from '@/components/ui/TextLink'
 import { useReturnFocus } from '@/hooks/useReturnFocus'
 import { useSpeedChoice, useSpeedTests } from '@/hooks/useSpeed'
@@ -20,9 +28,82 @@ const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const ERROR = 'mt-2 text-sm text-[var(--color-ember-800)] dark:text-[var(--color-ember-200)]'
 const HEADING = 'text-sm font-medium text-gray-900 dark:text-gray-100'
 const LABEL = 'flex flex-col gap-1 text-xs text-gray-600 dark:text-gray-400'
+/** Something that works for every table. */
+const EXAMPLE = 'SELECT *\nFROM this_table\nLIMIT 1000'
 const COMPARISONS = ['=', '<', '<=', '>', '>='] as const
 
 type Comparison = (typeof COMPARISONS)[number]
+
+/** What the user can change about a test. */
+interface Inputs {
+  kind: string
+  column: string
+  comparison: Comparison
+  value: string
+  sql: string
+  runs: SpeedTests['runs'][number]
+}
+
+/** Only what this kind of test needs. */
+function requestOf(inputs: Inputs, kind: SpeedKind): SpeedRequest {
+  const { column, comparison, value, sql, runs } = inputs
+  if (kind.has_sql) return { kind: kind.name, sql, runs }
+  const request = { kind: kind.name, column, runs }
+  return kind.has_condition ? { ...request, comparison, value } : request
+}
+
+interface FieldsProps {
+  kind: SpeedKind
+  columns: SpeedChoice['columns']
+  inputs: Inputs
+  change: (changed: Partial<Inputs>) => void
+}
+
+/** The column, and the condition if this kind of test has one. */
+function ColumnFields({ kind, columns, inputs, change }: FieldsProps) {
+  return (
+    <>
+      <label className={LABEL}>
+        Column
+        <Select
+          className="max-w-72"
+          value={inputs.column}
+          onChange={(event) => change({ column: event.target.value })}
+        >
+          {columns.map((each) => (
+            <option key={each.name} value={each.name}>
+              {each.name} ({each.type})
+            </option>
+          ))}
+        </Select>
+      </label>
+      {kind.has_condition && (
+        <>
+          <label className={LABEL}>
+            Comparison
+            <Select
+              value={inputs.comparison}
+              onChange={(event) => change({ comparison: event.target.value as Comparison })}
+            >
+              {COMPARISONS.map((each) => (
+                <option key={each}>{each}</option>
+              ))}
+            </Select>
+          </label>
+          <label className={LABEL}>
+            Value
+            <Input
+              className="w-48"
+              maxLength={200}
+              value={inputs.value}
+              onChange={(event) => change({ value: event.target.value })}
+            />
+          </label>
+        </>
+      )}
+    </>
+  )
+}
 
 interface FormProps {
   table: LibraryTable
@@ -34,23 +115,27 @@ interface FormProps {
 /** Chooses a query, and asks first when it can mean a large download. */
 function QueryForm({ table, choice, tests, start }: FormProps) {
   const { before, after, columns } = choice
-  const [name, setName] = useState(tests.kinds[0].name)
-  const [column, setColumn] = useState(columns[0].name)
-  const [comparison, setComparison] = useState<Comparison>('=')
-  const [value, setValue] = useState('')
-  const [runs, setRuns] = useState(tests.runs[0])
+  const kinds = tests.kinds.filter((each) => tests.own_queries || !each.has_sql)
+  const [inputs, setInputs] = useState<Inputs>({
+    kind: kinds[0].name,
+    column: columns[0].name,
+    comparison: '=',
+    value: '',
+    sql: EXAMPLE,
+    runs: tests.runs[0],
+  })
+  const change = (changed: Partial<Inputs>) => setInputs((now) => ({ ...now, ...changed }))
   const [asking, setAsking] = useState(false)
   const { button, close } = useReturnFocus()
-  const kind = tests.kinds.find((each) => each.name === name) ?? tests.kinds[0]
+  const kind = kinds.find((each) => each.name === inputs.kind) ?? kinds[0]
   const both = before.bytes === null || after.bytes === null ? null : before.bytes + after.bytes
   // The first read doesn't count, but is a download too.
-  const reads = runs + 1
+  const reads = inputs.runs + 1
   const download = downloadOf(table, both === null ? null : both * reads)
 
   function begin() {
     setAsking(false)
-    const request: SpeedRequest = { kind: kind.name, column, runs }
-    start.mutate(kind.has_condition ? { ...request, comparison, value } : request)
+    start.mutate(requestOf(inputs, kind))
   }
 
   function submit(event: FormEvent) {
@@ -65,57 +150,31 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
         <div className="flex flex-wrap items-end gap-3">
           <label className={LABEL}>
             Test
-            <Select value={name} onChange={(event) => setName(event.target.value)}>
-              {tests.kinds.map((each) => (
+            <Select value={kind.name} onChange={(event) => change({ kind: event.target.value })}>
+              {kinds.map((each) => (
                 <option key={each.name} value={each.name}>
                   {each.label}
                 </option>
               ))}
             </Select>
           </label>
-          <label className={LABEL}>
-            Column
-            <Select
-              className="max-w-72"
-              value={column}
-              onChange={(event) => setColumn(event.target.value)}
-            >
-              {columns.map((each) => (
-                <option key={each.name} value={each.name}>
-                  {each.name} ({each.type})
-                </option>
-              ))}
-            </Select>
-          </label>
-          {kind.has_condition && (
-            <>
-              <label className={LABEL}>
-                Comparison
-                <Select
-                  value={comparison}
-                  onChange={(event) => setComparison(event.target.value as Comparison)}
-                >
-                  {COMPARISONS.map((each) => (
-                    <option key={each}>{each}</option>
-                  ))}
-                </Select>
-              </label>
-              <label className={LABEL}>
-                Value
-                <Input
-                  className="w-48"
-                  maxLength={200}
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                />
-              </label>
-            </>
+          {kind.has_sql ? (
+            <SqlInput
+              aria-label="Query"
+              className="min-h-28"
+              required
+              maxLength={2000}
+              value={inputs.sql}
+              onChange={(sql) => change({ sql })}
+            />
+          ) : (
+            <ColumnFields kind={kind} columns={columns} inputs={inputs} change={change} />
           )}
           <label className={LABEL}>
             Runs
             <Select
-              value={runs}
-              onChange={(event) => setRuns(Number(event.target.value) as typeof runs)}
+              value={inputs.runs}
+              onChange={(event) => change({ runs: Number(event.target.value) as Inputs['runs'] })}
             >
               {tests.runs.map((each) => (
                 <option key={each}>{each}</option>
@@ -132,6 +191,11 @@ function QueryForm({ table, choice, tests, start }: FormProps) {
           {kind.description} Each version is read {reads} times, and the first one doesn’t count.
           More runs can show a smaller difference.
         </p>
+        {!tests.own_queries && (
+          <p className={`mt-1 ${NOTE}`}>
+            To test your own query, <TextLink to="/sql">turn on the SQL page</TextLink>.
+          </p>
+        )}
       </form>
       {asking && (
         <LargeRead

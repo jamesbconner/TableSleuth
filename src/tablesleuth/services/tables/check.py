@@ -65,16 +65,24 @@ UNCHECKED_ICEBERG_TYPES: Final = (
 LARGEST_TOTAL: Final = 2**63 - 1
 
 
+def whole_number(text: str) -> int | None:
+    """Read a number that a table's metadata gives as text, or return None if it isn't one.
+
+    Nor is one that is too large to be true, or to be stored. Python refuses to read those with more
+    than 4,300 digits.
+    """
+    if not text.isdecimal() or len(text) > len(str(LARGEST_TOTAL)):
+        return None
+    number = int(text)
+    return number if number <= LARGEST_TOTAL else None
+
+
 def summary_total(summary: dict[str, str], name: str) -> int | None:
     """Return a total that a writer recorded in a snapshot, or None if it didn't.
 
     One that is too large to be true, or to be stored, is not known either.
     """
-    value = summary.get(f"total-{name}", "")
-    if not value.isdecimal() or len(value) > len(str(LARGEST_TOTAL)):
-        return None
-    total = int(value)
-    return total if total <= LARGEST_TOTAL else None
+    return whole_number(summary.get(f"total-{name}", ""))
 
 
 def writer_of(summary: dict[str, Any]) -> str | None:

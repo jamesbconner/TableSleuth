@@ -27,6 +27,7 @@ __all__ = [
     "RUN_QUERY",
     "SECONDS",
     "TurnedOffError",
+    "check_enabled",
     "get_result",
     "list_queries",
     "run_query",
@@ -38,7 +39,8 @@ class TurnedOffError(Exception):
     """The console is off. The message is safe to show."""
 
 
-def _check_enabled() -> None:
+def check_enabled() -> None:
+    """Raise TurnedOffError unless queries of the user's own are allowed."""
     if not settings.sql_console:
         raise TurnedOffError("The SQL console is turned off")
 
@@ -62,7 +64,7 @@ async def start(session: AsyncSession, request: ConsoleRequest) -> BackgroundTas
         NotFoundError: A table or version is not in the library.
         QueueUnavailableError: It could not be queued.
     """
-    _check_enabled()
+    check_enabled()
     await asyncio.to_thread(check, request.sql, [each.name for each in request.tables])
     for each in request.tables:
         await inspection.get_snapshot(session, each.table_id, each.snapshot_id)
@@ -100,7 +102,7 @@ async def run_query(
         ConnectionFailedError: The query may not run or failed, or a table can't be read.
         NotFoundError: The query, a table or a version is gone.
     """
-    _check_enabled()
+    check_enabled()
     async with sessions() as session:
         query_id = int((await tasks.get_task(session, task_id)).arguments["query_id"])
         query = await session.get(ConsoleQuery, query_id)

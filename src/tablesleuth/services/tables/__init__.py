@@ -6,6 +6,7 @@ from tablesleuth.services.tables.check import (
     count_delta,
     open_table,
     summary_total,
+    whole_number,
     writer_of,
 )
 from tablesleuth.services.tables.delta_log import (
@@ -29,5 +30,6 @@ __all__ = [
     "read_commit",
     "summary_total",
     "whole_log",
+    "whole_number",
     "writer_of",
 ]

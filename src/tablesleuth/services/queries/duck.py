@@ -209,10 +209,17 @@ def open_for(scan: Scan, rules: LocationRules, *, cached: bool = True) -> duckdb
     return _open(prepare)
 
 
-def open_for_all(scans: Sequence[Scan], rules: LocationRules) -> duckdb.DuckDBPyConnection:
+def open_for_all(
+    scans: Sequence[Scan], rules: LocationRules, *, cached: bool = True
+) -> duckdb.DuckDBPyConnection:
     """Open a connection for several tables, for SQL that this program didn't write.
 
     So on S3 it only reaches the buckets of these tables, and not all that AWS would allow.
+
+    Args:
+        scans: What it is for.
+        rules: Which folders it may read.
+        cached: Keep what was read in memory for the next query. Not for measuring.
 
     Raises:
         ConnectionFailedError: There is no way to sign in.
@@ -226,7 +233,7 @@ def open_for_all(scans: Sequence[Scan], rules: LocationRules) -> duckdb.DuckDBPy
 
     def prepare(connection: duckdb.DuckDBPyConnection) -> None:
         _sign_in_to_each(connection, on_s3)
-        _lock(connection, places, cached=True)
+        _lock(connection, places, cached=cached)
 
     return _open(prepare)
 

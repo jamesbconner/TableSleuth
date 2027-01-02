@@ -83,7 +83,8 @@ async def _read(
     def work(opened: duckdb.DuckDBPyConnection, report: queries.Report) -> list[ColumnProfile]:
         return read_profiles(opened, scan, columns, report)
 
-    found = await queries.work_on(scan, work, reporter, "Reading columns", SECONDS)
+    connection = await queries.open_scan(scan)
+    found = await queries.work_on(connection, work, reporter, "Reading columns", SECONDS)
     await reporter.log(f"Columns read: {', '.join(columns)}")
     return found
 

@@ -4,6 +4,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import update
 
+from tablesleuth.config import settings
 from tablesleuth.db import Snapshot, TrackedTable
 from tablesleuth.services import tasks
 from tablesleuth.services.queries import duck, scans, subjects
@@ -12,6 +13,8 @@ from tablesleuth.workers import harness
 from tablesleuth.workers.speed import _speed_test
 
 FIND = {"kind": "find_rows", "column": "id", "comparison": "=", "value": "5"}
+FIND_INPUTS = {name: value for name, value in FIND.items() if name != "kind"}
+OWN = {"kind": "own", "sql": "SELECT id FROM this_table WHERE id < 3"}
 READ = {"kind": "read_column", "column": "id"}
 
 
@@ -72,11 +75,14 @@ async def test_results_are_kept(client, inspect, run, table_ids, address, path):
     assert log[3].startswith(f"Version {before}: middle time ")
     assert log[4].startswith(f"Version {after}: middle time ")
     found = (await client.get(address)).json()
-    assert [kind["name"] for kind in found["kinds"]] == ["read_column", "find_rows", "group"]
+    assert [kind["name"] for kind in found["kinds"]] == [
+        *("read_column", "find_rows", "group", "distinct", "range", "own")
+    ]
+    assert not found["own_queries"]
     assert found["runs"] == [5, 10, 20]
     newest, oldest = found["tests"]
-    assert newest["inputs"] == {"column": "id", "comparison": "=", "value": "5"}
-    assert oldest["inputs"] == {"column": "id", "comparison": None, "value": None}
+    assert newest["inputs"] == {**FIND_INPUTS, "sql": None}
+    assert oldest["inputs"] == {"column": "id", "comparison": None, "value": None, "sql": None}
     assert (newest["before"]["snapshot_id"], newest["after"]["snapshot_id"]) == (before, after)
     assert newest["engine"].startswith("DuckDB ")
     assert oldest["results"]["before"]["bytes"] > 0
@@ -125,6 +131,11 @@ async def test_choice_has_the_columns_of_both(client, inspect, table_ids, addres
         ({**FIND, "kind": "group"}, "has no condition"),
         ({**FIND, "comparison": "OR"}, "Input should be"),
         ({**READ, "value": "5"}, "comparison and a value"),
+        ({"kind": "range"}, "needs a column"),
+        ({**READ, "sql": "SELECT 1"}, "has no query"),
+        ({"kind": "own"}, "needs a query"),
+        ({**OWN, "column": "id"}, "has no column"),
+        ({**OWN, "sql": "SELECT '\0'"}, "should match pattern"),
         ({**READ, "runs": 1000}, "Input should be 5, 10 or 20"),
         (
             {
@@ -181,3 +192,61 @@ async def test_tests_of_a_replaced_table_are_not_shown(
         await session.delete(await session.get(TrackedTable, table_ids[0]))
         await session.commit()
     assert (await client.get(address)).status_code == 404
+
+
+@pytest.fixture
+def turned_on(monkeypatch):
+    monkeypatch.setattr(settings, "sql_console", True)
+
+
+async def test_a_query_of_the_users_own(turned_on, client, inspect, run, address):
+    await inspect("/fixtures/delta/compacted")
+    task = await run(OWN, "0", "1")
+    assert task.progress_message == "Completed"
+    assert "Your own query, 5 runs for each version" in str(task.event_log)
+    # It can have values from the table.
+    assert "id < 3" not in str(task.event_log)
+    found = (await client.get(address)).json()
+    assert found["own_queries"]
+    [kept] = found["tests"]
+    assert kept["inputs"] == {"column": None, "comparison": None, "value": None, "sql": OWN["sql"]}
+    assert kept["results"]["after"]["answer"] == 3
+
+
+async def test_own_queries_need_the_sql_page(client, inspect, run, address, monkeypatch):
+    await inspect("/fixtures/delta/compacted")
+    params = {"before": "0", "after": "1"}
+    answer = await client.post(address, params=params, json=OWN)
+    assert (answer.status_code, answer.json()["detail"]) == (403, "The SQL console is turned off")
+    # Turned off after the task was queued.
+    monkeypatch.setattr(settings, "sql_console", True)
+    started = (await client.post(address, params=params, json=OWN)).json()["id"]
+    monkeypatch.setattr(settings, "sql_console", False)
+    await harness._run(started, _speed_test)
+    assert (await client.get(address)).json()["tests"] == []
+
+
+@pytest.mark.parametrize(
+    ("sql", "says"),
+    [
+        ("DELETE FROM this_table", "Only SELECT"),
+        ("SELECT * FROM orders", "not one of the tables"),
+        ("SELECT * FROM read_parquet('/fixtures/a.parquet')", "can't be read as a table"),
+        ("SELECT getenv('PATH') FROM this_table", "not allowed here"),
+        (f"SELECT id FROM this_table WHERE id IN (0{', 1' * 600})", None),
+    ],
+)
+async def test_own_queries_are_checked_first(turned_on, client, inspect, address, sql, says):
+    await inspect("/fixtures/delta/compacted")
+    request = {"kind": "own", "sql": sql}
+    answer = await client.post(address, params={"before": "0", "after": "1"}, json=request)
+    assert answer.status_code == (422 if says else 202)
+    assert (says or "") in answer.text
+
+
+async def test_what_is_wrong_with_an_own_query_is_said(turned_on, client, inspect, run):
+    await inspect("/fixtures/delta/compacted")
+    task = await run({**OWN, "sql": "SELECT nope FROM this_table"}, "0", "1")
+    assert task.status == "failed"
+    assert 'Referenced column "nope" not found' in task.progress_message
+    assert "delta_scan" not in task.progress_message

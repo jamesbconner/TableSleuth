@@ -6,6 +6,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
 from tablesleuth.services.findings.facts import IcebergFacts, NotKnownError
+from tablesleuth.services.tables import whole_number
 
 if TYPE_CHECKING:
     from tablesleuth.services.inspection.facts import SnapshotFacts
@@ -77,10 +78,10 @@ def old_snapshots(facts: IcebergFacts, defaults: Retention) -> list[SnapshotFact
 
 
 def _number(snapshot: SnapshotFacts, name: str) -> int:
-    value = str(snapshot.summary.get(name, "0"))
-    if not value.isdecimal():
+    number = whole_number(str(snapshot.summary.get(name, "0")))
+    if number is None:
         raise NotKnownError("A snapshot doesn't say how many rows it changed")
-    return int(value)
+    return number
 
 
 def changed_rows(facts: IcebergFacts, made_for: set[str]) -> tuple[int, int]:

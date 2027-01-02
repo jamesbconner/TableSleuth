@@ -13,7 +13,7 @@ from tablesleuth.db.tracked_table import TrackedTable
 
 
 class SpeedTest(Base):
-    """A test that came to an end. It has no rows of the table, only the value it looked for."""
+    """A test that came to an end. It has no rows of the table, only values that the user wrote."""
 
     __tablename__ = "speed_tests"
 
@@ -23,7 +23,8 @@ class SpeedTest(Base):
     )
     before_row: Mapped[int] = mapped_column(ForeignKey(Snapshot.id, ondelete="CASCADE"))
     after_row: Mapped[int] = mapped_column(ForeignKey(Snapshot.id, ondelete="CASCADE"))
-    # One of services/speed/kinds.py, with the column and condition that it was used with.
+    # One of services/speed/kinds.py, with what it was used with: a column and maybe a condition, or
+    # a query.
     kind: Mapped[str] = mapped_column(String(50))
     inputs: Mapped[dict[str, str]] = mapped_column(JSONB)
     # What was measured. See SpeedResults in schemas/speed.py.

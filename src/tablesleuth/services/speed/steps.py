@@ -1,5 +1,6 @@
 """Speed tests, from choosing two versions to keeping the result."""
 
+import asyncio
 from typing import Any, Final
 
 import duckdb
@@ -14,10 +15,10 @@ from tablesleuth.schemas.speed import (
     SpeedRequest,
     SpeedResults,
 )
-from tablesleuth.services import inspection, library, queries, tasks
+from tablesleuth.services import console, inspection, library, queries, tasks
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.queries.subjects import check_length
-from tablesleuth.services.speed.kinds import KINDS
+from tablesleuth.services.speed.kinds import KINDS, OWN_NAME
 from tablesleuth.services.speed.measure import measure
 
 SPEED_TEST: Final = "speed_test"
@@ -31,6 +32,25 @@ class WrongQueryError(Exception):
     """There is no such query. The message is safe to show."""
 
 
+def _check_inputs(request: SpeedRequest) -> None:
+    kind = KINDS.get(request.kind)
+    if kind is None:
+        raise WrongQueryError("There is no such kind of speed test")
+    for wanted, given, name in (
+        (not kind.has_sql, request.column, "column"),
+        (kind.has_condition, request.comparison, "condition"),
+        (kind.has_sql, request.sql, "query"),
+    ):
+        if wanted != (given is not None):
+            raise WrongQueryError(f"This kind of test {'needs a' if wanted else 'has no'} {name}")
+
+
+async def _checked(sql: str) -> str:
+    """Return what of the user's own query may run. It has the same rules as the SQL page."""
+    console.check_enabled()
+    return await asyncio.to_thread(console.check, sql, [OWN_NAME])
+
+
 async def start(
     session: AsyncSession, before: Snapshot, after: Snapshot, request: SpeedRequest
 ) -> BackgroundTask:
@@ -38,19 +58,15 @@ async def start(
 
     Raises:
         NotFoundError: The table no longer has one of them.
-        WrongQueryError: The kind doesn't exist, or its condition is missing or not wanted.
-        TooLongError: The column and value are too long.
+        WrongQueryError: The kind doesn't exist, or something is missing or not wanted for it.
+        TurnedOffError: It is the user's own query, and those are turned off.
+        RefusedError: The user's own query may not run.
+        TooLongError: The column and value, or the query, are too long.
         QueueUnavailableError: It could not be queued.
     """
-    kind = KINDS.get(request.kind)
-    if kind is None:
-        raise WrongQueryError("There is no such kind of speed test")
-    if kind.has_condition != (request.comparison is not None):
-        raise WrongQueryError(
-            "This kind of test needs a condition"
-            if kind.has_condition
-            else "This kind of test has no condition"
-        )
+    _check_inputs(request)
+    if request.sql is not None:
+        await _checked(request.sql)
     for each in (before, after):
         if not each.in_table:
             raise NotFoundError(f"The table no longer has version {each.snapshot_id}")
@@ -95,6 +111,7 @@ async def run_test(
 
     Raises:
         ConnectionFailedError: The table can't be reached or read, or not with this query.
+        TurnedOffError: It is the user's own query, and those are turned off.
         NotFoundError: The table is gone, or no longer has one of the snapshots.
     """
     before, after = await queries.scan_versions_of(sessions, task_id, reporter, "before", "after")
@@ -108,14 +125,21 @@ async def run_test(
         {name: given[name] for name in SpeedInputs.model_fields if name in given}
     )
 
-    def work(opened: duckdb.DuckDBPyConnection, report: queries.Report) -> SpeedResults:
-        return measure(opened, (before, after), kind, inputs, runs, report)
+    asked = inputs
+    if inputs.sql is None:
+        connection = await queries.open_scan(before, cached=False)
+    else:
+        # Again, because this is where it counts.
+        asked = inputs.model_copy(update={"sql": await _checked(inputs.sql)})
+        connection = await queries.open_together([before, after], cached=False)
 
-    results = await queries.work_on(
-        before, work, reporter, "Running the query", SECONDS, cached=False
-    )
-    # Without the value that was looked for, which is from the table.
-    await reporter.log(f"{kind.label}: {inputs.column}, {runs} runs for each version")
+    def work(opened: duckdb.DuckDBPyConnection, report: queries.Report) -> SpeedResults:
+        return measure(opened, (before, after), kind, asked, runs, report)
+
+    results = await queries.work_on(connection, work, reporter, "Running the query", SECONDS)
+    # Without values that the user wrote, which can be from the table.
+    about = f": {inputs.column}" if inputs.column else ""
+    await reporter.log(f"{kind.label}{about}, {runs} runs for each version")
     for each, measured in (("before", results.before), ("after", results.after)):
         await reporter.log(
             f"Version {given[each]}: middle time {measured.median_ms:,.1f} ms, "
