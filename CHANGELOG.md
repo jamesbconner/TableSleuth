@@ -6,36 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.16] - 2027-01-01
 
-### Added
-
-- **Inside a Parquet file:** a drawing of its row groups, indexes and footer where they really are, and of the
-  columns in a row group
-- **Details of a Parquet column:** whether it can have nulls, its definition and repetition levels with what they mean,
-  and where its dictionary, data and indexes start
-- How much smaller compression made each column
-- **Samples:** choose 10, 100 or 1,000 rows, and which columns to read
-
-## [1.0.15] - 2027-01-01
-
-### Added
-
-- **Schema:** the columns of any version, and the field ids of Iceberg tables and of Delta tables with column mapping
-- **Files:** how many there are of each size. A click lists only those
-- **Overview of a Delta table:** the files that only old versions use with their size, how many of them `VACUUM` would
-  delete now, and the commits since the last checkpoint. These are shown also when they are no problem
-
-## [1.0.14] - 2027-01-01
-
-### Added
-
-- Three more **speed tests**: counting the different values of a column, finding its smallest, largest and average value,
-  and your own query. The last one needs the SQL page to be turned on, and has the same rules
-
-### Fixed
-
-- Numbers in a table's metadata that are far too long are treated as unknown everywhere
-
-## [1.0.13] - 2027-01-01
+This also has everything from 1.0.11 to 1.0.15, which were not released.
 
 ### Added
 
@@ -43,22 +14,31 @@ All notable changes to this project will be documented in this file.
   else that its writer recorded, such as the id of the query
 - The deleted rows that a version still stores, with their share of all rows, in the history, in comparisons and in
   speed tests. Iceberg tables only say how many there can be at most, and nothing when they have equality deletes
-
-## [1.0.12] - 2027-01-01
-
-### Changed
-
-- The connections on the **Status** page are grouped by place: AWS, local and REST. Each place starts with what its
-  catalogs rely on, such as the AWS credentials. **Add a table** lists the catalogs in the same order
-- Both say which word is the name of a catalog, and which is its type. Under **Add a table**, the lists of namespaces
-  and tables have headings
-
-## [1.0.11] - 2027-01-01
+- **Schema:** the columns of any version, and the field ids of Iceberg tables and of Delta tables with column mapping
+- **Files:** how many there are of each size. A click lists only those
+- **Overview of a Delta table:** the files that only old versions use with their size, how many of them `VACUUM` would
+  delete now, and the commits since the last checkpoint. These are shown also when they are no problem
+- Three more **speed tests**: counting the different values of a column, finding its smallest, largest and average value,
+  and your own query. The last one needs the SQL page to be turned on, and has the same rules
+- **Samples:** choose 10, 100 or 1,000 rows, and which columns to read
+- **Inside a Parquet file:** a drawing of its row groups, indexes and footer where they really are, and of the
+  columns in a row group
+- **Details of a Parquet column:** whether it can have nulls, its definition and repetition levels with what they mean,
+  and where its dictionary, data and indexes start
+- How much smaller compression made each column of a Parquet file
 
 ### Changed
 
 - The new page **Settings** has the limits for findings, and the download with the database and your settings. The
   limits were a page that the dashboard linked to, and the download was on the Status page
+- The connections on the **Status** page are grouped by place: AWS, local and REST. Each place starts with what its
+  catalogs rely on, such as the AWS credentials. **Add a table** lists the catalogs in the same order
+- Both say which word is the name of a catalog, and which is its type. Under **Add a table**, the lists of namespaces
+  and tables have headings
+
+### Fixed
+
+- Numbers in a table's metadata that are far too long are treated as unknown everywhere
 
 ## [1.0.10] - 2027-01-01
 
