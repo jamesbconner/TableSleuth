@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.21] - 2027-01-02
+
+### Added
+
+- **Findings** about small files, deletes and old snapshots of an Iceberg table in Glue also have the command for
+  Athena, and say how it differs from the one for Spark. The CSV file has it in a column of its own
+
 ## [1.0.20] - 2027-01-02
 
 ### Added

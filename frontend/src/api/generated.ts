@@ -1149,6 +1149,19 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AthenaCommandInfo
+         * @description A command for Amazon Athena.
+         */
+        AthenaCommandInfo: {
+            /** Text */
+            text: string;
+            /**
+             * Note
+             * @description How it differs from the one for Spark
+             */
+            note: string;
+        };
+        /**
          * AwsStatus
          * @description Whether AWS accepts the credentials.
          */
@@ -1852,6 +1865,8 @@ export interface components {
              * @description For Spark. TableSleuth never runs it
              */
             command: string | null;
+            /** @description For Iceberg tables of version 2 in Glue, if Athena has such a command */
+            athena?: components["schemas"]["AthenaCommandInfo"] | null;
         };
         /**
          * FindingInfo

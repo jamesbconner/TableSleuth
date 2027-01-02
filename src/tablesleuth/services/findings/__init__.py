@@ -1,5 +1,6 @@
 """Finds out what is wrong with a table, and keeps track of it."""
 
+from tablesleuth.services.findings.athena import athena_commands
 from tablesleuth.services.findings.changes import count_changes, list_changes
 from tablesleuth.services.findings.dashboard import get_dashboard
 from tablesleuth.services.findings.facts import (
@@ -42,6 +43,7 @@ __all__ = [
     "TableFacts",
     "Unused",
     "Verdict",
+    "athena_commands",
     "commands_for",
     "count_changes",
     "covered",

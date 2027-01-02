@@ -16,6 +16,13 @@ class EvidenceInfo(BaseModel):
     )
 
 
+class AthenaCommandInfo(BaseModel):
+    """A command for Amazon Athena."""
+
+    text: str
+    note: str = Field(description="How it differs from the one for Spark")
+
+
 class FindingContent(BaseModel):
     """What was found, the last time that it was seen."""
 
@@ -25,6 +32,10 @@ class FindingContent(BaseModel):
     why: str
     advice: str
     command: str | None = Field(description="For Spark. TableSleuth never runs it")
+    athena: AthenaCommandInfo | None = Field(
+        default=None,
+        description="For Iceberg tables of version 2 in Glue, if Athena has such a command",
+    )
 
 
 class FindingInfo(BaseModel):

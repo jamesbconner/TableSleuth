@@ -9,6 +9,8 @@ from deltalake import DeltaTable, write_deltalake
 from sqlalchemy import select, update
 
 from tablesleuth.db import Finding, TrackedTable
+from tablesleuth.schemas.tables import CatalogSource
+from tablesleuth.services import findings
 from tablesleuth.services.connections import ConnectionFailedError
 from tablesleuth.services.inspection import steps
 
@@ -78,6 +80,24 @@ async def test_compacting_resolves_findings(tables, inspect, show, name, newer, 
     assert _states(after) == {"deleted_rows": "resolved", "small_files": "resolved"}
     assert all(each["resolved_at"] for each in after["findings"])
     assert {each["id"] for each in after["findings"]} == {each["id"] for each in before["findings"]}
+
+
+async def test_commands_for_athena(tables, inspect, show, monkeypatch):
+    source = CatalogSource(kind="catalog", catalog="glue", namespace=["sales"], table="orders")
+    make = findings.athena_commands
+    monkeypatch.setattr(
+        findings,
+        "athena_commands",
+        # The test tables are in no catalog.
+        lambda _, version, in_glue: make(source, version, in_glue=not in_glue),
+    )
+    _go_back(tables / "iceberg/v2_compacted", ["metadata/v[45].metadata.json"])
+    await inspect("/fixtures/iceberg/v2_compacted")
+    commands = [each["content"]["athena"] for each in (await show())["findings"]]
+    assert [each["text"] for each in commands] == [
+        "OPTIMIZE sales.orders REWRITE DATA USING BIN_PACK"
+    ] * 2
+    assert commands[0]["note"] != commands[1]["note"]
 
 
 async def test_maintaining_an_iceberg_table_resolves_findings(tables, inspect, show):

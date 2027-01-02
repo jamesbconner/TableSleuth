@@ -51,9 +51,11 @@ Checked with 16 test tables: for each pair of versions, the numbers are those of
 
 ## 1.0.21: Commands for Athena
 
-- [ ] Findings about an Iceberg table in Glue show the command for Athena beside the one for Spark, where there is one:
+- [x] Findings about an Iceberg table in Glue show the command for Athena beside the one for Spark, where there is one:
   `OPTIMIZE … REWRITE DATA USING BIN_PACK` and `VACUUM`
-- [ ] They say where the two differ: Athena's `VACUUM` goes by settings of its own, and also deletes unused files
+- [x] They say where the two differ: Athena's `VACUUM` goes by settings of its own, and also deletes unused files
+
+Only for tables of version 2, because Athena works on no others, and only for names that AWS explains how to write.
 
 ## Left out
 
