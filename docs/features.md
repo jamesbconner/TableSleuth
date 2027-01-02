@@ -133,8 +133,9 @@ them with column mapping.
 
 ## Sample
 
-Up to 100 rows of any version, without the deleted ones. They are read only when you ask, and kept for
-an hour. Choose the version at the top, as for **Profile** and **Files**.
+Some rows of any version, without the deleted ones: 10, 100 or 1,000, with all columns or those that you
+choose. Fewer columns mean less to read. With 1,000 rows, at most 50 columns are read at once. They are read only
+when you ask, and kept for an hour. Choose the version at the top, as for **Profile** and **Files**.
 
 ## Profile
 
@@ -192,6 +193,12 @@ or after 15 seconds, and says so. **Folder by folder** shows one level at a time
 A table's files open from its Files page. For a file, the page shows row
 groups and, for each column, its type, limits, nulls, size, compression and encodings. It also shows
 page indexes, bloom filters, and which parts of the file can be skipped when you look for a value.
+
+**Inside the file** draws its parts where they really are: the header, the row groups, the indexes and the
+footer. Point at one to see its size. Click a row group to see its columns drawn the same way.
+
+Each column has **Details**: whether it can have nulls, what its definition and repetition levels mean, and where
+its dictionary, data and indexes start.
 
 ## SQL
 

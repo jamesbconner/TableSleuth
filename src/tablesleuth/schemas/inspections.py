@@ -249,6 +249,7 @@ class ColumnInfo(BaseModel):
         description="Stays the same when it is renamed. Delta only has it with column mapping"
     )
     path: str
+    nested: bool = Field(description="Whether it is a field inside another column")
     type: str
     required: bool
     comment: str | None

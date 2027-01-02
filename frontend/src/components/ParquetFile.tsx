@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type {
   ParquetColumn,
   ParquetFile,
@@ -7,6 +7,8 @@ import type {
   VariantField,
   RowGroup,
 } from '@/api/types'
+import { FileMap } from '@/components/FileMap'
+import { ParquetColumnDetails } from '@/components/ParquetColumnDetails'
 import { Fact } from '@/components/ui/Fact'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
@@ -20,9 +22,9 @@ const TABLE = 'card mt-3 w-full text-sm text-gray-700 dark:text-gray-300'
 const HEAD = 'border-b text-xs text-gray-600 dark:text-gray-400'
 
 /** How much smaller compression made something. */
-function saved(packed: number, unpacked: number): string {
-  if (packed === 0 || unpacked <= packed) return 'not smaller than unpacked'
-  return `${(unpacked / packed).toFixed(1)}× smaller than unpacked`
+function ratio(packed: number, unpacked: number): string {
+  const times = (unpacked / packed).toFixed(1)
+  return packed === 0 || Number(times) <= 1 ? 'not smaller' : `${times}× smaller`
 }
 
 function Facts({ file }: { file: ParquetFile }) {
@@ -33,7 +35,9 @@ function Facts({ file }: { file: ParquetFile }) {
     <dl className="card mt-4 divide-y">
       <Fact name="Size">
         {formatBytes(file.bytes)}
-        {groups.length > 0 && <span className={SMALL}>{saved(packed, unpacked)}</span>}
+        {groups.length > 0 && (
+          <span className={SMALL}>{ratio(packed, unpacked)} than unpacked</span>
+        )}
       </Fact>
       <Fact name="Rows">
         {formatCount(file.rows)} in {formatCount(groups.length)}{' '}
@@ -44,7 +48,8 @@ function Facts({ file }: { file: ParquetFile }) {
       </Fact>
       <Fact name="Written by">{file.written_by ?? 'Unknown'}</Fact>
       <Fact name="Parquet version">{file.format_version}</Fact>
-      <Fact name="Footer">{formatBytes(file.footer_bytes)}</Fact>
+      {/* The drawing has it otherwise. */}
+      {!file.parts && <Fact name="Footer">{formatBytes(file.footer_bytes)}</Fact>}
     </dl>
   )
 }
@@ -149,7 +154,9 @@ interface ColumnRowProps {
 
 function ColumnRow({ column, total, groups }: ColumnRowProps) {
   const indexes = indexesOf(column, groups)
-  return (
+  const [open, setOpen] = useState(false)
+  const details = useId()
+  const row = (
     <tr>
       <th scope="row" className="px-4 py-2.5 text-left align-top font-normal">
         <span className="font-mono text-xs break-all text-gray-900 dark:text-gray-100">
@@ -164,6 +171,16 @@ function ColumnRow({ column, total, groups }: ColumnRowProps) {
         <span className="mt-1 block md:hidden">
           <Limits column={column} />
         </span>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? details : undefined}
+          aria-label={`Details of ${column.path}`}
+          onClick={() => setOpen(!open)}
+          className="mt-0.5 text-xs text-[var(--color-ocean-600)] hover:underline dark:text-[var(--color-ocean-300)]"
+        >
+          {open ? 'Hide details' : 'Details'}
+        </button>
       </th>
       <td className="hidden px-4 py-2.5 align-top md:table-cell">
         <Limits column={column} />
@@ -174,12 +191,26 @@ function ColumnRow({ column, total, groups }: ColumnRowProps) {
         <span className={SMALL}>
           {total > 0 ? `${((column.bytes / total) * 100).toFixed(1)}%` : ''}
         </span>
+        {column.bytes > 0 && (
+          <span className={SMALL}>{ratio(column.bytes, column.unpacked_bytes)}</span>
+        )}
       </td>
       <td className="hidden px-4 py-2.5 align-top text-xs lg:table-cell">
         {column.compression.join(', ')}
         <span className={SMALL}>{column.encodings.join(', ')}</span>
       </td>
     </tr>
+  )
+  if (!open) return row
+  return (
+    <>
+      {row}
+      <tr id={details}>
+        <td colSpan={5} className="bg-gray-50 px-4 py-3 dark:bg-gray-950">
+          <ParquetColumnDetails column={column} />
+        </td>
+      </tr>
+    </>
   )
 }
 
@@ -319,6 +350,7 @@ export function FileDetails(props: Props) {
   return (
     <>
       <Facts file={file} />
+      {file.parts && file.bytes > 0 && <FileMap {...props} parts={file.parts} />}
       {file.row_groups.length > 0 && <RowGroups groups={file.row_groups} />}
       <Columns {...props} />
       {file.variants.length > 0 && <Variants variants={file.variants} />}

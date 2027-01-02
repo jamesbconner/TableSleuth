@@ -52,6 +52,7 @@ async def test_iceberg_changes_name_the_first_snapshot_that_has_them(tables, ins
         [("added", "note", None, "string")],
         [],
     ]
+    assert [each["nested"] for each in found["columns"]] == [False, False, True, True, False, True]
     assert [(each["path"], each["type"]) for each in found["columns"]] == [
         ("id", "long"),
         ("address", "struct"),

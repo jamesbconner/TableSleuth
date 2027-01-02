@@ -511,7 +511,7 @@ export interface paths {
         put?: never;
         /**
          * Sample Table
-         * @description Read up to 100 rows of a snapshot in the background, after its deletes.
+         * @description Read some rows of a snapshot in the background, after its deletes.
          */
         post: operations["sample_table_api_tables__table_id__snapshots__snapshot_id__sample_post"];
         delete?: never;
@@ -531,7 +531,7 @@ export interface paths {
         put?: never;
         /**
          * Sample File
-         * @description Read the first 100 rows of a Parquet file in the background, as they are stored.
+         * @description Read the first rows of a Parquet file in the background, as they are stored.
          */
         post: operations["sample_file_api_parquet_sample_post"];
         delete?: never;
@@ -1257,6 +1257,11 @@ export interface components {
             id: number | null;
             /** Path */
             path: string;
+            /**
+             * Nested
+             * @description Whether it is a field inside another column
+             */
+            nested: boolean;
             /** Type */
             type: string;
             /** Required */
@@ -1265,6 +1270,33 @@ export interface components {
             comment: string | null;
             /** Default */
             default: string | null;
+        };
+        /**
+         * ColumnPlaces
+         * @description Where the parts of a column start in the file. Empty for those that it doesn't have.
+         */
+        ColumnPlaces: {
+            /**
+             * Start
+             * @description Of the column. Its size says where it ends
+             */
+            start: number;
+            /** Dictionary */
+            dictionary: number | null;
+            /** Data */
+            data: number | null;
+            /** Bloom Filter */
+            bloom_filter: number | null;
+            /**
+             * Column Index
+             * @description The values of each page
+             */
+            column_index: number | null;
+            /**
+             * Offset Index
+             * @description Where each page is
+             */
+            offset_index: number | null;
         };
         /**
          * ColumnProfile
@@ -1376,7 +1408,7 @@ export interface components {
         ConsoleResult: {
             /**
              * Columns
-             * @description The first 500
+             * @description The first 500, or fewer when there are many rows
              */
             columns: components["schemas"]["SampleColumn"][];
             /**
@@ -1610,6 +1642,30 @@ export interface components {
              * @description Its size. A deletion vector can be a part of a larger file
              */
             bytes: number;
+        };
+        /**
+         * FilePart
+         * @description A part of a file, with everything of one kind that is side by side.
+         */
+        FilePart: {
+            /**
+             * Kind
+             * @description other: something that the footer doesn't mention
+             * @enum {string}
+             */
+            kind: "header" | "row group" | "bloom filters" | "page indexes" | "footer" | "other";
+            /**
+             * Start
+             * @description The place of its first byte. The file starts at 0
+             */
+            start: number;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Row Group
+             * @description Which row group it is, starting at 0
+             */
+            row_group: number | null;
         };
         /**
          * FilesOfSnapshot
@@ -2016,6 +2072,16 @@ export interface components {
             /** Physical Type */
             physical_type: string;
             /**
+             * Definition Level
+             * @description The largest: how many parts of its path can be null or repeat
+             */
+            definition_level: number;
+            /**
+             * Repetition Level
+             * @description The largest: how many parts of its path repeat
+             */
+            repetition_level: number;
+            /**
              * Values
              * @description Nulls included. A list has one for each element
              */
@@ -2052,6 +2118,8 @@ export interface components {
             bloom_filter: number;
             /** @description Only for geometry and geography */
             shapes: components["schemas"]["ParquetShapes"] | null;
+            /** @description Only for a single row group, and when they can be told */
+            places: components["schemas"]["ColumnPlaces"] | null;
         };
         /**
          * ParquetFile
@@ -2082,6 +2150,11 @@ export interface components {
             names: string[];
             /** Row Groups */
             row_groups: components["schemas"]["RowGroup"][];
+            /**
+             * Parts
+             * @description All of the file, in order. Empty when the places can't be told
+             */
+            parts: components["schemas"]["FilePart"][] | null;
             /**
              * Columns
              * @description Of one row group, if that was asked for
@@ -2411,12 +2484,12 @@ export interface components {
         };
         /**
          * Sample
-         * @description Up to 100 rows. Every value is text, so that no number loses digits.
+         * @description Some rows. Every value is text, so that no number loses digits.
          */
         Sample: {
             /**
              * Columns
-             * @description The first 500
+             * @description The first 500, or fewer when there are many rows
              */
             columns: components["schemas"]["SampleColumn"][];
             /**
@@ -2452,6 +2525,22 @@ export interface components {
              * @description False for types whose values are left out
              */
             can_show: boolean;
+        };
+        /**
+         * SampleRequest
+         * @description What to read.
+         */
+        SampleRequest: {
+            /**
+             * Rows
+             * @default 100
+             */
+            rows: number;
+            /**
+             * Columns
+             * @description Names of whole columns. All, if left out
+             */
+            columns?: string[] | null;
         };
         /**
          * SchemaChange
@@ -4288,7 +4377,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
@@ -4322,7 +4415,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SampleRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

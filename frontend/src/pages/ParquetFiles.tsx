@@ -64,7 +64,7 @@ function Content() {
           <FileDetails file={found} group={group} onChooseGroup={chooseGroup} />
           {found.rows > 0 && <FileSkipping key={`skip ${path}`} file={found} owner={owner} />}
           <FileProfile key={`profile ${path}`} file={found} owner={owner} />
-          <FileSample key={path} path={path} owner={owner} />
+          <FileSample key={path} file={found} owner={owner} />
         </>
       )
   }

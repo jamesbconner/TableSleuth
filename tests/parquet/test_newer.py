@@ -1,6 +1,7 @@
 """Checks indexes, shapes and variants, with files that DuckDB and PyArrow write."""
 
 import io
+from tempfile import TemporaryDirectory
 
 import duckdb
 import pyarrow as pa
@@ -11,7 +12,9 @@ from tablesleuth.services.parquet.footer import describe, read_footer
 
 
 def _describe(data, group=None):
-    return describe(read_footer(pa.BufferReader(data), len(data)), group)
+    with TemporaryDirectory() as folder:
+        footer = read_footer(pa.BufferReader(data), len(data))
+        return describe(footer, len(data), group, folder)
 
 
 @pytest.fixture

@@ -4,6 +4,7 @@ from tablesleuth.services.queries.duck import Scan, quote_name, run, shorten, wr
 from tablesleuth.services.queries.subjects import (
     Report,
     TooLongError,
+    check_length,
     open_scan,
     open_together,
     scan_file_of,
@@ -22,6 +23,7 @@ __all__ = [
     "Report",
     "Scan",
     "TooLongError",
+    "check_length",
     "check_value",
     "is_simple",
     "open_scan",

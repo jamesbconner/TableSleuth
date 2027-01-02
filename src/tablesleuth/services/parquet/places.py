@@ -22,7 +22,7 @@ def _file(filesystem: FileSystem, info: FileInfo, path: str, group: int | None) 
     try:
         with filesystem.open_input_file(info.path) as file:
             footer = read_footer(file, info.size)
-        found = describe_safely(footer, group)
+        found = describe_safely(footer, info.size, group)
     except UnreadableError as exc:
         raise ConnectionFailedError(str(exc)) from None
     if group is not None and group >= len(found.row_groups):
@@ -37,6 +37,7 @@ def _file(filesystem: FileSystem, info: FileInfo, path: str, group: int | None) 
         footer_bytes=len(footer),
         names=found.names,
         row_groups=found.row_groups,
+        parts=found.parts,
         columns=found.columns,
         variants=found.variants,
     )
