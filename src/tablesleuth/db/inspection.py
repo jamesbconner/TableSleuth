@@ -5,7 +5,7 @@ under the same name, which starts a new history.
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import (
     BigInteger,
@@ -47,6 +47,10 @@ class Inspection(Base):
     new_snapshots: Mapped[int]
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+# Digits of the largest number that the database holds.
+_LONGEST_TOTAL: Final = 19
 
 
 class Snapshot(Base):
@@ -97,7 +101,10 @@ class Snapshot(Base):
         if self.summary.get("total-equality-deletes") != "0":
             return None
         positions = str(self.summary.get("total-position-deletes", ""))
-        return min(int(positions), self.stored_rows) if positions.isdecimal() else None
+        # A longer number can't be true, and Python refuses to read one that is far too long.
+        if not positions.isdecimal() or len(positions) > _LONGEST_TOTAL:
+            return None
+        return min(int(positions), self.stored_rows)
 
 
 class SchemaVersion(Base):

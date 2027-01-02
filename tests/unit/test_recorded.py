@@ -20,6 +20,8 @@ POSITIONS = {"total-position-deletes": "30", "total-equality-deletes": "0"}
         (100, None, {"total-position-deletes": "30"}, None),
         (100, None, {"total-equality-deletes": "0"}, None),
         (100, None, POSITIONS | {"total-position-deletes": "-1"}, None),
+        # Python refuses to read a number as long as this one.
+        (100, None, POSITIONS | {"total-position-deletes": "9" * 5000}, None),
         (None, None, POSITIONS, None),
     ],
 )
