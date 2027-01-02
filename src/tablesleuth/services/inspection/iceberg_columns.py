@@ -1,6 +1,7 @@
 """Reads what an Iceberg manifest says about the columns of each data file."""
 
 import struct
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -66,7 +67,16 @@ class Columns:
 
     leaves: list[_Leaf]
     searched: list[_Leaf]
-    left_out: int
+
+
+@dataclass(frozen=True)
+class ManifestColumns:
+    """What one manifest says about some columns."""
+
+    # One row for each data file.
+    files: pa.Table
+    # The size of each column in all its files, unless it is missing for one.
+    sizes: dict[int, int]
 
 
 def _leaves(fields: Iterable[NestedField], prefix: str, *, in_list: bool) -> Iterator[_Leaf]:
@@ -90,14 +100,18 @@ def _inside(number: int, kind: IcebergType, path: str, *, in_list: bool) -> Iter
 
 
 def choose_columns(schema: Schema, manifests: Sequence[ManifestFile]) -> Columns:
-    """Return the columns to read, as many as the number of files allows."""
+    """Return the columns to read, as many as the number of files allows.
+
+    Manifests needn't say how many files they have, so ``join_columns`` counts them again.
+    """
     leaves = list(_leaves(schema.fields, "", in_list=False))
-    can = [leaf for leaf in leaves if leaf.type]
-    files = sum(
-        (each.added_files_count or 0) + (each.existing_files_count or 0) for each in manifests
-    )
-    searched = can[: MOST_VALUES // max(files, 1)]
-    return Columns(leaves, searched, len(can) - len(searched))
+    counts = ((each.added_files_count, each.existing_files_count) for each in manifests)
+    files = sum((added or 0) + (kept or 0) for added, kept in counts)
+    return Columns(leaves, _as_many([leaf for leaf in leaves if leaf.type], files))
+
+
+def _as_many(columns: list[_Leaf], files: int) -> list[_Leaf]:
+    return columns[: MOST_VALUES // max(files, 1)]
 
 
 def _number(code: str) -> Callable[[bytes], Any]:
@@ -158,21 +172,28 @@ def _partition_places(table: Table, spec_id: int, number: int) -> list[int]:
     ]
 
 
+def _total_sizes(files: Sequence[DataFile]) -> dict[int, int]:
+    """Return the size of each column whose size is known for every file."""
+    sizes: Counter[int] = Counter()
+    known: Counter[int] = Counter()
+    for file in files:
+        sizes.update(file.column_sizes or {})
+        known.update((file.column_sizes or {}).keys())
+    return {number: size for number, size in sizes.items() if known[number] == len(files)}
+
+
 def read_columns(
     table: Table, manifest: ManifestFile, files: Sequence[DataFile], columns: Columns
-) -> pa.Table:
-    """Return what a manifest says about some columns, with one row for each data file."""
+) -> ManifestColumns:
+    """Return what a manifest says about some columns."""
     data = [file for file in files if file.content == DataFileContent.DATA]
-    sizes = [file.column_sizes or {} for file in data]
     found: dict[str, pa.Array] = {
         "size": pa.array([file.file_size_in_bytes for file in data], pa.int64()),
         "spec": pa.array([manifest.partition_spec_id] * len(data), pa.int32()),
     }
-    for leaf in columns.leaves:
-        found[f"{leaf.id} bytes"] = pa.array([each.get(leaf.id) for each in sizes], pa.int64())
     lows = [file.lower_bounds or {} for file in data]
     highs = [file.upper_bounds or {} for file in data]
-    for leaf in columns.searched:
+    for leaf in _as_many(columns.searched, len(data)):
         found[f"{leaf.id} low"] = _limits(leaf, lows)
         found[f"{leaf.id} high"] = _limits(leaf, highs)
         empty = [_is_empty(file, leaf.id) for file in data]
@@ -180,25 +201,36 @@ def read_columns(
         places = _partition_places(table, manifest.partition_spec_id, leaf.id)
         parts = [repr([file.partition[place] for place in places]) for file in data]
         found[f"{leaf.id} part"] = pa.array(parts if places else [None] * len(data), pa.string())
-    return pa.table(found)
+    return ManifestColumns(pa.table(found), _total_sizes(data))
 
 
-def join_columns(
-    found: Sequence[pa.Table], columns: Columns
-) -> tuple[list[ColumnFiles], list[int], list[int]]:
-    """Put together what every manifest says.
+@dataclass(frozen=True)
+class JoinedColumns:
+    """What all manifests of a snapshot say about its columns."""
 
-    Returns:
-        The columns, the size of each file, and the way of partitioning that it was written with.
-    """
-    files = pa.concat_tables(found)
-    searched = {leaf.id for leaf in columns.searched}
+    columns: list[ColumnFiles]
+    # Of each data file: its size, and the way of partitioning that it was written with.
+    sizes: list[int]
+    specs: list[int]
+    # Columns that were too many to look at.
+    left_out: int
+
+
+def join_columns(found: Sequence[ManifestColumns], columns: Columns) -> JoinedColumns:
+    """Put together what every manifest says."""
+    searched = _as_many(columns.searched, sum(each.files.num_rows for each in found))
+    # No manifest has more files than all together, so each was read for at least these columns.
+    kinds = ("low", "high", "empty", "part")
+    names = ["size", "spec", *(f"{leaf.id} {kind}" for leaf in searched for kind in kinds)]
+    files = pa.concat_tables([each.files.select(names) for each in found])
+    # Those without data files have nothing to add, and say nothing about sizes either.
+    sizes = [each.sizes for each in found if each.files.num_rows]
 
     def describe(leaf: _Leaf) -> ColumnFiles:
-        size = files[f"{leaf.id} bytes"]
+        known = [each[leaf.id] for each in sizes if leaf.id in each]
         # A sum without some files would be too small.
-        total = pc.sum(size).as_py() if size.null_count == 0 else None
-        if leaf.id not in searched:
+        total = sum(known) if len(known) == len(sizes) else None
+        if leaf not in searched:
             return ColumnFiles(leaf.id, leaf.path, total)
         return ColumnFiles(
             id=leaf.id,
@@ -210,5 +242,9 @@ def join_columns(
             parts=files[f"{leaf.id} part"].to_pylist(),
         )
 
-    described = [describe(leaf) for leaf in columns.leaves]
-    return described, files["size"].to_pylist(), files["spec"].to_pylist()
+    return JoinedColumns(
+        columns=[describe(leaf) for leaf in columns.leaves],
+        sizes=files["size"].to_pylist(),
+        specs=files["spec"].to_pylist(),
+        left_out=sum(leaf.type is not None for leaf in columns.leaves) - len(searched),
+    )

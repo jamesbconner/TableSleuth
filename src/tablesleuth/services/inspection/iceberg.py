@@ -4,7 +4,6 @@ from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
-import pyarrow as pa
 from pyiceberg.avro.file import AvroFile
 from pyiceberg.manifest import (
     DATA_FILE_TYPE,
@@ -39,7 +38,7 @@ from tablesleuth.services.inspection.facts import (
     Totals,
     without_secrets,
 )
-from tablesleuth.services.inspection.iceberg_columns import Columns
+from tablesleuth.services.inspection.iceberg_columns import Columns, ManifestColumns
 from tablesleuth.services.tables import summary_total
 
 _V3_FIELDS: Final = [field.name for field in DATA_FILE_TYPE[3].fields]
@@ -218,7 +217,7 @@ def choose_columns(table: Table, snapshot_id: str, manifests: Sequence[ManifestF
 
 def read_manifest(
     table: Table, manifest: ManifestFile, columns: Columns
-) -> tuple[list[dict[str, Any]], pa.Table]:
+) -> tuple[list[dict[str, Any]], ManifestColumns]:
     """Return the live files that one manifest lists, and what it says about some columns.
 
     The files are rows of ``facts.FILES``.
@@ -249,8 +248,9 @@ def read_manifest(
     return rows, iceberg_columns.read_columns(table, manifest, files, columns)
 
 
-def find_column_searches(found: Sequence[pa.Table], columns: Columns) -> ColumnSearches:
+def find_column_searches(found: Sequence[ManifestColumns], columns: Columns) -> ColumnSearches:
     """Say what searches have to open, from what every manifest says."""
     if not found:
         return ColumnSearches(0, 0, [])
-    return find_searches(*iceberg_columns.join_columns(found, columns), columns.left_out)
+    every = iceberg_columns.join_columns(found, columns)
+    return find_searches(every.columns, every.sizes, every.specs, every.left_out)

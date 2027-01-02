@@ -253,7 +253,7 @@ def _read(kind, *limits, **more):
     columns = iceberg_columns.choose_columns(schema, [_Manifest()])
     files = [_file(lower_bounds={1: each}, upper_bounds={1: each}, **more) for each in limits]
     found = iceberg_columns.read_columns(_Table(), _Manifest(), files, columns)
-    [column], _, _ = iceberg_columns.join_columns([found], columns)
+    [column] = iceberg_columns.join_columns([found], columns).columns
     return None if column.low is None else column.low.to_pylist()
 
 
@@ -281,8 +281,33 @@ def test_nothing_to_find_in_a_file():
         _file(content=DataFileContent.POSITION_DELETES),
     ]
     found = iceberg_columns.read_columns(_Table(), _Manifest(), files, columns)
-    [column], sizes, _ = iceberg_columns.join_columns([found], columns)
+    every = iceberg_columns.join_columns([found], columns)
+    [column], sizes = every.columns, every.sizes
     assert column.path == "s.a"
     assert column.empty == [True, False, True, False, True]
     assert len(sizes) == 5
     assert column_searches.find_searches([column], sizes, [0] * 5, 0).columns[0].files == 2
+
+
+def test_the_limit_goes_by_the_files_that_there_are(monkeypatch):
+    """Manifests of format v1 needn't say how many files they have."""
+    monkeypatch.setattr(iceberg_columns, "MOST_VALUES", 9)
+    schema = Schema(*(NestedField(number, f"c{number}", LongType()) for number in range(1, 7)))
+    manifest = _Manifest()
+    manifest.added_files_count = None
+    columns = iceberg_columns.choose_columns(schema, [manifest] * 3)
+    assert len(columns.searched) == 6
+    sizes = {1: 5, 6: 7}
+    some, most = [_file(column_sizes=sizes)], [_file(column_sizes=sizes)] * 3
+    deletes = [_file(content=DataFileContent.POSITION_DELETES)]
+    found = [
+        iceberg_columns.read_columns(_Table(), manifest, each, columns)
+        for each in (some, most, deletes)
+    ]
+    # One manifest alone is never read for more than the limit.
+    assert [each.files.num_columns for each in found] == [2 + 4 * 6, 2 + 4 * 3, 2 + 4 * 6]
+    every = iceberg_columns.join_columns(found, columns)
+    assert [each.low is not None for each in every.columns] == [True, True, *[False] * 4]
+    assert (len(every.sizes), every.left_out) == (4, 4)
+    # Sizes are known for those that were left out too, unless a file doesn't say.
+    assert [each.bytes for each in every.columns] == [20, None, None, None, None, 28]
