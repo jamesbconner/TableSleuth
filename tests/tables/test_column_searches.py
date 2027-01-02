@@ -1,6 +1,7 @@
 """Checks how many files a search for one value has to open."""
 
 import json
+import random
 import struct
 from decimal import Decimal
 from pathlib import Path
@@ -9,8 +10,6 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from deltalake import DeltaTable
-from hypothesis import given
-from hypothesis import strategies as st
 from pyiceberg.expressions import EqualTo
 from pyiceberg.manifest import DataFile, DataFileContent, FileFormat
 from pyiceberg.partitioning import PartitionSpec
@@ -60,21 +59,20 @@ def _search(low, high, **more):
     return found
 
 
-@given(
-    st.lists(
-        st.tuples(
-            st.one_of(st.none(), st.integers(0, 12)),
-            st.integers(0, 5),
-            st.sampled_from([None, "x", "y"]),
-            st.integers(0, 1),
-            st.integers(1, 9),
-        ),
-        min_size=1,
-        max_size=12,
-    )
-)
-def test_every_file_that_can_have_the_value_counts(files):
+@pytest.mark.parametrize("seed", range(300))
+def test_every_file_that_can_have_the_value_counts(seed):
     """Compare with looking at each pair of files."""
+    pick = random.Random(seed)
+    files = [
+        (
+            pick.choice([None, *range(13)]),
+            pick.randint(0, 5),
+            pick.choice([None, "x", "y"]),
+            pick.randint(0, 1),
+            pick.randint(1, 9),
+        )
+        for _ in range(pick.randint(1, 12))
+    ]
     low = [start for start, *_ in files]
     high = [None if start is None else start + more for start, more, *_ in files]
     parts, specs, sizes = ([each[place] for each in files] for place in (2, 3, 4))
