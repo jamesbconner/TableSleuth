@@ -43,7 +43,7 @@ PyPI and on the [`release/0.6`](https://github.com/jamesbconner/TableSleuth/tree
 You need Docker with Compose. The repository comes with small test tables, so you can look around
 without a table or an AWS account of your own.
 
-    git clone --branch v1.0.10 https://github.com/jamesbconner/TableSleuth.git
+    git clone --branch v1.0.16 https://github.com/jamesbconner/TableSleuth.git
     cd TableSleuth
     cp .env.example .env
 

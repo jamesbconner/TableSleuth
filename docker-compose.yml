@@ -9,7 +9,7 @@ name: tablesleuth
 
 x-backend: &backend
   build: .
-  image: ghcr.io/jamesbconner/tablesleuth-backend:${TABLESLEUTH_VERSION:-1.0.10}
+  image: ghcr.io/jamesbconner/tablesleuth-backend:${TABLESLEUTH_VERSION:-1.0.16}
   restart: unless-stopped
   # They need nothing but the network and a place for temporary files.
   read_only: true
@@ -127,7 +127,7 @@ services:
 
   frontend:
     build: ./frontend
-    image: ghcr.io/jamesbconner/tablesleuth-frontend:${TABLESLEUTH_VERSION:-1.0.10}
+    image: ghcr.io/jamesbconner/tablesleuth-frontend:${TABLESLEUTH_VERSION:-1.0.16}
     restart: unless-stopped
     # nginx starts as root, to open port 80 and then hand over to its own user.
     cap_drop: [ALL]
