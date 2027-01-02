@@ -148,11 +148,6 @@ function Header({ tables }: { tables: number | undefined }) {
       <div className="flex items-center justify-between gap-4">
         <PageHeading title="Dashboard">Dashboard</PageHeading>
         {tables === 0 && <ButtonLink to="/tables/add">Add a table</ButtonLink>}
-        {!!tables && (
-          <TextLink to="/limits" className="text-sm">
-            Change the limits
-          </TextLink>
-        )}
       </div>
       {tables === 0 && (
         <p className={`mt-1 ${NOTE}`}>

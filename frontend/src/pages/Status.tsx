@@ -1,5 +1,4 @@
 import { Connections } from '@/components/Connections'
-import { DownloadBackup } from '@/components/DownloadBackup'
 import { StatusRow } from '@/components/StatusRow'
 import { useSystemStatus } from '@/hooks/useSystemStatus'
 import { PageHeading } from '@/components/ui/PageHeading'
@@ -33,7 +32,6 @@ export default function Status() {
         These are checked again every 10 seconds.
       </p>
       {data && !error && <Connections />}
-      {services.some(({ name, ok }) => name === 'database' && ok) && <DownloadBackup />}
     </>
   )
 }

@@ -4,10 +4,9 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { Dashboard as DashboardData, Limit, RecentChanges, Task } from '@/api/types'
+import type { Dashboard as DashboardData, RecentChanges, Task } from '@/api/types'
 import Dashboard from '@/pages/Dashboard'
 import Findings from '@/pages/Findings'
-import Limits from '@/pages/Limits'
 
 const updates = vi.hoisted(() => ({ changed: () => {} }))
 vi.mock('@/api/taskUpdates', () => ({
@@ -41,27 +40,6 @@ const TASK: Task = {
   completed_at: null,
 }
 
-const LIMITS: Limit[] = [
-  {
-    name: 'small_file_bytes',
-    rule: 'Many small files',
-    label: 'A file is small below',
-    unit: 'bytes',
-    levels: [],
-    values: [32_000_000],
-    defaults: [32_000_000],
-  },
-  {
-    name: 'deleted_part',
-    rule: 'Deleted rows',
-    label: 'Deleted part',
-    unit: 'percent',
-    levels: ['medium', 'high'],
-    values: [0.07, 0.29],
-    defaults: [0.1, 0.3],
-  },
-]
-
 let dashboard: DashboardData
 let tasks: Task[]
 let changes: RecentChanges
@@ -76,7 +54,6 @@ const server = setupServer(
   http.get('/api/aws', () => HttpResponse.json({ state: 'ok', error: null })),
   http.get('/api/local-folders', () => HttpResponse.json({ state: 'not_set_up', error: null })),
   http.get('/api/catalogs', () => HttpResponse.json([])),
-  http.get('/api/limits', () => HttpResponse.json(LIMITS)),
 )
 
 beforeAll(() => server.listen())
@@ -95,7 +72,6 @@ function open(path: string) {
     [
       { path: '/', element: <Dashboard /> },
       { path: '/findings', element: <Findings /> },
-      { path: '/limits', element: <Limits /> },
     ],
     { initialEntries: [path] },
   )
@@ -256,9 +232,11 @@ test('the findings of all tables are shown by table, and loaded when one is open
     not_checked: [{ table_id: 2, table_name: 'sales.returns', reason: 'Access denied' }],
   }
   open('/findings')
-  expect(
-    await screen.findByText('62 open findings in 2 tables, the worst first.'),
-  ).toBeInTheDocument()
+  expect(await screen.findByText(/^62 open findings in 2 tables, the worst/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Change the limits' })).toHaveAttribute(
+    'href',
+    '/settings',
+  )
   expect(screen.getByText(/^1 table was not checked/)).toBeInTheDocument()
   const names = screen.getAllByRole('heading', { level: 2 })
   expect(names.map((name) => name.textContent)).toEqual(['sales.items', 'sales.orders'])
@@ -280,7 +258,7 @@ test('the findings of all tables are shown by table, and loaded when one is open
 test('the page of findings says so when there are none', async () => {
   dashboard = { ...EMPTY, tables: 1 }
   open('/findings')
-  expect(await screen.findByText('None in the tables that were checked.')).toBeInTheDocument()
+  expect(await screen.findByText(/^None in the tables that were checked\./)).toBeInTheDocument()
 })
 
 test('shows running tasks, and loads the findings again when one ends', async () => {
@@ -301,44 +279,4 @@ test('says so when the dashboard cannot be loaded', async () => {
   server.use(http.get('/api/dashboard', () => new HttpResponse(null, { status: 500 })))
   open('/')
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')
-})
-
-test('limits are shown in units that people use, and saved in those of the API', async () => {
-  let sent: unknown
-  server.use(
-    http.put('/api/limits', async ({ request }) => {
-      sent = await request.json()
-      return HttpResponse.json(LIMITS)
-    }),
-  )
-  open('/limits')
-  const size = await screen.findByRole('spinbutton', { name: 'A file is small below' })
-  expect(size).toHaveValue(32)
-  expect(screen.getByRole('spinbutton', { name: 'Medium' })).toHaveValue(7)
-  expect(screen.getByRole('spinbutton', { name: 'High' })).toHaveValue(29)
-
-  fireEvent.change(size, { target: { value: '16' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save the limits' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
-  // Exactly 0.07 and 0.29, not 0.07000000000000001.
-  expect(sent).toEqual({ limits: { small_file_bytes: [16_000_000], deleted_part: [0.07, 0.29] } })
-
-  fireEvent.click(screen.getByRole('button', { name: 'Fill in the defaults' }))
-  expect(size).toHaveValue(32)
-  expect(screen.getByRole('spinbutton', { name: 'Medium' })).toHaveValue(10)
-  expect(screen.queryByRole('status')).not.toBeInTheDocument()
-})
-
-test('keeps what was typed when limits are refused', async () => {
-  server.use(
-    http.put('/api/limits', () =>
-      HttpResponse.json({ detail: 'Deleted part: too low' }, { status: 422 }),
-    ),
-  )
-  open('/limits')
-  const medium = await screen.findByRole('spinbutton', { name: 'Medium' })
-  fireEvent.change(medium, { target: { value: '50' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save the limits' }))
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('too low'))
-  expect(medium).toHaveValue(50)
 })

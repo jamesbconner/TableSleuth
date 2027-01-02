@@ -30,7 +30,6 @@ test(
     expect(await screen.findByText('Not reachable')).toBeInTheDocument()
     expect(screen.getByText(/The API did not answer \(502/)).toBeInTheDocument()
     expect(screen.queryByText('Database')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Download' })).not.toBeInTheDocument()
 
     server.use(
       http.get('/api/aws', () => HttpResponse.json({ state: 'not_set_up', error: null })),
@@ -52,8 +51,6 @@ test(
     expect(row('Database').getByText('Connected')).toBeInTheDocument()
     expect(row('Background worker').getByText('No worker answered')).toBeInTheDocument()
     expect(screen.getByText(/Version 1\.0\.0/)).toBeInTheDocument()
-    const download = screen.getByRole('link', { name: 'Download' })
-    expect(download).toHaveAttribute('href', '/api/backup')
     expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
   },
 )

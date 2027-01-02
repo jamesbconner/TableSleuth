@@ -243,7 +243,7 @@ export function Findings({ table, inspecting }: { table: LibraryTable; inspectin
         {open.length === 0 && (incomplete ? 'Nothing else was found. ' : 'No open findings. ')}
         Checked {new Date(data.checked_at).toLocaleString()}. TableSleuth never changes a table, so
         you run the commands yourself. They name it as TableSleuth knows it, which can differ from
-        its name in your Spark. <TextLink to="/limits">Change the limits</TextLink>
+        its name in your Spark. <TextLink to="/settings">Change the limits</TextLink>
       </p>
       {data.findings.length > 0 && (
         <SaveCsv

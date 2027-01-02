@@ -4,7 +4,10 @@ import { ButtonLink } from '@/components/ui/Button'
 export function DownloadBackup() {
   return (
     <section className="mt-8" aria-labelledby="backup">
-      <h2 id="backup" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+      <h2
+        id="backup"
+        className="scroll-mt-20 text-lg font-semibold text-gray-900 dark:text-gray-100"
+      >
         Backup
       </h2>
       <div className="card mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">

@@ -195,7 +195,7 @@ def _is_backup(file: Path) -> bool:
 
 @contextmanager
 def _dump_in(file: Path) -> Iterator[Path]:
-    """Return a backup's copy of the database, which is inside a file from the Status page."""
+    """Return a backup's copy of the database, which is inside a file from the Settings page."""
     if not zipfile.is_zipfile(file):
         yield file
         return
@@ -223,7 +223,7 @@ def backup() -> None:
 @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--yes", is_flag=True, help="Don't ask.")
 def restore(file: Path, yes: bool) -> None:
-    """Replace the application's database by one from a backup, or from the Status page's download.
+    """Replace the application's database by one from a backup or the Settings page's download.
 
     Only use files that you made yourself. One from somebody else can run code in the database.
 
