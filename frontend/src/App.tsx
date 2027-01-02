@@ -10,7 +10,7 @@ import { ThemeProvider } from '@/stores/theme'
 // Loaded per route, so each page ships in its own chunk.
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Findings = lazy(() => import('@/pages/Findings'))
-const Limits = lazy(() => import('@/pages/Limits'))
+const Settings = lazy(() => import('@/pages/Settings'))
 const Status = lazy(() => import('@/pages/Status'))
 const Tables = lazy(() => import('@/pages/Tables'))
 const AddTable = lazy(() => import('@/pages/AddTable'))
@@ -41,7 +41,6 @@ export default function App() {
               >
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/findings" element={<Findings />} />
-                <Route path="/limits" element={<Limits />} />
                 <Route path="/tables" element={<Tables />} />
                 <Route path="/tables/add" element={<AddTable />} />
                 <Route path="/tables/:id/:section?" element={<TableDetail />} />
@@ -49,6 +48,7 @@ export default function App() {
                 <Route path="/sql" element={<Sql />} />
                 <Route path="/tasks" element={<Tasks />} />
                 <Route path="/status" element={<Status />} />
+                <Route path="/settings" element={<Settings />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

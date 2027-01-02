@@ -2,10 +2,8 @@ import { useId, useState, type FormEvent } from 'react'
 import type { Limit } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { TextLink } from '@/components/ui/TextLink'
 import { useLimits, useSaveLimits } from '@/hooks/useLimits'
 import { formatCount } from '@/utils/format'
-import { PageHeading } from '@/components/ui/PageHeading'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
 const UNITS: Record<Limit['unit'], { label: string; size: number }> = {
@@ -109,7 +107,7 @@ function LimitsForm({ limits }: { limits: Limit[] }) {
     <form onSubmit={submit}>
       {rules.map((rule) => (
         <section key={rule} className="mt-6" aria-label={rule}>
-          <h2 className="text-sm font-medium text-gray-900 dark:text-gray-100">{rule}</h2>
+          <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">{rule}</h3>
           <div className="card mt-2 divide-y">
             {limits
               .filter((each) => each.rule === rule)
@@ -149,14 +147,14 @@ function LimitsForm({ limits }: { limits: Limit[] }) {
   )
 }
 
-export default function Limits() {
+/** How bad something has to be before it counts as a finding. */
+export function Limits() {
   const { data: limits, error } = useLimits()
   return (
-    <>
-      <p className="mb-3 text-sm">
-        <TextLink to="/">Dashboard</TextLink>
-      </p>
-      <PageHeading title="Limits">Limits</PageHeading>
+    <section className="mt-6" aria-labelledby="limits">
+      <h2 id="limits" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        Limits for findings
+      </h2>
       <p className={`mt-1 max-w-prose ${NOTE}`}>
         How bad something has to be before it counts as a finding, for all tables. For a single
         table, dismiss the finding instead.
@@ -168,6 +166,6 @@ export default function Limits() {
       )}
       {!error && !limits && <p className={`mt-4 ${NOTE}`}>Loading…</p>}
       {limits && <LimitsForm limits={limits} />}
-    </>
+    </section>
   )
 }

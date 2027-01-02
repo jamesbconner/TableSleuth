@@ -70,7 +70,8 @@ show them. **Open table** leads to the table's own findings, where you can dismi
 | Changes that copy many rows | Delta |
 
 A finding resolves itself when an inspection no longer sees it. You can dismiss one with a note. It
-returns when it gets worse. **Limits** decides for all tables when something counts as a finding.
+returns when it gets worse. The limits under **Settings** decide for all tables when something counts as a
+finding.
 
 **Save as CSV** writes a table's findings to a file, also the dismissed and resolved ones, and what
 could not be checked.

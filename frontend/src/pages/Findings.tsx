@@ -105,7 +105,15 @@ export default function Findings() {
       )}
       {!error && !data && <p className={`mt-1 ${NOTE}`}>Loading…</p>}
       {data && (
-        <p className={`mt-1 ${NOTE}`}>{data.tables === 0 ? 'No tables yet.' : describe(data)}</p>
+        <p className={`mt-1 ${NOTE}`}>
+          {data.tables === 0 ? (
+            'No tables yet.'
+          ) : (
+            <>
+              {describe(data)} <TextLink to="/settings">Change the limits</TextLink>
+            </>
+          )}
+        </p>
       )}
       {data && data.by_table.length > 0 && (
         <ul className="card mt-4 divide-y overflow-hidden">

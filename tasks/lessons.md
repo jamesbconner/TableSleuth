@@ -54,3 +54,9 @@
 - **What happened:** The user asked to set the version to 1.0.1. I only wrote that number in the plan, the issues and the pull requests, with the commit message "Call this round 1.0.1 after all". The application stayed at 1.0.0, and the user found out one pull request later.
 - **Rule:** When the user names a version, change it in the files that `CONTRIBUTING.md` lists, in the pull request they are talking about. If something speaks against that, ask before doing anything else. Mentioning it in the report is not enough.
 - **Check:** Does `src/tablesleuth/__init__.py` have the version that the user named?
+
+## Nobody uses 1.0 yet, so don't build for earlier versions (2027-01-01)
+
+- **What happened:** The page with the limits moved to Settings, and I made its old address lead there, with a test. The user said that nobody uses this version yet, so it was work for nobody.
+- **Rule:** Until the user says that others use TableSleuth, change addresses, the API and stored results freely. Leave out redirects, old names and anything that only reads what an earlier version wrote.
+- **Check:** Is there code here that only matters to somebody who used an earlier version?

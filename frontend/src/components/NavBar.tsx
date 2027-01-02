@@ -13,6 +13,7 @@ const LINKS = [
   { to: '/sql', label: 'SQL' },
   { to: '/tasks', label: 'Tasks' },
   { to: '/status', label: 'Status' },
+  { to: '/settings', label: 'Settings' },
 ]
 
 /** A link that opens next to the application. Its label is also shown on hover. */

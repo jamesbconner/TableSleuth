@@ -128,7 +128,7 @@ Use letters and digits only, because the password becomes part of an address.
 
 ## Backups
 
-The library, the history and all findings are in PostgreSQL. **Status → Download** gives you one ZIP file with
+The library, the history and all findings are in PostgreSQL. **Settings → Download** gives you one ZIP file with
 a copy of it and your settings. Passwords, keys and catalog logins are left out, and the `README.txt` in the
 file says which. The file also has the names of your tables and columns, and the SQL that you ran.
 
@@ -159,7 +159,7 @@ deletes the current database,** so make a backup of that one first:
     docker compose up --detach --wait
 
 A backup from an older version is brought up to date when the application starts. Your tables are not in a
-backup, and your settings are only in the one from the Status page.
+backup, and your settings are only in the one from the Settings page.
 
 ## What is kept
 

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.11] - 2027-01-01
+
+### Changed
+
+- The new page **Settings** has the limits for findings, and the download with the database and your settings. The
+  limits were a page that the dashboard linked to, and the download was on the Status page
+
 ## [1.0.10] - 2027-01-01
 
 This also has everything from 1.0.6 to 1.0.9, which were not released.
