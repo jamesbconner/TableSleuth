@@ -133,5 +133,7 @@ class FileList(Base):
     files: Mapped[int]
     # Parquet, which is far smaller than one database row for each file.
     data: Mapped[bytes] = mapped_column(LargeBinary)
+    # What a search for a value has to open, see services/inspection/column_searches.py.
+    searches: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # When it was stored, or last wanted for a comparison. The oldest are dropped first.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

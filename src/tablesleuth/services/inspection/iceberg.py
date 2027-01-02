@@ -4,6 +4,7 @@ from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
+import pyarrow as pa
 from pyiceberg.avro.file import AvroFile
 from pyiceberg.manifest import (
     DATA_FILE_TYPE,
@@ -26,6 +27,8 @@ from pyiceberg.transforms import IdentityTransform, VoidTransform
 from pyiceberg.types import IcebergType
 
 from tablesleuth.services.connections import NotFoundError
+from tablesleuth.services.inspection import iceberg_columns
+from tablesleuth.services.inspection.column_searches import ColumnSearches, find_searches
 from tablesleuth.services.inspection.facts import (
     Details,
     History,
@@ -36,6 +39,7 @@ from tablesleuth.services.inspection.facts import (
     Totals,
     without_secrets,
 )
+from tablesleuth.services.inspection.iceberg_columns import Columns
 from tablesleuth.services.tables import summary_total
 
 _V3_FIELDS: Final = [field.name for field in DATA_FILE_TYPE[3].fields]
@@ -202,8 +206,23 @@ def live_files(table: Table, manifest: ManifestFile) -> Iterator[DataFile]:
                 yield entry.data_file
 
 
-def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
-    """Return the live files that one manifest lists, as rows of ``facts.FILES``."""
+def choose_columns(table: Table, snapshot_id: str, manifests: Sequence[ManifestFile]) -> Columns:
+    """Return the columns of a snapshot to read from its manifests."""
+    snapshot = table.snapshot_by_id(int(snapshot_id))
+    number = snapshot.schema_id if snapshot else None
+    return iceberg_columns.choose_columns(
+        table.schema() if number is None else table.schemas().get(number, table.schema()),
+        manifests,
+    )
+
+
+def read_manifest(
+    table: Table, manifest: ManifestFile, columns: Columns
+) -> tuple[list[dict[str, Any]], pa.Table]:
+    """Return the live files that one manifest lists, and what it says about some columns.
+
+    The files are rows of ``facts.FILES``.
+    """
     spec = table.specs()[manifest.partition_spec_id]
     # From every schema, because a table can be partitioned by a column that was dropped later.
     types = {
@@ -211,7 +230,8 @@ def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
         for schema in table.schemas().values()
         for field_id in schema.field_ids
     }
-    return [
+    files = list(live_files(table, manifest))
+    rows = [
         {
             "content": _content(file),
             "path": file.file_path,
@@ -224,5 +244,13 @@ def read_manifest(table: Table, manifest: ManifestFile) -> list[dict[str, Any]]:
             # A deletion vector can share its file with others.
             "bytes": _value(file, "content_size_in_bytes") or file.file_size_in_bytes,
         }
-        for file in live_files(table, manifest)
+        for file in files
     ]
+    return rows, iceberg_columns.read_columns(table, manifest, files, columns)
+
+
+def find_column_searches(found: Sequence[pa.Table], columns: Columns) -> ColumnSearches:
+    """Say what searches have to open, from what every manifest says."""
+    if not found:
+        return ColumnSearches(0, 0, [])
+    return find_searches(*iceberg_columns.join_columns(found, columns), columns.left_out)

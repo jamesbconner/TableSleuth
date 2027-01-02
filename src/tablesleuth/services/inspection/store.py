@@ -12,6 +12,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 from tablesleuth.db import FileList, Inspection, SchemaVersion, Snapshot, TrackedTable
 from tablesleuth.services import library
 from tablesleuth.services.connections import NotFoundError
+from tablesleuth.services.inspection.column_searches import ColumnSearches
 from tablesleuth.services.inspection.facts import Details, History, SnapshotFacts, VersionFacts
 from tablesleuth.services.inspection.schemas import (
     Change,
@@ -161,12 +162,17 @@ async def snapshot_without_files(
 
 
 async def save_files(
-    session: AsyncSession, table: TrackedTable, snapshot_row: int, files: int, data: bytes
+    session: AsyncSession,
+    table: TrackedTable,
+    snapshot_row: int,
+    files: int,
+    data: bytes,
+    searches: ColumnSearches,
 ) -> None:
-    """Keep the file list of a snapshot, and drop the table's oldest lists."""
+    """Keep the file list of a snapshot with what searches open, and drop the oldest lists."""
     await session.execute(
         insert(FileList)
-        .values(snapshot_row=snapshot_row, files=files, data=data)
+        .values(snapshot_row=snapshot_row, files=files, data=data, searches=asdict(searches))
         .on_conflict_do_nothing()
     )
     of_table = (
@@ -256,6 +262,14 @@ async def get_snapshot(session: AsyncSession, table_id: int, snapshot_id: str) -
 async def get_files(session: AsyncSession, snapshot: Snapshot) -> bytes | None:
     """Return the stored file list of a snapshot, if there is one."""
     return await session.scalar(select(FileList.data).where(FileList.snapshot_row == snapshot.id))
+
+
+async def get_searches(session: AsyncSession, snapshot: Snapshot) -> dict[str, Any] | None:
+    """Return what searches have to open, if the files of the snapshot were listed."""
+    found: dict[str, Any] | None = await session.scalar(
+        select(FileList.searches).where(FileList.snapshot_row == snapshot.id)
+    )
+    return found
 
 
 async def _line(

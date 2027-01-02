@@ -1,8 +1,7 @@
 """Rules that only fit Delta tables."""
 
-from bisect import bisect_left, bisect_right
+from bisect import bisect_left
 from collections import defaultdict
-from itertools import accumulate
 from typing import Any, Final
 
 import pyarrow.compute as pc
@@ -17,6 +16,7 @@ from tablesleuth.services.findings.facts import (
     level_of,
 )
 from tablesleuth.services.findings.limits import MB, Limits
+from tablesleuth.services.findings.ranges import covered
 from tablesleuth.services.tables import whole_number
 
 # Delta's own default.
@@ -105,16 +105,7 @@ def _part_read(ranges: list[tuple[Any, Any]], sizes: list[int]) -> float | None:
         return None
     low = [bisect_left(limits, each[0]) for each in ranges]
     high = [bisect_left(limits, each[1]) for each in ranges]
-    # The size of all files that start, or end, up to each place.
-    starts = sorted(zip(low, sizes, strict=True))
-    ends = sorted(zip(high, sizes, strict=True))
-    started = [0, *accumulate(size for _, size in starts)]
-    ended = [0, *accumulate(size for _, size in ends)]
-    first, last = [place for place, _ in starts], [place for place, _ in ends]
-    read = 0
-    for start, end, size in zip(low, high, sizes, strict=True):
-        middle = (start + end) / 2
-        read += size * (started[bisect_right(first, middle)] - ended[bisect_left(last, middle)])
+    read = sum(size * part for size, part in zip(sizes, covered(low, high, sizes), strict=True))
     return float(read / sum(sizes) ** 2)
 
 

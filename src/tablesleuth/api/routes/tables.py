@@ -15,6 +15,7 @@ from tablesleuth.schemas.connections import MaintenanceStatus
 from tablesleuth.schemas.inspections import (
     SNAPSHOT_ID,
     ColumnInfo,
+    ColumnSearches,
     ComparisonSearch,
     FileComparison,
     FileSearch,
@@ -217,6 +218,22 @@ async def get_snapshot_schema(
         snapshot=SnapshotInfo.model_validate(found),
         columns=None if columns is None else [ColumnInfo.model_validate(each) for each in columns],
     )
+
+
+@router.get("/{table_id}/snapshots/{snapshot_id}/searches")
+async def get_searches(
+    session: Session, table_id: int, snapshot_id: SnapshotId
+) -> ColumnSearches | None:
+    """Say for each column how many files a search for one value has to open.
+
+    Empty until the files of the snapshot are listed. ``current`` is the current snapshot.
+    """
+    try:
+        found = await inspection.get_snapshot(session, table_id, snapshot_id)
+    except NotFoundError as exc:
+        raise http_error(exc) from None
+    searches = await inspection.get_searches(session, found)
+    return None if searches is None else ColumnSearches.model_validate(searches)
 
 
 @router.get("/{table_id}/snapshots/{snapshot_id}/files")

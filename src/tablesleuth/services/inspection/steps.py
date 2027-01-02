@@ -23,6 +23,7 @@ from tablesleuth.services.connections import (
 from tablesleuth.services.connections.catalogs import properties_of
 from tablesleuth.services.connections.run import call
 from tablesleuth.services.inspection import delta, iceberg, store
+from tablesleuth.services.inspection.column_searches import ColumnSearches
 from tablesleuth.services.inspection.delta_upkeep import OldFiles, find_old_files, read_layout
 from tablesleuth.services.inspection.facts import Details, History, Upkeep, pack
 from tablesleuth.services.inspection.file_lists import read_list
@@ -153,21 +154,29 @@ async def _keep_details(run: _Run, details: Details | None) -> None:
         await store.save_details(session, run.entry, details)
 
 
-async def _read_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> tuple[int, bytes]:
+async def _read_files(
+    run: _Run, table: Table | OpenDelta, snapshot_id: str
+) -> tuple[int, bytes, ColumnSearches]:
     if isinstance(table, OpenDelta):
         await run.reporter.progress(0, 0, "Listing files")
-        files = await call(run.entry.name, lambda: delta.read_files(table, int(snapshot_id)))
+        files, find = await call(run.entry.name, lambda: delta.read_files(table, int(snapshot_id)))
+        # Not as a part of the call, which has to be over within seconds.
+        searches = await asyncio.to_thread(find)
     else:
         manifests = await call(run.entry.name, lambda: iceberg.list_manifests(table, snapshot_id))
+        columns = iceberg.choose_columns(table, snapshot_id, manifests)
         lists = await read_all(
             run.entry.name,
             run.reporter,
             manifests,
-            lambda each: iceberg.read_manifest(table, each),
+            lambda each: iceberg.read_manifest(table, each, columns),
             "Listing files",
         )
-        files = [file for each in lists for file in each]
-    return await asyncio.to_thread(pack, files)
+        files = [file for rows, _ in lists for file in rows]
+        searches = await asyncio.to_thread(
+            iceberg.find_column_searches, [found for _, found in lists], columns
+        )
+    return *await asyncio.to_thread(pack, files), searches
 
 
 async def _keep_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> None:
@@ -177,9 +186,9 @@ async def _keep_files(run: _Run, table: Table | OpenDelta, snapshot_id: str) -> 
     if row is None:
         await run.reporter.log("The files of this snapshot are known already")
         return
-    files, data = await _read_files(run, table, snapshot_id)
+    files, data, searches = await _read_files(run, table, snapshot_id)
     async with run.sessions() as session:
-        await store.save_files(session, run.entry, row, files, data)
+        await store.save_files(session, run.entry, row, files, data, searches)
     await run.reporter.log(f"Listed {files:,} files")
 
 

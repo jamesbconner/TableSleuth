@@ -3,19 +3,17 @@
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any
 from urllib.parse import unquote
 
 import pyarrow as pa
-import pyarrow.compute as pc
 from deltalake import DeltaTable
 from pyarrow.fs import FileSelector
 
 from tablesleuth.db import Snapshot
 from tablesleuth.services.findings import Layout, Unused
+from tablesleuth.services.inspection.delta_columns import PHYSICAL_NAME, struct_part
 from tablesleuth.services.tables import OpenDelta, read_clustering
-
-_PHYSICAL_NAME: Final = "delta.columnMapping.physicalName"
 
 
 @dataclass(frozen=True)
@@ -61,7 +59,7 @@ def _physical(table: DeltaTable, column: Sequence[str]) -> tuple[str, ...]:
         field = next((each for each in fields if each["name"] == name), None)
         if field is None:
             return tuple(column)
-        found.append(str(field["metadata"].get(_PHYSICAL_NAME, name)))
+        found.append(str(field["metadata"].get(PHYSICAL_NAME, name)))
         inner = field["type"]
         fields = inner.get("fields", []) if isinstance(inner, dict) else []
     return tuple(found)
@@ -73,7 +71,7 @@ def _logical(table: DeltaTable, column: Sequence[str]) -> str:
     found = []
     for name in column:
         field = next(
-            (each for each in fields if each["metadata"].get(_PHYSICAL_NAME, each["name"]) == name),
+            (each for each in fields if each["metadata"].get(PHYSICAL_NAME, each["name"]) == name),
             None,
         )
         if field is None:
@@ -94,14 +92,8 @@ def _last_z_order(snapshots: Iterable[Snapshot]) -> list[str]:
 
 def _limits(files: pa.Table, kind: str, column: Sequence[str]) -> list[Any]:
     """Return a column's lowest or highest value in each file, or None where it isn't known."""
-    if kind not in files.column_names:
-        return [None] * files.num_rows
-    found = files[kind]
-    for name in column:
-        if not pa.types.is_struct(found.type) or found.type.get_field_index(name) < 0:
-            return [None] * files.num_rows
-        found = pc.struct_field(found, name)
-    return list(found.to_pylist())
+    found = struct_part(files, kind, column)
+    return [None] * files.num_rows if found is None else list(found.to_pylist())
 
 
 def read_layout(delta: OpenDelta, snapshots: Iterable[Snapshot]) -> Layout | None:

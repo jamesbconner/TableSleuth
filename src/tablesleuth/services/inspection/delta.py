@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -11,6 +12,8 @@ import pyarrow as pa
 from deltalake import DeltaTable
 
 from tablesleuth.services.connections import NotFoundError
+from tablesleuth.services.inspection.column_searches import ColumnSearches, find_searches
+from tablesleuth.services.inspection.delta_columns import read_columns
 from tablesleuth.services.inspection.facts import (
     Details,
     SnapshotFacts,
@@ -141,8 +144,12 @@ def _inline_id(vector: dict[str, Any]) -> str | None:
     return hashlib.sha256(str(vector["pathOrInlineDv"]).encode()).hexdigest()
 
 
-def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
-    """Return the files of a version, as rows of ``facts.FILES``.
+def read_files(
+    delta: OpenDelta, version: int
+) -> tuple[list[dict[str, Any]], Callable[[], ColumnSearches]]:
+    """Return the files of a version, and a function that says what searches have to open.
+
+    The files are rows of ``facts.FILES``. The function needs no storage, and can take a while.
 
     Raises:
         NotFoundError: The log doesn't go back that far any more.
@@ -153,6 +160,8 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
     if version != table.version():
         table = delta.at(version)
     actions = pa.table(table.get_add_actions())
+    columns, left_out = read_columns(actions, _fields(table))
+    sizes = actions["size_bytes"].to_pylist()
     # Without the limits of every column, which take most of the memory in a large table.
     actions = actions.select([name for name in actions.column_names if name in _LISTED])
     found = []
@@ -187,4 +196,4 @@ def read_files(delta: OpenDelta, version: int) -> list[dict[str, Any]]:
                     **shared,
                 }
             )
-    return found
+    return found, lambda: find_searches(columns, sizes, [0] * len(sizes), left_out)

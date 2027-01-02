@@ -131,6 +131,12 @@ choose any version to see the columns that it had.
 Each column of an Iceberg table has a field id, which stays the same when it is renamed. Delta tables only have
 them with column mapping.
 
+**Files to open** says how many data files a search for one value of a column has to open, on average, and how much
+of the data that is. Click the heading to see the fastest columns first. A column that opens nearly every file is
+worth sorting or partitioning the table by, if you often search by it. The numbers come from the metadata: the
+partitions, and the smallest and largest value of each file. A file without those limits is always opened. For
+an older version, list its files first. The size of each column is only known for Iceberg tables.
+
 ## Sample
 
 Some rows of any version, without the deleted ones: 10, 100 or 1,000, with all columns or those that you

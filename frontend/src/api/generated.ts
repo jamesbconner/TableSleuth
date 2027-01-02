@@ -844,6 +844,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/snapshots/{snapshot_id}/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Searches
+         * @description Say for each column how many files a search for one value has to open.
+         *
+         *     Empty until the files of the snapshot are listed. ``current`` is the current snapshot.
+         */
+        get: operations["get_searches_api_tables__table_id__snapshots__snapshot_id__searches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tables/{table_id}/snapshots/{snapshot_id}/files": {
         parameters: {
             query?: never;
@@ -1373,6 +1395,60 @@ export interface components {
              * @description The same for all columns that were read together
              */
             read_at: string;
+        };
+        /**
+         * ColumnSearch
+         * @description What a search for one value of a column has to open.
+         */
+        ColumnSearch: {
+            /**
+             * Id
+             * @description The same as in the schema
+             */
+            id: number | null;
+            /**
+             * Path
+             * @description The column's name in this version
+             */
+            path: string;
+            /**
+             * Bytes
+             * @description Its size in all files. Only Iceberg's metadata says it
+             */
+            bytes: number | null;
+            /**
+             * Files
+             * @description Data files on average. Empty when its values can't be searched for, or when there are too many columns. 0 when it only has nulls
+             */
+            files: number | null;
+            /**
+             * Part
+             * @description The size of those files, as a part of all data files
+             */
+            part: number | null;
+            /**
+             * Without Limits
+             * @description Files that every search opens, as the metadata has no limits for them
+             */
+            without_limits: number | null;
+        };
+        /**
+         * ColumnSearches
+         * @description What searches have to open in one version, by what its metadata says about each file.
+         */
+        ColumnSearches: {
+            /**
+             * Files
+             * @description All data files
+             */
+            files: number;
+            /**
+             * Left Out
+             * @description Columns that were too many to look at
+             */
+            left_out: number;
+            /** Columns */
+            columns: components["schemas"]["ColumnSearch"][];
         };
         /**
          * ConsoleEntry
@@ -5026,6 +5102,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotSchema"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_searches_api_tables__table_id__snapshots__snapshot_id__searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                table_id: number;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnSearches"] | null;
                 };
             };
             /** @description Validation Error */

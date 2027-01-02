@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.17] - 2027-01-02
+
+### Added
+
+- **Schema:** how many data files a search for one value of a column has to open, and how much of the data that is.
+  This shows which columns are fast to search, and which ones the table could be sorted or partitioned by
+- The size of each column of an Iceberg table
+
+### Changed
+
+- Stored lists of files are dropped with this version. The next inspection reads them again
+
 ## [1.0.16] - 2027-01-01
 
 This also has everything from 1.0.11 to 1.0.15, which were not released.
