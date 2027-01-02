@@ -83,7 +83,8 @@ async def test_iceberg_details_match_spark(tables, inspect, ask):
     assert details["sorted_by"] == []
     assert details["properties"]["comment"] == "Made for tests"
     assert details["statistics"] == []
-    assert details["upkeep"] is None
+    assert (details["upkeep"]["old_files"], details["upkeep"]["old_bytes"]) == (1, 1878)
+    assert details["upkeep"]["commits_since_checkpoint"] is None
 
 
 async def test_statistics_files_are_listed(tables, inspect, ask):
@@ -186,6 +187,49 @@ async def test_what_changes_left_behind(tables, inspect, ask):
     assert upkeep["commits_since_checkpoint"] == 4
     assert (upkeep["old_files"], upkeep["expired_files"], upkeep["problem"]) == (24, 0, None)
     assert upkeep["old_bytes"] > 0
+
+
+async def _expire_at_once(tables, name, **more):
+    """Let a table's settings keep only the snapshots that they have to."""
+    path = _newest(tables, name)
+    _edit(
+        tables / path.removeprefix("/fixtures/"),
+        lambda metadata: metadata.setdefault("properties", {}).update(
+            {"history.expire.max-snapshot-age-ms": "0", **more}
+        ),
+    )
+    return path
+
+
+async def test_what_expiring_old_snapshots_would_delete(tables, inspect, ask):
+    await inspect(await _expire_at_once(tables, "iceberg/v2_compacted"))
+    assert (await ask("details"))["upkeep"] == {
+        "commits_since_checkpoint": None,
+        "old_files": 48,
+        "old_bytes": 70_013,
+        "expired_files": 48,
+        "expired_bytes": 70_013,
+        "problem": None,
+    }
+
+
+async def test_old_files_are_known_without_the_settings(tables, inspect, ask):
+    wrong = {"history.expire.min-snapshots-to-keep": "some"}
+    await inspect(await _expire_at_once(tables, "iceberg/v2_compacted", **wrong))
+    upkeep = (await ask("details"))["upkeep"]
+    assert (upkeep["old_files"], upkeep["expired_files"]) == (48, None)
+    assert upkeep["problem"].endswith("min-snapshots-to-keep is not a number")
+
+
+async def test_a_lost_list_of_an_old_snapshot_only_hides_its_files(tables, inspect, ask):
+    path = tables / _newest(tables, "iceberg/v2_compacted").removeprefix("/fixtures/")
+    oldest = json.loads(path.read_text(encoding="utf-8"))["snapshots"][0]["manifest-list"]
+    (tables / oldest.partition("/fixtures/")[2]).unlink()
+    task = await inspect(f"/fixtures/{path.relative_to(tables).as_posix()}")
+    assert task.result_summary["result"] == "complete"
+    upkeep = (await ask("details"))["upkeep"]
+    assert (upkeep["old_files"], upkeep["expired_files"]) == (None, None)
+    assert upkeep["problem"]
 
 
 async def test_old_files_that_could_not_be_looked_for(tables, inspect, ask, monkeypatch):

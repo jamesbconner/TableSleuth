@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.18] - 2027-01-02
+
+### Added
+
+- **Overview** of an Iceberg table: how many files only other snapshots than the current one have, their size, and how
+  many of them expiring old snapshots would delete now. The finding **Many old snapshots** says it too
+
 ## [1.0.17] - 2027-01-02
 
 ### Added

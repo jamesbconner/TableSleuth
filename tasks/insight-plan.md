@@ -19,12 +19,15 @@ Worked out while the files are listed, which reads the same metadata, and kept w
 
 ## 1.0.18: What expiring old Iceberg snapshots would free
 
-- [ ] The files that only old snapshots use and their size, in the overview as for Delta
-- [ ] How much of that the table's own settings would free now. The finding about old snapshots says it too
-- [ ] This reads the manifests of every snapshot, each once. Past a limit it isn't done by an inspection, and the page
+- [x] The files that only old snapshots use and their size, in the overview as for Delta
+- [x] How much of that the table's own settings would free now. The finding about old snapshots says it too
+- [x] This reads the manifests of every snapshot, each once. Past a limit it isn't done by an inspection, and the page
   says so
 
 Tried: in `v2_compacted` the old snapshots have 70 KB, and the current one 9 KB.
+
+Checked: Spark expired the old snapshots of copies of seven test tables, and deleted exactly the files that this had
+named before.
 
 ## 1.0.19: Problems in Iceberg's metadata
 

@@ -115,16 +115,17 @@ class StatisticsFact:
 
 @dataclass(frozen=True)
 class Upkeep:
-    """What is left behind by the changes to a Delta table."""
+    """What is left behind by the changes to a table."""
 
-    commits_since_checkpoint: int
-    # Files that only older versions need. None when they could not be looked for.
+    # None for Iceberg, which has nothing like it.
+    commits_since_checkpoint: int | None = None
+    # Files that the current version doesn't need. None when they could not be looked for.
     old_files: int | None = None
     old_bytes: int | None = None
-    # Those of them that VACUUM would delete now.
+    # Those of them that VACUUM, or expiring old snapshots, would delete now.
     expired_files: int | None = None
     expired_bytes: int | None = None
-    # Why they could not be looked for.
+    # Why some of these are not known.
     problem: str | None = None
 
 
@@ -140,7 +141,7 @@ class Details:
     sorted_by: list[str]
     # None for Delta, which has no such files.
     statistics: list[StatisticsFact] | None = None
-    # None for Iceberg, and until an inspection has looked.
+    # None until an inspection has looked.
     upkeep: Upkeep | None = None
 
 

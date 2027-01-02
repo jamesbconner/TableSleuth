@@ -1,4 +1,4 @@
-import type { DeltaUpkeep, TableDetails, TableRef } from '@/api/types'
+import type { TableDetails, TableRef, TableUpkeep } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Fact } from '@/components/ui/Fact'
 import { TextLink } from '@/components/ui/TextLink'
@@ -91,9 +91,20 @@ function Layout({ id, details }: { id: number; details: TableDetails }) {
   )
 }
 
-/** What is left behind by the changes to a Delta table, also when it is no problem. */
-function Upkeep({ upkeep }: { upkeep: DeltaUpkeep }) {
+/** What the next clean-up would do about old files. */
+function whatIsFreed(upkeep: TableUpkeep, cleanup: string): string {
+  const { expired_files: files, expired_bytes: bytes, problem } = upkeep
+  if (files === null) return `How many of them can be deleted now is unknown. ${problem}.`
+  return files
+    ? `${cleanup} would delete ${formatCount(files)} of them now, ${formatBytes(bytes)}.`
+    : `${cleanup} would delete none of them yet.`
+}
+
+/** What is left behind by the changes to a table, also when it is no problem. */
+function Upkeep({ upkeep }: { upkeep: TableUpkeep }) {
   const { commits_since_checkpoint: commits, old_files: files, problem } = upkeep
+  const isDelta = commits !== null
+  const size = `${formatCount(files)}, ${formatBytes(upkeep.old_bytes)}`
   return (
     <section className="mt-6" aria-labelledby="upkeep">
       <h2 id="upkeep" className={HEADING}>
@@ -101,22 +112,21 @@ function Upkeep({ upkeep }: { upkeep: DeltaUpkeep }) {
       </h2>
       <p className={`mt-1 ${NOTE}`}>A finding says so when it becomes a problem.</p>
       <dl className="card mt-3 divide-y">
-        <Fact name="Files of old versions">
+        <Fact name={isDelta ? 'Files of old versions' : 'Files of other snapshots'}>
           {files === null && `Unknown. ${problem}.`}
-          {files === 0 && 'None that the log still names'}
-          {!!files && (
-            <>
-              At least {formatCount(files)}, {formatBytes(upkeep.old_bytes)}.{' '}
-              {upkeep.expired_files
-                ? `VACUUM would delete ${formatCount(upkeep.expired_files)} of them now, ${formatBytes(upkeep.expired_bytes)}.`
-                : 'VACUUM would delete none of them yet.'}
-            </>
-          )}
+          {files === 0 &&
+            (isDelta ? 'None that the log still names' : 'None that the current one lacks')}
+          {!!files &&
+            (isDelta
+              ? `At least ${size}. ${whatIsFreed(upkeep, 'VACUUM')}`
+              : `${size}, which the current one doesn’t need. ${whatIsFreed(upkeep, 'Expiring old snapshots')}`)}
         </Fact>
-        <Fact name="Commits since the last checkpoint">
-          {formatCount(commits)}
-          {commits > 0 && ', which are read one by one to open the table'}
-        </Fact>
+        {isDelta && (
+          <Fact name="Commits since the last checkpoint">
+            {formatCount(commits)}
+            {commits > 0 && ', which are read one by one to open the table'}
+          </Fact>
+        )}
       </dl>
     </section>
   )
