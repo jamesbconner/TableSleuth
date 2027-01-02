@@ -5,6 +5,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from tablesleuth.schemas.row_changes import RowsToRead
 from tablesleuth.schemas.tables import TableReport
 
 # The largest number that JavaScript holds exactly.
@@ -350,4 +351,7 @@ class TableComparison(BaseModel):
     after: SnapshotInfo
     not_listed: list[str] = Field(description="Those of the two whose files are not stored")
     files: FileComparison | None = Field(description="Empty until the files of both are stored")
+    rows_to_read: RowsToRead | None = Field(
+        description="What comparing the rows takes. Empty until the files of both are stored"
+    )
     schema_changes: list[SchemaChange] | None = Field(description="Empty when it isn't known")

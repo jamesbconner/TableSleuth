@@ -8,21 +8,15 @@ import duckdb
 
 from tablesleuth.schemas.samples import Sample, SampleColumn
 from tablesleuth.services.connections import ConnectionFailedError
-from tablesleuth.services.queries import Scan, quote_name, shorten
+from tablesleuth.services.queries import Scan, can_show, quote_name, shorten
 
 COLUMNS: Final = 500
 # So that they fit into Redis and a browser. With 100 rows, this is for 500 columns.
 CELLS: Final = 50_000
 
 
-def _can_show(kind: str) -> bool:
-    # No test table has geometry, because PyIceberg can't open the ones that Spark writes. The
-    # type can also be inside another one.
-    return "GEOMETRY" not in kind and "GEOGRAPHY" not in kind
-
-
 def _as_text(name: str, kind: str) -> str:
-    return shorten(quote_name(name)) if _can_show(kind) else "NULL"
+    return shorten(quote_name(name)) if can_show(kind) else "NULL"
 
 
 def texts_of(
@@ -37,7 +31,7 @@ def texts_of(
     """
     described = connection.execute(f"DESCRIBE {table}").fetchall()
     columns = [
-        SampleColumn(name=str(name), type=str(kind), can_show=_can_show(str(kind)))
+        SampleColumn(name=str(name), type=str(kind), can_show=can_show(str(kind)))
         for name, kind, *_ in described
     ]
     shown = columns[:most]

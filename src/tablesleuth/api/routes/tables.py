@@ -34,6 +34,7 @@ from tablesleuth.schemas.inspections import (
     Trend,
     TrendPoint,
 )
+from tablesleuth.schemas.row_changes import RowsToRead
 from tablesleuth.schemas.tables import (
     CatalogChoice,
     LibraryTable,
@@ -42,7 +43,7 @@ from tablesleuth.schemas.tables import (
     TableSource,
 )
 from tablesleuth.schemas.task import TaskSummary
-from tablesleuth.services import inspection, library
+from tablesleuth.services import inspection, library, row_changes
 from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
 from tablesleuth.services.library import AlreadyAddedError, DifferentTableError
 from tablesleuth.services.tasks import QueueUnavailableError
@@ -288,6 +289,12 @@ async def _two_snapshots(session: Session, table_id: int, *ids: str) -> list[Sna
         raise http_error(exc) from None
 
 
+async def _shared_columns(session: Session, before: Snapshot, after: Snapshot) -> list[str]:
+    old, new = [await inspection.get_columns(session, each) for each in (before, after)]
+    names = {each.name for each in old}
+    return [each.name for each in new if each.name in names]
+
+
 @router.get("/{table_id}/comparison")
 async def compare(
     session: Session, table_id: int, query: Annotated[ComparisonSearch, Query()]
@@ -296,8 +303,16 @@ async def compare(
     before, after = await _two_snapshots(session, table_id, query.before, query.after)
     changes = await inspection.get_schema_changes(session, before, after)
     old, new = [await inspection.get_files(session, each) for each in (before, after)]
-    files = None
+    files = to_read = None
     if old is not None and new is not None:
+        found = await asyncio.to_thread(inspection.files_to_read, old, new, changes)
+        to_read = RowsToRead(
+            files=found.files,
+            bytes=found.bytes,
+            every_file=found.before is None,
+            times=row_changes.TIMES,
+            columns=await _shared_columns(session, before, after),
+        )
         files = await asyncio.to_thread(
             inspection.compare_files, old, new, query.change, query.limit, query.offset
         )
@@ -310,6 +325,7 @@ async def compare(
             each.snapshot_id for each, data in ((before, old), (after, new)) if data is None
         ],
         files=None if files is None else FileComparison.model_validate(files),
+        rows_to_read=to_read,
         schema_changes=None
         if changes is None
         else [SchemaChange.model_validate(each) for each in changes],

@@ -560,6 +560,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tables/{table_id}/comparison/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Rows
+         * @description Find the rows that changed between two snapshots, in the background.
+         *
+         *     The files of both have to be listed first.
+         */
+        post: operations["compare_rows_api_tables__table_id__comparison_rows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/row-changes/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Row Changes
+         * @description Return the changed rows that a task found. They are kept for an hour.
+         */
+        get: operations["get_row_changes_api_row_changes__task_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -1266,6 +1308,31 @@ export interface components {
             deleted_before: number | null;
             /** Deleted After */
             deleted_after: number | null;
+        };
+        /**
+         * ChangedRow
+         * @description A row that has other values in the second version.
+         */
+        ChangedRow: {
+            /** Before */
+            before: (string | null)[];
+            /** After */
+            after: (string | null)[];
+            /**
+             * Changed
+             * @description Positions of the columns with other values
+             */
+            changed: number[];
+        };
+        /**
+         * ColumnChanges
+         * @description A column that has other values in some of the changed rows.
+         */
+        ColumnChanges: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
         };
         /**
          * ColumnInfo
@@ -2512,6 +2579,71 @@ export interface components {
             failure?: string | null;
         };
         /**
+         * RowChanges
+         * @description The rows that differ between two versions. Every value is text, and long ones are cut.
+         */
+        RowChanges: {
+            /** Added */
+            added: number;
+            /** Removed */
+            removed: number;
+            /**
+             * Changed
+             * @description Empty when no columns were named to identify a row
+             */
+            changed: number | null;
+            /** Key */
+            key: string[];
+            /**
+             * Columns
+             * @description The first 500 that both versions have
+             */
+            columns: components["schemas"]["SampleColumn"][];
+            /**
+             * More Columns
+             * @description How many others both have
+             */
+            more_columns: number;
+            /**
+             * Not Compared
+             * @description Columns that only one of the versions has
+             */
+            not_compared: string[];
+            /**
+             * Added Rows
+             * @description Some of them, each different row once
+             */
+            added_rows: (string | null)[][];
+            /** Removed Rows */
+            removed_rows: (string | null)[][];
+            /** Changed Rows */
+            changed_rows: components["schemas"]["ChangedRow"][];
+            /** Changed Columns */
+            changed_columns: components["schemas"]["ColumnChanges"][];
+            /**
+             * Every File
+             * @description False when files that are the same in both were left out
+             */
+            every_file: boolean;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+        };
+        /**
+         * RowChangesRequest
+         * @description What to find out.
+         */
+        RowChangesRequest: {
+            /**
+             * Key
+             * @description Columns that identify a row. With them, a row with other values counts as changed, and not as one removed and one added
+             * @default []
+             */
+            key: string[];
+        };
+        /**
          * RowGroup
          * @description One of the parts that a file's rows are split into.
          */
@@ -2530,6 +2662,37 @@ export interface components {
              * @description Empty when the writer didn't say
              */
             sorted_by: string[];
+        };
+        /**
+         * RowsToRead
+         * @description What has to be read to compare the rows of two versions.
+         */
+        RowsToRead: {
+            /**
+             * Files
+             * @description Data files of both versions
+             */
+            files: number;
+            /**
+             * Bytes
+             * @description Their size, with their deletes
+             */
+            bytes: number;
+            /**
+             * Every File
+             * @description False when files that are the same in both are left out
+             */
+            every_file: boolean;
+            /**
+             * Times
+             * @description How often each can be read
+             */
+            times: number;
+            /**
+             * Columns
+             * @description Those that both versions have, if that is known
+             */
+            columns: string[];
         };
         /**
          * Sample
@@ -3058,6 +3221,8 @@ export interface components {
             not_listed: string[];
             /** @description Empty until the files of both are stored */
             files: components["schemas"]["FileComparison"] | null;
+            /** @description What comparing the rows takes. Empty until the files of both are stored */
+            rows_to_read: components["schemas"]["RowsToRead"] | null;
             /**
              * Schema Changes
              * @description Empty when it isn't known
@@ -4538,6 +4703,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sample"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_rows_api_tables__table_id__comparison_rows_post: {
+        parameters: {
+            query: {
+                before: string;
+                after: string;
+            };
+            header?: never;
+            path: {
+                table_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RowChangesRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_row_changes_api_row_changes__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RowChanges"];
                 };
             };
             /** @description Validation Error */

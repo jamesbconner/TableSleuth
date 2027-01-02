@@ -10,6 +10,7 @@ export const TASK_TYPES: Record<string, string> = {
   sample_file: 'Sample rows of a file',
   profile: 'Column profile',
   profile_file: 'Column profile of a file',
+  compare_rows: 'Changed rows',
   speed_test: 'Speed test',
   run_query: 'SQL query',
   check_file: 'Index check of a file',

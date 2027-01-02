@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.20] - 2027-01-02
+
+### Added
+
+- **Compare** finds the rows that changed between two versions: how many were added and removed, and some of each. With
+  columns that identify a row, also which rows changed, and their values before and after. It only reads the files that
+  differ where that is enough, and says first how much that is
+
 ## [1.0.19] - 2027-01-02
 
 ### Added

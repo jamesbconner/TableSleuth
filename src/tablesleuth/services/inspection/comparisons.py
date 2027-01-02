@@ -1,5 +1,6 @@
 """Compares the stored file lists of two snapshots."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
@@ -7,6 +8,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from tablesleuth.services.inspection.file_lists import read_list, size_of
+from tablesleuth.services.inspection.schemas import Change
 
 FileChange = Literal["added", "removed", "deletes changed"]
 
@@ -14,6 +16,12 @@ _VECTOR: Final = "deletion vector"
 _KEY: Final = "key"
 # Between the parts of a key. No path has it.
 _GAP: Final = "\n"
+# Other changes can give a column other values in files that stayed the same.
+_HARMLESS: Final = {
+    *("added", "dropped", "required", "optional", "comment", "default", "reordered")
+}
+# DuckDB compares the name of each file with each that is wanted. This many take half a minute.
+_MOST_COMPARED: Final = 10_000_000
 
 
 @dataclass(frozen=True)
@@ -139,3 +147,73 @@ def compare_files(
     different = len(added) + len(parts["deletes changed"]) + (pc.sum(vectors).as_py() or 0)
     unchanged = len(new) - different
     return Comparison(_groups(changed), unchanged, len(found), page)
+
+
+@dataclass(frozen=True)
+class FilesToRead:
+    """The files that can have rows which only one of two snapshots has."""
+
+    # Paths of data files as the table writes them. None means all of them.
+    before: list[str] | None
+    after: list[str] | None
+    files: int
+    # With the deletes for these files.
+    bytes: int
+
+
+def _keeps_values(changes: Sequence[Change] | None) -> bool:
+    """Tell whether a file that both have gives the same values in every column both have."""
+    if changes is None:
+        return False
+    names = {
+        kind: {each.column for each in changes if each.kind == kind}
+        for kind in ("added", "dropped")
+    }
+    return all(
+        each.kind in _HARMLESS and "." not in (each.column or "") for each in changes
+    ) and names["added"].isdisjoint(names["dropped"])
+
+
+def _all_files(old: pa.Table, new: pa.Table) -> FilesToRead:
+    files = len(_paths(old)) + len(_paths(new))
+    return FilesToRead(None, None, files, size_of(old) + size_of(new))
+
+
+def files_to_read(
+    before: bytes, after: bytes, schema_changes: Sequence[Change] | None
+) -> FilesToRead:
+    """Return the files to read to find each row that only one of two snapshots has.
+
+    Args:
+        before: The first stored list.
+        after: The second stored list.
+        schema_changes: How the schemas differ, or None if that isn't known.
+    """
+    tables = _with_keys(before), _with_keys(after)
+    old, new = tables
+    changed = pa.concat_tables([_only_in(old, new), _only_in(new, old)])
+    deletes = changed.filter(pc.not_equal(changed["content"], "data"))["applies_to"]
+    # Some delete files don't say which data files they are for.
+    known = deletes.null_count == 0 and all(
+        pc.count_distinct(_paths(each)).as_py() == len(_paths(each)) for each in tables
+    )
+    if not known or not _keeps_values(schema_changes):
+        return _all_files(old, new)
+    lists, size = [], 0
+    for table, other in ((old, new), (new, old)):
+        paths = _paths(table)
+        wanted = paths.filter(
+            pc.or_(pc.invert(_is_in(paths, _paths(other))), _is_in(paths, deletes))
+        )
+        if len(wanted) * len(paths) > _MOST_COMPARED:
+            return _all_files(old, new)
+        lists.append(wanted.to_pylist())
+        size += size_of(
+            table.filter(
+                pc.or_(
+                    pc.and_(pc.equal(table["content"], "data"), _is_in(table["path"], wanted)),
+                    pc.fill_null(_is_in(table["applies_to"], wanted), fill_value=False),
+                )
+            )
+        )
+    return FilesToRead(lists[0], lists[1], sum(map(len, lists)), size)

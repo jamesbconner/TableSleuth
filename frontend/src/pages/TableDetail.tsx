@@ -191,7 +191,7 @@ function Section({ table, tasks, last, inspecting }: SectionProps) {
     case 'version-3':
       return <Version3 id={table.id} />
     case 'compare':
-      return <Compare table={table} listing={tasks.listing} />
+      return <Compare table={table} listing={tasks.listing} comparing={tasks.comparing} />
   }
   return (
     <>

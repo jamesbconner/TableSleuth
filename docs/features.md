@@ -100,6 +100,15 @@ Every snapshot or version, with its files, rows and size, also those that the ta
 an earlier inspection. Charts show how size, rows and files developed. **Compare** shows the difference
 between two versions: totals, columns, and the files that were added, removed or got other deletes.
 
+**Compare the rows** there counts the rows that were added and removed, and shows up to 50 of each. Choose the
+columns that identify a row, such as an id, to see also which rows changed, in which columns, and the values before
+and after. The page says first how much this reads: only the files that differ, or every file when a column was
+renamed or got another type, or when a delete file doesn't say which data files it is for. Only columns that both
+versions have are compared. The rows are kept for an hour.
+
+It works in memory. With the usual 1 GB, that is enough for about 6 million rows of each version in the files it
+reads. For more, raise `DUCKDB_MEMORY_LIMIT`.
+
 **Details** opens a version: which engine wrote it, what it added and removed, and everything else that its
 writer recorded, such as the id of the query. Deleted rows that a version still stores are counted, with
 their share. Two deletes of an Iceberg table can name the same row, so there the number is the most that it can

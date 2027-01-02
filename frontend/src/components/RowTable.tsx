@@ -17,7 +17,8 @@ function isNumber({ type }: Column): boolean {
   return NUMBERS.test(type)
 }
 
-function Value({ value, column }: { value: string | null; column: Column }) {
+/** One value, which can be missing. */
+export function Value({ value, column }: { value: string | null; column: Column }) {
   if (!column.can_show) return <span className={QUIET}>not shown</span>
   if (value === null) return <span className={QUIET}>null</span>
   if (value === '') return <span className={QUIET}>empty text</span>

@@ -129,6 +129,7 @@ beforeEach(() => {
       deleted_rows: 30,
     }),
     not_listed: [],
+    rows_to_read: { files: 3, bytes: 9000, every_file: false, times: 3, columns: ['id'] },
     schema_changes: [{ kind: 'added', column: 'note', before: null, after: 'string' }],
     files: {
       groups: [
