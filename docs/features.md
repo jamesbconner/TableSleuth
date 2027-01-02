@@ -133,6 +133,18 @@ Profiles are kept for a week. Those from earlier are listed below the newest one
 Runs the same query on two versions of a table, and shows the times and how much had to be read. DuckDB
 runs it on your computer, so Spark or Athena can behave differently.
 
+| Test | What it runs |
+|---|---|
+| Read a column | One column of every row |
+| Find rows | All columns of the rows that match a condition |
+| Group by a column | The number of rows for each value |
+| Count different values | How many a column has, without nulls |
+| Smallest, largest and average | Of one column. Only numbers have an average |
+| Your own query | One `SELECT`, where `this_table` stands for the version that is tested |
+
+Your own query needs the [SQL page](setup.md#the-sql-page) to be turned on, and has the same rules. Queries
+and conditions that you write are stored with the test.
+
 You choose whether each version is measured 5, 10 or 20 times. One is called faster only when chance alone
 would rarely show such a difference, in fewer than 1 of 100 tests. More runs can show a smaller difference,
 but read more data.

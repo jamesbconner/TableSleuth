@@ -50,9 +50,15 @@ class SpeedInputs(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    column: Annotated[str, Field(min_length=1, max_length=1000)]
+    column: Annotated[str, Field(min_length=1, max_length=1000)] | None = Field(
+        None, description="For every kind but the user's own query"
+    )
     comparison: Comparison | None = Field(None, description="Only for a kind with a condition")
     value: Annotated[str, Field(max_length=200)] | None = None
+    # PostgreSQL can't store the character with the number zero.
+    sql: Annotated[str, Field(min_length=1, max_length=2000, pattern=r"^[^\x00]*$")] | None = Field(
+        None, description="Only for the user's own query"
+    )
 
     @model_validator(mode="after")
     def _condition_is_whole(self) -> Self:
@@ -77,6 +83,7 @@ class SpeedKind(BaseModel):
     label: str
     description: str
     has_condition: bool = Field(description="Whether it needs a comparison and a value")
+    has_sql: bool = Field(description="Whether it needs a query, and no column")
     answer: str = Field(description="What its result counts, such as rows")
 
 
@@ -135,6 +142,7 @@ class SpeedTests(BaseModel):
     """The tests of a table, newest first, and what can be tested."""
 
     kinds: list[SpeedKind]
+    own_queries: bool = Field(description="Whether the kind that needs a query is turned on")
     runs: list[Runs] = Field(
         description="How often each version can be measured, the usual number first. One more read "
         "comes before, which doesn't count"

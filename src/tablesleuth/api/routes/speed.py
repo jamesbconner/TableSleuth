@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from tablesleuth.api.dependencies import Session
 from tablesleuth.api.errors import QUEUE_UNAVAILABLE, http_error
+from tablesleuth.config import settings
 from tablesleuth.db import BackgroundTask
 from tablesleuth.schemas.inspections import SNAPSHOT_ID, SnapshotInfo
 from tablesleuth.schemas.speed import (
@@ -17,7 +18,7 @@ from tablesleuth.schemas.speed import (
     SpeedTests,
 )
 from tablesleuth.schemas.task import TaskSummary
-from tablesleuth.services import inspection, speed
+from tablesleuth.services import console, inspection, speed
 from tablesleuth.services.connections import NotFoundError
 from tablesleuth.services.queries import TooLongError
 from tablesleuth.services.tasks import QueueUnavailableError
@@ -36,6 +37,7 @@ async def list_speed_tests(session: Session, table_id: int) -> SpeedTests:
         raise http_error(exc) from None
     return SpeedTests(
         kinds=[SpeedKind.model_validate(kind) for kind in speed.KINDS.values()],
+        own_queries=settings.sql_console,
         runs=list(RUNS_OFFERED),
         tests=[SpeedTestInfo.model_validate(each) for each in found],
     )
@@ -73,7 +75,9 @@ async def start_speed_test(
         return await speed.start(session, old, new, request)
     except NotFoundError as exc:
         raise http_error(exc) from None
-    except (TooLongError, speed.WrongQueryError) as exc:
+    except console.TurnedOffError as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from None
+    except (TooLongError, console.RefusedError, speed.WrongQueryError) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except QueueUnavailableError:
         raise QUEUE_UNAVAILABLE from None

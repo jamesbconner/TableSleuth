@@ -93,7 +93,7 @@ Hive tables in Glue have no history to inspect, but their Parquet files can be o
 
     SQL_CONSOLE=true
 
-This adds a page where you can run a `SELECT` on tables from the library. TableSleuth refuses everything that it doesn't know to
+This adds a page where you can run a `SELECT` on tables from the library, and speed tests with your own query. TableSleuth refuses everything that it doesn't know to
 be harmless. Still, use an AWS profile that may only read, so that a mistake in that check could change
 nothing.
 

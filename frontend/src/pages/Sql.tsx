@@ -4,6 +4,7 @@ import { ConsoleAnswer } from '@/components/ConsoleAnswer'
 import { ConsoleTables } from '@/components/ConsoleTables'
 import { LargeRead } from '@/components/LargeRead'
 import { Button } from '@/components/ui/Button'
+import { SqlInput } from '@/components/ui/SqlInput'
 import { useConsole, useRunQuery, useVersions } from '@/hooks/useConsole'
 import { useTables } from '@/hooks/useLibrary'
 import { downloadOfAll, wrongNames } from '@/utils/consoleTables'
@@ -98,8 +99,8 @@ function Editor({ state, tables }: { state: ConsoleState; tables: LibraryTable[]
     )
   }
 
-  function submit(event?: FormEvent) {
-    event?.preventDefault()
+  function submit(event: FormEvent) {
+    event.preventDefault()
     if (!ready || run.isPending) return
     if (isLarge(download)) setAsking(true)
     else begin()
@@ -138,18 +139,14 @@ function Editor({ state, tables }: { state: ConsoleState; tables: LibraryTable[]
           </p>
         )}
         {wrong && <p className={ERROR}>{wrong}.</p>}
-        <textarea
+        <SqlInput
           aria-label="Query"
           aria-describedby="query-help"
-          className="mt-3 block min-h-40 w-full rounded border border-gray-300 bg-white px-3 py-2 font-mono text-sm text-gray-900 placeholder:text-gray-500 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-400"
+          className="mt-3 min-h-40"
           placeholder={`SELECT * FROM ${chosen[0]?.name || 'orders'} LIMIT 10`}
-          spellCheck={false}
           maxLength={20_000}
           value={sql}
-          onChange={(event) => setSql(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) submit()
-          }}
+          onChange={setSql}
         />
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {!asking && (

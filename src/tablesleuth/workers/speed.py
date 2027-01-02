@@ -10,10 +10,11 @@ async def _speed_test(run: TaskRun) -> dict[str, Any]:
     # Imported here, because delta-rs crashes in a worker when the parent process has loaded it.
     from tablesleuth.services import speed
     from tablesleuth.services.connections import ConnectionFailedError, NotFoundError
+    from tablesleuth.services.console import TurnedOffError
 
     try:
         return await speed.run_test(run.sessions, run.task_id, run)
-    except (ConnectionFailedError, NotFoundError) as exc:
+    except (ConnectionFailedError, NotFoundError, TurnedOffError) as exc:
         raise TaskFailedError(str(exc)) from exc
 
 

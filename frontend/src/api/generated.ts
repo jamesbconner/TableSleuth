@@ -2626,8 +2626,11 @@ export interface components {
          * @description What a query is about.
          */
         SpeedInputs: {
-            /** Column */
-            column: string;
+            /**
+             * Column
+             * @description For every kind but the user's own query
+             */
+            column?: string | null;
             /**
              * Comparison
              * @description Only for a kind with a condition
@@ -2635,6 +2638,11 @@ export interface components {
             comparison?: ("=" | "<" | "<=" | ">" | ">=") | null;
             /** Value */
             value?: string | null;
+            /**
+             * Sql
+             * @description Only for the user's own query
+             */
+            sql?: string | null;
         };
         /**
          * SpeedKind
@@ -2653,6 +2661,11 @@ export interface components {
              */
             has_condition: boolean;
             /**
+             * Has Sql
+             * @description Whether it needs a query, and no column
+             */
+            has_sql: boolean;
+            /**
              * Answer
              * @description What its result counts, such as rows
              */
@@ -2663,8 +2676,11 @@ export interface components {
          * @description A query to test.
          */
         SpeedRequest: {
-            /** Column */
-            column: string;
+            /**
+             * Column
+             * @description For every kind but the user's own query
+             */
+            column?: string | null;
             /**
              * Comparison
              * @description Only for a kind with a condition
@@ -2672,6 +2688,11 @@ export interface components {
             comparison?: ("=" | "<" | "<=" | ">" | ">=") | null;
             /** Value */
             value?: string | null;
+            /**
+             * Sql
+             * @description Only for the user's own query
+             */
+            sql?: string | null;
             /** Kind */
             kind: string;
             /**
@@ -2728,6 +2749,11 @@ export interface components {
         SpeedTests: {
             /** Kinds */
             kinds: components["schemas"]["SpeedKind"][];
+            /**
+             * Own Queries
+             * @description Whether the kind that needs a query is turned on
+             */
+            own_queries: boolean;
             /**
              * Runs
              * @description How often each version can be measured, the usual number first. One more read comes before, which doesn't count

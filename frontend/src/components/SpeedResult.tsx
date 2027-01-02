@@ -67,12 +67,12 @@ function Times({ name, measured, longest }: { name: string; measured: Measured; 
 
 function question({ kind, inputs }: SpeedTest, kinds: SpeedKind[]) {
   const label = kinds.find((each) => each.name === kind)?.label ?? kind
-  const { column, comparison, value } = inputs
+  const { column, comparison, value, sql } = inputs
   return (
     <>
       {label}:{' '}
-      <span className="font-mono text-xs break-all">
-        {column}
+      <span className="font-mono text-xs break-words">
+        {sql ?? column}
         {comparison && ` ${comparison} ${value === '' ? 'empty text' : value}`}
       </span>
     </>
@@ -144,6 +144,8 @@ function Meaning({ test }: { test: SpeedTest }) {
         <p className={`mt-1 ${NOTE}`}>
           The two versions gave different results, so a part of the difference can come from the
           data itself.
+          {test.inputs.sql &&
+            ' It can also be rounding, or a LIMIT that finds other rows each time.'}
         </p>
       )}
     </>

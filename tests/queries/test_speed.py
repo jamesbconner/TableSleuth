@@ -23,7 +23,7 @@ TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
 def test_speed(tmp_path):
     """Compare two versions of a Delta test table. Returns the results, and the progress."""
 
-    def use(name, versions, kind, column, comparison=None, value=None, runs=5):
+    def use(name, versions, kind, column=None, comparison=None, value=None, runs=5, sql=None):
         folder = tmp_path / name
         if not folder.exists():
             shutil.copytree(TABLES / "delta" / name, folder)
@@ -32,7 +32,7 @@ def test_speed(tmp_path):
             Scan("delta_scan(?, version = ?)", [folder.as_posix(), each], folder.as_posix())
             for each in versions
         )
-        inputs = SpeedInputs(column=column, comparison=comparison, value=value)
+        inputs = SpeedInputs(column=column, comparison=comparison, value=value, sql=sql)
         steps = []
         with duck.open_for(scans[0], rules, cached=False) as connection:
             found = measure(
@@ -85,12 +85,62 @@ def test_more_runs(test_speed):
     assert steps[-1] == (21, 22)
 
 
-@pytest.mark.parametrize("kind", ["read_column", "group"])
+@pytest.mark.parametrize("kind", ["read_column", "group", "distinct", "range"])
 def test_a_version_is_the_same_as_itself(test_speed, kind):
     found, _ = test_speed("compacted", (1, 1), kind, "category")
     assert found.same_answer
     # Nothing is left in memory from one run to the next.
     assert found.before.bytes == found.after.bytes > 0
+
+
+def _rows(version):
+    with duckdb.connect() as connection:
+        connection.load_extension("delta")
+        path = (TABLES / "delta/compacted").as_posix()
+        return connection.execute(
+            "SELECT * FROM delta_scan(?, version = ?)", [path, version]
+        ).fetchall()
+
+
+def test_counts_of_the_other_kinds(test_speed):
+    rows = _rows(1)
+    found, _ = test_speed("compacted", (1, 1), "distinct", "category")
+    assert found.before.answer == len({category for _, category, _ in rows} - {None})
+    for column in ("id", "category", "amount"):
+        found, _ = test_speed("compacted", (1, 1), "range", column)
+        assert found.before.answer == len(rows)
+        assert found.before.files == len(_files("compacted", 1))
+
+
+def test_the_average_does_not_make_equal_rows_different(test_speed):
+    """Compaction changes the order of the rows, and with it the last digits of an average."""
+    last = _versions("compacted") - 1
+    found, _ = test_speed("compacted", (last - 1, last), "range", "amount")
+    assert found.same_answer
+
+
+def test_your_own_query(test_speed):
+    found, _ = test_speed("compacted", (1, 1), "own", sql="SELECT * FROM this_table WHERE id = 5")
+    assert found.before.answer == 1
+    # Filters still skip files.
+    assert 0 < found.before.files < len(_files("compacted", 1))
+    both = "WITH a AS (SELECT id FROM this_table) SELECT id, id FROM a ORDER BY 1 LIMIT 7"
+    found, _ = test_speed("compacted", (0, 1), "own", sql=both)
+    assert found.after.answer == 7
+
+
+@pytest.mark.parametrize(
+    ("sql", "says"),
+    [
+        ("SELECT nope FROM this_table", '^DuckDB can.t run the query. Binder Error: .*"nope"'),
+        ("SELECT CAST(category AS INT) FROM this_table", "^A value in the table doesn't fit"),
+        ("DESCRIBE this_table", "nothing to measure"),
+    ],
+)
+def test_what_is_wrong_with_your_own_query(test_speed, sql, says):
+    with pytest.raises(ConnectionFailedError, match=says) as raised:
+        test_speed("compacted", (1, 1), "own", sql=sql)
+    assert "delta_scan" not in str(raised.value)
 
 
 def test_only_matching_files_are_read(test_speed):

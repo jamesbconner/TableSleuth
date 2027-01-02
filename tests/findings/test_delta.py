@@ -86,7 +86,7 @@ def test_a_long_log(commits, interval, level):
 
 
 def test_an_interval_that_makes_no_sense():
-    for interval in ("0", "Hidden"):
+    for interval in ("0", "Hidden", "9" * 5000):
         _, unchecked = _judge(properties={"delta.checkpointInterval": interval})
         assert set(unchecked) == {"long_log"}
 

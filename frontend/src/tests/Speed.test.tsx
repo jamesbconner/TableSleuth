@@ -23,6 +23,7 @@ const KINDS = [
     label: 'Read a column',
     description: 'Reads one column.',
     has_condition: false,
+    has_sql: false,
     answer: 'Rows',
   },
   {
@@ -30,7 +31,16 @@ const KINDS = [
     label: 'Find rows',
     description: 'Reads matching rows.',
     has_condition: true,
+    has_sql: false,
     answer: 'Rows found',
+  },
+  {
+    name: 'own',
+    label: 'Your own query',
+    description: 'Runs your SELECT.',
+    has_condition: false,
+    has_sql: true,
+    answer: 'Rows in the result',
   },
 ]
 
@@ -75,6 +85,7 @@ function result(changes: Partial<SpeedTest['results']> = {}, id = 1): SpeedTest 
 
 let place: string
 let choice: SpeedChoice
+let ownQueries: boolean
 let tests: SpeedTest[]
 let tasks: Task[]
 let sent: { search: string; body: unknown }[]
@@ -92,7 +103,7 @@ const server = setupServer(
   http.get('/api/tasks', () => HttpResponse.json(tasks)),
   http.get('/api/tables/1/inspections', () => HttpResponse.json([])),
   http.get('/api/tables/1/speed-tests', () =>
-    HttpResponse.json({ kinds: KINDS, runs: [5, 10, 20], tests }),
+    HttpResponse.json({ kinds: KINDS, own_queries: ownQueries, runs: [5, 10, 20], tests }),
   ),
   http.get('/api/tables/1/speed-tests/choice', () => HttpResponse.json(choice)),
   http.post('/api/tables/1/speed-tests', async ({ request }) => {
@@ -123,6 +134,7 @@ function task(changes: Partial<Task> = {}): Task {
 beforeAll(() => server.listen())
 beforeEach(() => {
   place = '/data/orders'
+  ownQueries = false
   choice = {
     before: snapshot('1'),
     after: snapshot('2'),
@@ -192,6 +204,39 @@ test('a condition is sent with its value', async () => {
     comparison: '>=',
     value: '7',
   })
+})
+
+test('a query of your own is sent without a column', async () => {
+  ownQueries = true
+  open()
+  fireEvent.change(await screen.findByLabelText('Test'), { target: { value: 'own' } })
+  expect(screen.queryByLabelText('Column')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'turn on the SQL page' })).not.toBeInTheDocument()
+  const query = screen.getByLabelText('Query')
+  expect(query).toHaveValue('SELECT *\nFROM this_table\nLIMIT 1000')
+  fireEvent.change(query, { target: { value: 'SELECT max(id) FROM this_table' } })
+  fireEvent.keyDown(query, { key: 'Enter', ctrlKey: true })
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).toEqual({ kind: 'own', sql: 'SELECT max(id) FROM this_table', runs: 5 })
+})
+
+test('without the SQL page there are no queries of your own, but earlier ones are shown', async () => {
+  tests = [
+    {
+      ...result({ same_answer: false }),
+      kind: 'own',
+      inputs: { column: null, comparison: null, value: null, sql: 'SELECT avg(x) FROM this_table' },
+    },
+  ]
+  open()
+  const choices = within(await screen.findByLabelText('Test')).getAllByRole('option')
+  expect(choices.map((each) => each.textContent)).toEqual(['Read a column', 'Find rows'])
+  expect(screen.getByRole('link', { name: 'turn on the SQL page' })).toHaveAttribute('href', '/sql')
+  const card = within(
+    screen.getByRole('article', { name: 'Your own query: SELECT avg(x) FROM this_table' }),
+  )
+  expect(card.getByText(/It can also be rounding/)).toBeInTheDocument()
+  expect(card.getByRole('row', { name: 'Rows in the result 990 990' })).toBeInTheDocument()
 })
 
 test('overlapping times and different results are said', async () => {

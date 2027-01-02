@@ -17,6 +17,7 @@ from tablesleuth.services.findings.facts import (
     level_of,
 )
 from tablesleuth.services.findings.limits import MB, Limits
+from tablesleuth.services.tables import whole_number
 
 # Delta's own default.
 _CHECKPOINT_INTERVAL: Final = 10
@@ -66,9 +67,9 @@ def long_log(facts: TableFacts, limits: Limits) -> Problem | None:
     """Find a log that has grown long since its last checkpoint."""
     commits = _of_delta(facts).commits_since_checkpoint
     text = facts.properties.get("delta.checkpointInterval", str(_CHECKPOINT_INTERVAL))
-    if not text.isdecimal() or int(text) == 0:
+    interval = whole_number(text)
+    if not interval:
         raise NotKnownError("The table's property delta.checkpointInterval is not a number")
-    interval = int(text)
     level = level_of(commits / interval, limits.log_intervals)
     if level is None or commits < limits.log_commits:
         return None
@@ -190,7 +191,7 @@ def _metric(metrics: dict[str, Any], *names: str) -> int:
     """Add up some metrics. Spark and delta-rs spell the same names differently."""
     plain = {name.replace("_", "").lower(): value for name, value in metrics.items()}
     found = [str(plain.get(name, 0)) for name in names]
-    return sum(int(value) for value in found if value.isdecimal())
+    return sum(whole_number(value) or 0 for value in found)
 
 
 def costly_changes(facts: TableFacts, limits: Limits) -> Problem | None:

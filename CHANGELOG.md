@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.14] - 2027-01-01
+
+### Added
+
+- Three more **speed tests**: counting the different values of a column, finding its smallest, largest and average value,
+  and your own query. The last one needs the SQL page to be turned on, and has the same rules
+
+### Fixed
+
+- Numbers in a table's metadata that are far too long are treated as unknown everywhere
+
 ## [1.0.13] - 2027-01-01
 
 ### Added

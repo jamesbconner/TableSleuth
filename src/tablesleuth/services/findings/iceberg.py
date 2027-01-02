@@ -15,6 +15,7 @@ from tablesleuth.services.findings.facts import (
 )
 from tablesleuth.services.findings.limits import Limits
 from tablesleuth.services.findings.snapshots import Retention, age_of, changed_rows, old_snapshots
+from tablesleuth.services.tables import whole_number
 
 _JOBS = {"compaction": "Compaction", "snapshots": "Snapshot expiry", "files": "File cleanup"}
 _WITHOUT = {
@@ -60,9 +61,10 @@ def _number(facts: TableFacts, name: str, default: int) -> int:
     value = facts.properties.get(name)
     if value is None:
         return default
-    if not value.isdecimal():
+    number = whole_number(value)
+    if number is None:
         raise NotKnownError(f"The table's property {name} is not a number")
-    return int(value)
+    return number
 
 
 def _retention(facts: TableFacts) -> Retention:
