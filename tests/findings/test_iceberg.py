@@ -1,5 +1,6 @@
 """The rules that only fit Iceberg tables."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -10,6 +11,7 @@ from tablesleuth.services.findings import (
     IcebergFacts,
     Limits,
     TableFacts,
+    Unused,
     commands_for,
     judge,
 )
@@ -136,6 +138,15 @@ def test_many_old_snapshots(old, new, level):
             "30 days",
             "5 days",
         ]
+
+
+def test_old_snapshots_say_what_expiring_them_frees():
+    metadata = replace(_metadata(_line([30] * 20 + [0])), unused=Unused(3, 5000))
+    [(_, problem)], _ = _judge(metadata)
+    assert [(each.value, each.unit) for each in problem.evidence[-2:]] == [
+        (3, "count"),
+        (5000, "bytes"),
+    ]
 
 
 def test_the_table_says_how_long_snapshots_stay():

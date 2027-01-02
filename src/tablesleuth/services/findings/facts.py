@@ -21,6 +21,7 @@ LEVELS: Final[tuple[Level, ...]] = ("low", "medium", "high")
 Unit = Literal["count", "bytes", "percent", "times", "text"]
 
 
+BAD_NUMBER: Final = "The table's metadata has a number that can't be right"
 AWS_COMPACTS: Final = "AWS compacts tables in S3 Tables by itself. See its state in the overview."
 
 
@@ -107,6 +108,14 @@ class Change(Protocol):
 
 
 @dataclass(frozen=True)
+class Unused:
+    """Files that nothing needs any more."""
+
+    files: int
+    bytes: int
+
+
+@dataclass(frozen=True)
 class IcebergFacts:
     """What the metadata of an Iceberg table says."""
 
@@ -115,14 +124,8 @@ class IcebergFacts:
     snapshots: Sequence[SnapshotFacts]
     refs: Sequence[Ref]
     statistics: Sequence[StatisticsFact]
-
-
-@dataclass(frozen=True)
-class Unused:
-    """Files that nothing needs any more."""
-
-    files: int
-    bytes: int
+    # What expiring old snapshots would delete. None when that is not known.
+    unused: Unused | None = None
 
 
 @dataclass(frozen=True)

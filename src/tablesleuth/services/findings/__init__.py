@@ -10,6 +10,7 @@ from tablesleuth.services.findings.facts import (
     Unused,
     commands_for,
 )
+from tablesleuth.services.findings.iceberg import find_expired
 from tablesleuth.services.findings.limit_settings import (
     KINDS,
     LimitError,
@@ -43,6 +44,7 @@ __all__ = [
     "count_changes",
     "covered",
     "dismiss",
+    "find_expired",
     "get_dashboard",
     "judge",
     "last_check",

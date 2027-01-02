@@ -1571,33 +1571,6 @@ export interface components {
             not_checked: components["schemas"]["NotCheckedInfo"][];
         };
         /**
-         * DeltaUpkeep
-         * @description What is left behind by the changes to a Delta table.
-         */
-        DeltaUpkeep: {
-            /** Commits Since Checkpoint */
-            commits_since_checkpoint: number;
-            /**
-             * Old Files
-             * @description Files that only older versions need, or empty when they could not be looked for. Those that the log no longer names are not among them
-             */
-            old_files: number | null;
-            /** Old Bytes */
-            old_bytes: number | null;
-            /**
-             * Expired Files
-             * @description Those of them that VACUUM would delete now
-             */
-            expired_files: number | null;
-            /** Expired Bytes */
-            expired_bytes: number | null;
-            /**
-             * Problem
-             * @description Why they could not be looked for
-             */
-            problem: string | null;
-        };
-        /**
          * Engine
          * @description What a program can do with version 3, by its own documentation.
          */
@@ -3114,8 +3087,8 @@ export interface components {
              * @description Missing for Delta, and before the next inspection
              */
             statistics?: components["schemas"]["StatisticsInfo"][] | null;
-            /** @description Missing for Iceberg, and before the next inspection */
-            upkeep?: components["schemas"]["DeltaUpkeep"] | null;
+            /** @description Missing before the next inspection */
+            upkeep?: components["schemas"]["Upkeep"] | null;
         };
         /**
          * TableFindings
@@ -3493,6 +3466,36 @@ export interface components {
              * @description Lists the same files in Spark, without deleting them
              */
             command: string | null;
+        };
+        /**
+         * Upkeep
+         * @description What is left behind by the changes to a table.
+         */
+        Upkeep: {
+            /**
+             * Commits Since Checkpoint
+             * @description Empty for Iceberg
+             */
+            commits_since_checkpoint: number | null;
+            /**
+             * Old Files
+             * @description Files that the current version doesn't need, or empty when they could not be looked for. For Delta, those that the log no longer names are not among them
+             */
+            old_files: number | null;
+            /** Old Bytes */
+            old_bytes: number | null;
+            /**
+             * Expired Files
+             * @description Those of them that VACUUM, or expiring old snapshots, would delete now
+             */
+            expired_files: number | null;
+            /** Expired Bytes */
+            expired_bytes: number | null;
+            /**
+             * Problem
+             * @description Why some of these are not known
+             */
+            problem: string | null;
         };
         /** ValidationError */
         ValidationError: {

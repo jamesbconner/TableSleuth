@@ -1,11 +1,13 @@
 """Rules that only fit Iceberg tables."""
 
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 import pyarrow.compute as pc
 
 from tablesleuth.services.findings.facts import (
     AWS_COMPACTS,
+    BAD_NUMBER,
     Evidence,
     IcebergFacts,
     NotKnownError,
@@ -16,6 +18,9 @@ from tablesleuth.services.findings.facts import (
 from tablesleuth.services.findings.limits import Limits
 from tablesleuth.services.findings.snapshots import Retention, age_of, changed_rows, old_snapshots
 from tablesleuth.services.tables import whole_number
+
+if TYPE_CHECKING:
+    from tablesleuth.services.inspection.facts import SnapshotFacts
 
 _JOBS = {"compaction": "Compaction", "snapshots": "Snapshot expiry", "files": "File cleanup"}
 _WITHOUT = {
@@ -108,27 +113,50 @@ def _expiry(facts: TableFacts) -> tuple[str, str | None]:
     )
 
 
-def many_old_snapshots(facts: TableFacts, limits: Limits) -> Problem | None:
-    """Find snapshots that the table's own settings no longer want."""
-    known = _of_iceberg(facts)
+def _expired_snapshots(facts: TableFacts) -> list[SnapshotFacts]:
+    """Return the snapshots that the table's own settings no longer want.
+
+    Raises:
+        NotKnownError: The settings can't be read.
+    """
     if facts.properties.get("gc.enabled", "true").lower() == "false":
         # Iceberg refuses to expire anything then, because other tables can use the same files.
-        return None
-    retention = _retention(facts)
-    old = old_snapshots(known, retention)
+        return []
+    return old_snapshots(_of_iceberg(facts), _retention(facts))
+
+
+def find_expired(facts: TableFacts) -> tuple[list[SnapshotFacts] | None, str | None]:
+    """Return the snapshots that expiring would remove, or None and why that is not known."""
+    try:
+        return _expired_snapshots(facts), None
+    except NotKnownError as exc:
+        return None, str(exc)
+    except ArithmeticError, ValueError:
+        return None, BAD_NUMBER
+
+
+def many_old_snapshots(facts: TableFacts, limits: Limits) -> Problem | None:
+    """Find snapshots that the table's own settings no longer want."""
+    known, old = _of_iceberg(facts), _expired_snapshots(facts)
     level = level_of(len(old), limits.old_snapshots)
     if level is None or len(old) < len(known.snapshots) * limits.old_snapshots_part:
         return None
     oldest: datetime = min(each.committed_at for each in old)
     advice, command = _expiry(facts)
+    evidence = [
+        Evidence("Snapshots", len(known.snapshots)),
+        Evidence("Older than wanted", len(old)),
+        Evidence("Age of the oldest", _age(known.now - oldest), "text"),
+        Evidence("Wanted age", _age(_retention(facts).age), "text"),
+    ]
+    if known.unused is not None:
+        evidence += [
+            Evidence("Files that only they use", known.unused.files),
+            Evidence("Their size", known.unused.bytes, "bytes"),
+        ]
     return Problem(
         level=level,
-        evidence=[
-            Evidence("Snapshots", len(known.snapshots)),
-            Evidence("Older than wanted", len(old)),
-            Evidence("Age of the oldest", _age(known.now - oldest), "text"),
-            Evidence("Wanted age", _age(retention.age), "text"),
-        ],
+        evidence=evidence,
         limit=(
             f"At least {limits.old_snapshots[0]} snapshots, and at least "
             f"{limits.old_snapshots_part:.0%} of all, are older than the settings for this table "

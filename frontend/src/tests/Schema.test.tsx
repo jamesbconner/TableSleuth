@@ -278,6 +278,24 @@ test.each([
   expect(region).toHaveTextContent(`Commits since the last checkpoint${commits}`)
 })
 
+test.each([
+  [{}, '48, 70 KB, which the current one doesn’t need. Expiring old snapshots would delete 3 of'],
+  [{ expired_files: 0 }, 'would delete none of them yet.'],
+  [{ expired_files: null, problem: 'AWS said no' }, 'can be deleted now is unknown. AWS said no.'],
+  [{ old_files: 0, old_bytes: 0 }, 'None that the current one lacks'],
+  [{ old_files: null, problem: 'There are too many' }, 'Unknown. There are too many.'],
+])('what old snapshots of an Iceberg table hold is shown: %j', async (changes, files) => {
+  const old = { old_files: 48, old_bytes: 70_000, expired_files: 3, expired_bytes: 2000 }
+  details = {
+    ...{ refs: [], properties: {}, partitioned_by: [], sorted_by: [] },
+    upkeep: { commits_since_checkpoint: null, problem: null, ...old, ...changes },
+  }
+  show()
+  const region = await screen.findByRole('region', { name: 'Left behind by changes' })
+  expect(region).toHaveTextContent(files)
+  expect(region).not.toHaveTextContent('checkpoint')
+})
+
 test('a table inspected before this was kept asks for another inspection', async () => {
   details = null
   show()

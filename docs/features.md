@@ -105,13 +105,17 @@ be. With equality deletes it is unknown, because only reading the data would sho
 
 ![The history of a table](images/history.png)
 
-## What changes to a Delta table leave behind
+## What changes leave behind
 
-The overview of a Delta table shows these also when they are no problem:
+The overview shows these also when they are no problem:
 
-- The files that only old versions use, and their size. This says "at least", because Delta's log forgets old
-  files in time. It also says how many of them `VACUUM` would delete now. The others are still too young.
-- The commits since the last checkpoint. An engine reads each of them to open the table.
+- **Delta:** the files that only old versions use, and their size. This says "at least", because Delta's log forgets
+  old files in time. It also says how many of them `VACUUM` would delete now. The others are still too young.
+- **Delta:** the commits since the last checkpoint. An engine reads each of them to open the table.
+- **Iceberg:** the files that the current snapshot doesn't have, and their size. Older snapshots, other branches and
+  tags keep them. It also says how many of them expiring old snapshots would delete now, by the table's own settings.
+  Files with metadata are not counted. This reads the metadata of every snapshot, so a table with more than 1,000
+  snapshots or manifests, or a million files in them, is left out, and the page says so.
 
 ## Files
 

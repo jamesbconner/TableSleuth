@@ -27,6 +27,7 @@ from tablesleuth.services.inspection.column_searches import ColumnSearches
 from tablesleuth.services.inspection.delta_upkeep import OldFiles, find_old_files, read_layout
 from tablesleuth.services.inspection.facts import Details, History, Upkeep, pack
 from tablesleuth.services.inspection.file_lists import read_list
+from tablesleuth.services.inspection.iceberg_upkeep import OldFileSearch
 from tablesleuth.services.tables import OpenDelta, OpenTable, commits_since_checkpoint, open_table
 
 INSPECT: Final = "inspect"
@@ -265,6 +266,36 @@ def _upkeep(table: OpenDelta, old: OldFiles | str) -> Upkeep:
     return Upkeep(commits, old.all.files, old.all.bytes, old.expired.files, old.expired.bytes)
 
 
+async def _search_old_files(run: _Run, search: OldFileSearch) -> None:
+    """Read the manifests of every snapshot, unless there are too many."""
+    message = "Looking for files of old snapshots"
+    if search.too_many():
+        return
+    await read_all(run.entry.name, run.reporter, search.snapshots, search.list, message)
+    manifests = list(search.manifests.values())
+    if not search.too_many():
+        await read_all(run.entry.name, run.reporter, manifests, search.read, message)
+
+
+async def _iceberg_upkeep(run: _Run, table: Table, facts: findings.TableFacts) -> Upkeep:
+    if len(table.snapshots()) < 2:
+        return Upkeep(old_files=0, old_bytes=0, expired_files=0, expired_bytes=0)
+    expired, problem = findings.find_expired(facts)
+    current = facts.iceberg.current if facts.iceberg else None
+    search = OldFileSearch(table, current, {each.snapshot_id for each in expired or []})
+    try:
+        await _search_old_files(run, search)
+    except ConnectionFailedError as exc:
+        return Upkeep(problem=str(exc))
+    if much := search.too_many():
+        return Upkeep(problem=f"The table has too many {much} to look at all in an inspection")
+    old, free = search.old(), search.expired()
+    upkeep = Upkeep(old_files=old.files, old_bytes=old.bytes, problem=problem)
+    if expired is None:
+        return upkeep
+    return replace(upkeep, expired_files=free.files, expired_bytes=free.bytes)
+
+
 async def _delta_facts(run: _Run, table: OpenDelta, details: Details) -> findings.DeltaFacts:
     async with run.sessions() as session:
         versions = await store.snapshots_in_table(session, run.entry)
@@ -273,7 +304,7 @@ async def _delta_facts(run: _Run, table: OpenDelta, details: Details) -> finding
     upkeep = _upkeep(table, old)
     await _keep_details(run, replace(details, upkeep=upkeep))
     return findings.DeltaFacts(
-        commits_since_checkpoint=upkeep.commits_since_checkpoint,
+        commits_since_checkpoint=len(commits_since_checkpoint(table.log)),
         unused=old if isinstance(old, str) else old.expired,
         layout=await _known(run, lambda: read_layout(table, versions)),
         changes=versions,
@@ -290,13 +321,30 @@ def _iceberg_facts(details: Details, history: History) -> findings.IcebergFacts:
     )
 
 
-async def _judge(
-    run: _Run,
-    details: Details,
-    current: str | None,
-    own: findings.IcebergFacts | findings.DeltaFacts,
-) -> findings.Verdict:
-    """Look for problems in the current version, also with the facts of its own format."""
+async def _facts(
+    run: _Run, details: Details, own: findings.IcebergFacts | findings.DeltaFacts
+) -> findings.TableFacts:
+    """Return what the rules need to know, other than the files."""
+    source = read_source(run.entry.source)
+    table_format = run.entry.report["format"]
+    in_s3_tables = _is_in_s3_tables(source)
+    status, error = await _ask_aws(source) if in_s3_tables else (None, "")
+    return findings.TableFacts(
+        format=table_format,
+        files=None,
+        partitioned=bool(details.partitioned_by),
+        properties=details.properties,
+        iceberg=own if isinstance(own, findings.IcebergFacts) else None,
+        delta=own if isinstance(own, findings.DeltaFacts) else None,
+        in_s3_tables=in_s3_tables,
+        maintenance=status,
+        maintenance_error=error,
+        commands=findings.commands_for(source, table_format),
+    )
+
+
+async def _judge(run: _Run, facts: findings.TableFacts, current: str | None) -> findings.Verdict:
+    """Look for problems in the current version."""
     await run.reporter.progress(0, 0, "Looking for problems")
     data = None
     if current is None:
@@ -308,25 +356,10 @@ async def _judge(
             data = await store.get_files(session, snapshot)
     async with run.sessions() as session:
         limits = await findings.load_limits(session)
-    source = read_source(run.entry.source)
-    table_format = run.entry.report["format"]
-    in_s3_tables = _is_in_s3_tables(source)
-    status, error = await _ask_aws(source) if in_s3_tables else (None, "")
 
     def work() -> findings.Verdict:
-        facts = findings.TableFacts(
-            format=table_format,
-            files=None if data is None else read_list(data),
-            partitioned=bool(details.partitioned_by),
-            properties=details.properties,
-            iceberg=own if isinstance(own, findings.IcebergFacts) else None,
-            delta=own if isinstance(own, findings.DeltaFacts) else None,
-            in_s3_tables=in_s3_tables,
-            maintenance=status,
-            maintenance_error=error,
-            commands=findings.commands_for(source, table_format),
-        )
-        return findings.judge(facts, limits)
+        files = None if data is None else read_list(data)
+        return findings.judge(replace(facts, files=files), limits)
 
     verdict = await asyncio.to_thread(work)
     await run.reporter.log(f"Problems found: {len(verdict.problems)}")
@@ -348,8 +381,8 @@ async def _inspect_delta(run: _Run, table: OpenDelta) -> _Outcome:
         missing.append(f"The totals of some versions: {exc}")
     current = str(table.table.version())
     missing += await _keep_current_files(run, table, current)
-    facts = await _delta_facts(run, table, details)
-    return _Outcome(current, new, missing, await _judge(run, details, current, facts))
+    facts = await _facts(run, details, await _delta_facts(run, table, details))
+    return _Outcome(current, new, missing, await _judge(run, facts, current))
 
 
 async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
@@ -360,8 +393,14 @@ async def _inspect_iceberg(run: _Run, table: Table) -> _Outcome:
     missing = []
     if history.current is not None:
         missing = await _keep_current_files(run, table, history.current)
-    verdict = await _judge(run, details, history.current, _iceberg_facts(details, history))
-    return _Outcome(history.current, new, missing, verdict)
+    own = _iceberg_facts(details, history)
+    facts = await _facts(run, details, own)
+    upkeep = await _iceberg_upkeep(run, table, facts)
+    await _keep_details(run, replace(details, upkeep=upkeep))
+    if upkeep.expired_files is not None and upkeep.expired_bytes is not None:
+        unused = findings.Unused(upkeep.expired_files, upkeep.expired_bytes)
+        facts = replace(facts, iceberg=replace(own, unused=unused))
+    return _Outcome(history.current, new, missing, await _judge(run, facts, history.current))
 
 
 async def inspect(sessions: Sessions, task_id: int, reporter: Reporter) -> dict[str, Any]:
