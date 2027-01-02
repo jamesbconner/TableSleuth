@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import type { SnapshotSchema, TableDetails, TableSchema, Version3 } from '@/api/types'
+import type {
+  ColumnSearches,
+  SnapshotSchema,
+  TableDetails,
+  TableSchema,
+  Version3,
+} from '@/api/types'
 import { TABLES_KEY } from './useLibrary'
 
 export function useSchema(id: number) {
@@ -16,6 +22,15 @@ export function useVersionSchema(id: number, version: string) {
   return useQuery({
     queryKey: [...TABLES_KEY, id, 'schema', version],
     queryFn: () => api.get<SnapshotSchema>(path),
+  })
+}
+
+/** What searches have to open in a version, or null until its files are listed. */
+export function useColumnSearches(id: number, version: string) {
+  const path = `/tables/${id}/snapshots/${encodeURIComponent(version)}/searches`
+  return useQuery({
+    queryKey: [...TABLES_KEY, id, 'searches', version],
+    queryFn: () => api.get<ColumnSearches | null>(path),
   })
 }
 

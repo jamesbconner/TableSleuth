@@ -18,6 +18,7 @@ from tablesleuth.services.findings.limit_settings import (
     values_of,
 )
 from tablesleuth.services.findings.limits import Limits
+from tablesleuth.services.findings.ranges import covered
 from tablesleuth.services.findings.rules import RULES, Verdict, judge
 from tablesleuth.services.findings.store import (
     dismiss,
@@ -40,6 +41,7 @@ __all__ = [
     "Verdict",
     "commands_for",
     "count_changes",
+    "covered",
     "dismiss",
     "get_dashboard",
     "judge",

@@ -10,7 +10,10 @@ from sqlalchemy import select, update
 from tablesleuth.db import Snapshot
 from tablesleuth.services.connections import ConnectionFailedError
 from tablesleuth.services.inspection import steps
+from tests.db.test_file_lists import list_files
 from tests.db.test_inspections import EXPECTED, _edit, _newest
+
+__all__ = ["list_files"]
 
 BRANCHES = "iceberg/v2_branches"
 
@@ -233,3 +236,37 @@ async def test_what_users_wrote_in_a_delta_commit_is_not_kept(sessions, tables, 
         [summary] = await session.scalars(select(Snapshot.summary))
     assert summary["operation"]
     assert "abc123" not in json.dumps(summary)
+
+
+async def test_what_searches_open_in_each_version(
+    client, tables, table_ids, inspect, ask, list_files
+):
+    await inspect("/fixtures/delta/partitioned")
+    found = await ask("snapshots/current/searches")
+    assert (found["files"], found["left_out"]) == (2, 0)
+    assert [(each["path"], each["files"]) for each in found["columns"]] == [
+        ("id", 1),
+        ("area", 1),
+        ("day", 1),
+    ]
+    schema = await ask("snapshots/current/schema")
+    assert [each["id"] for each in schema["columns"]] == [each["id"] for each in found["columns"]]
+    # Until its files are listed, nothing is known about an older version.
+    assert await ask("snapshots/1/searches") is None
+    await list_files("1")
+    assert [each["path"] for each in (await ask("snapshots/1/searches"))["columns"]] == [
+        "id",
+        "region",
+        "day",
+    ]
+    missing = await client.get(f"/api/tables/{table_ids[0]}/snapshots/99/searches")
+    assert missing.status_code == 404
+
+
+async def test_an_iceberg_table_has_the_size_of_each_column(tables, inspect, ask):
+    await inspect(_newest(tables, "iceberg/v2_evolved"))
+    found = await ask("snapshots/current/searches")
+    columns = {each["path"]: each for each in found["columns"]}
+    assert (found["files"], columns["category"]["files"]) == (25, 5)
+    assert columns["id"]["bytes"] > 0
+    assert (columns["note"]["bytes"], columns["note"]["without_limits"]) == (None, 5)

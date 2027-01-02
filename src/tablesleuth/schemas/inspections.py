@@ -256,6 +256,30 @@ class ColumnInfo(BaseModel):
     default: str | None
 
 
+class ColumnSearch(BaseModel):
+    """What a search for one value of a column has to open."""
+
+    id: int | None = Field(description="The same as in the schema")
+    path: str = Field(description="The column's name in this version")
+    bytes: int | None = Field(description="Its size in all files. Only Iceberg's metadata says it")
+    files: float | None = Field(
+        description="Data files on average. Empty when its values can't be searched for, or when "
+        "there are too many columns. 0 when it only has nulls"
+    )
+    part: float | None = Field(description="The size of those files, as a part of all data files")
+    without_limits: int | None = Field(
+        description="Files that every search opens, as the metadata has no limits for them"
+    )
+
+
+class ColumnSearches(BaseModel):
+    """What searches have to open in one version, by what its metadata says about each file."""
+
+    files: int = Field(description="All data files")
+    left_out: int = Field(description="Columns that were too many to look at")
+    columns: list[ColumnSearch]
+
+
 class TablePreview(BaseModel):
     """What a table is, before it is added to the library."""
 

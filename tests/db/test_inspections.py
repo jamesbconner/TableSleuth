@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -17,7 +18,9 @@ from sqlalchemy import select
 
 from tablesleuth.db import FileList, SchemaVersion, Snapshot, TaskStatus
 from tablesleuth.services import library
-from tablesleuth.services.inspection import iceberg, store
+from tablesleuth.services.connections import run
+from tablesleuth.services.inspection import delta, iceberg, store
+from tablesleuth.services.inspection.column_searches import ColumnSearches
 
 TABLES = Path(__file__).resolve().parent.parent / "fixtures" / "tables"
 EXPECTED = {
@@ -143,9 +146,9 @@ async def test_a_second_inspection_reads_only_what_is_new(
     read = []
     original = iceberg.read_manifest
 
-    def count(table, manifest):
+    def count(table, manifest, columns):
         read.append(manifest.manifest_path)
-        return original(table, manifest)
+        return original(table, manifest, columns)
 
     monkeypatch.setattr(iceberg, "read_manifest", count)
     name = "iceberg/v2_position_deletes"
@@ -276,7 +279,7 @@ async def test_only_the_newest_file_lists_are_kept(
         table = await library.get_table(session, table_ids[0])
         rows = (await session.scalars(select(Snapshot.id).order_by(Snapshot.id))).all()
         for row in rows[:3]:
-            await store.save_files(session, table, row, 1, b"x")
+            await store.save_files(session, table, row, 1, b"x", ColumnSearches(1, 0, []))
         kept = (await session.scalars(select(FileList.snapshot_row))).all()
     # The current one stays, although it is the oldest.
     assert set(kept) == {rows[-1], rows[2]}
@@ -306,3 +309,17 @@ def test_the_workers_parent_process_does_not_load_delta_rs():
         "sys.exit('deltalake' in sys.modules)"
     )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+async def test_finding_out_what_searches_open_can_take_longer_than_storage_may(
+    tables, table_ids, inspect, monkeypatch
+):
+    original = delta.find_searches
+
+    def slowly(*given):
+        time.sleep(2.5)
+        return original(*given)
+
+    monkeypatch.setattr(run, "TOTAL_SECONDS", 2)
+    monkeypatch.setattr(delta, "find_searches", slowly)
+    assert (await inspect("/fixtures/delta/clustering")).status is TaskStatus.COMPLETED

@@ -4,7 +4,13 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import type { LibraryTable, SchemaStep, TableDetails, TableSchema } from '@/api/types'
+import type {
+  ColumnSearches,
+  LibraryTable,
+  SchemaStep,
+  TableDetails,
+  TableSchema,
+} from '@/api/types'
 import TableDetail from '@/pages/TableDetail'
 import { formatDuration } from '@/utils/format'
 
@@ -41,6 +47,7 @@ let schema: TableSchema
 let older: TableSchema['columns'] | null
 let totals: string
 let details: TableDetails | null
+let searches: ColumnSearches | null
 
 const server = setupServer(
   http.get('/api/tables/1', () => HttpResponse.json(TABLE)),
@@ -61,6 +68,7 @@ const server = setupServer(
           columns: older,
         }),
   ),
+  http.get('/api/tables/1/snapshots/:version/searches', () => HttpResponse.json(searches)),
   http.get('/api/tables/1/details', () => HttpResponse.json(details)),
   http.get('/api/tables/1/snapshots', () =>
     HttpResponse.json({
@@ -83,6 +91,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket)
   older = [{ ...COLUMN, path: 'note', type: 'string' }]
   totals = 'known'
+  searches = null
   schema = {
     columns: [
       { ...COLUMN, path: 'id', type: 'long', required: true },
@@ -290,4 +299,68 @@ test.each([
   [1500, '1,500 milliseconds'],
 ])('%d ms is %s', (ms, expected) => {
   expect(formatDuration(ms)).toBe(expected)
+})
+
+/** The paths of the columns, in the order in which they are shown. */
+async function order() {
+  const table = await screen.findByRole('table')
+  return within(table)
+    .getAllByRole('rowheader')
+    .map((each) => each.textContent)
+}
+
+test('the columns that are fast to search can come first', async () => {
+  const search = { id: null, bytes: null, files: 38, part: 1, without_limits: 0 }
+  schema.columns = ['other', 'id', 'empty', 'address', 'tags', 'note'].map((path) => ({
+    ...COLUMN,
+    path,
+    type: 'x',
+  }))
+  searches = {
+    files: 38,
+    left_out: 0,
+    columns: [
+      { ...search, path: 'other', bytes: 100, without_limits: 5 },
+      { ...search, path: 'id', files: 2.13, part: 0.056, bytes: 3000 },
+      { ...search, path: 'empty', files: 0, part: 0 },
+      { ...search, path: 'tags', files: null, part: null, without_limits: null },
+      { ...search, path: 'note', files: 12, part: 0.3, bytes: 200 },
+    ],
+  }
+  show('/schema')
+  const row = async (name: string) =>
+    within(await screen.findByRole('rowheader', { name }))
+      .getByText(name)
+      .closest('tr')
+  fireEvent.click(await screen.findByRole('button', { name: 'Files to open' }))
+  expect(await order()).toEqual(['id', 'note', 'other', 'empty', 'address', 'tags'])
+  expect(await row('id')).toHaveTextContent('2.1 of 385.6% of the data3 KB')
+  expect(await row('other')).toHaveTextContent('38 of 38100% of the data5 without limits')
+  expect(await row('empty')).toHaveTextContent('only has nulls')
+  expect(await row('tags')).toHaveTextContent('Unknown')
+  expect(await row('address')).not.toHaveTextContent('Unknown')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Size' }))
+  expect((await order()).slice(0, 3)).toEqual(['id', 'note', 'other'])
+  fireEvent.click(screen.getByRole('button', { name: 'Column' }))
+  expect((await order())[0]).toBe('other')
+})
+
+test('a column that was renamed since is found by its id, and some can be left out', async () => {
+  schema.columns = [{ ...COLUMN, id: 4, path: 'new', type: 'long' }]
+  const column = { id: 4, path: 'old', bytes: null, files: 250.4, part: 0.0001, without_limits: 0 }
+  searches = { files: 1000, left_out: 7, columns: [column] }
+  show('/schema')
+  const row = (await screen.findByText('250')).closest('tr')
+  expect(row).toHaveTextContent('newlong4250 of 1,000less than 0.1% of the data')
+  expect(screen.getByText(/unknown for 7 more/)).toBeVisible()
+  // Delta doesn't say how large a column is.
+  expect(screen.queryByRole('button', { name: 'Size' })).toBeNull()
+})
+
+test('an older version says how to find out what searches open', async () => {
+  show('/schema?version=7')
+  const link = await screen.findByRole('link', { name: 'list the files of this version' })
+  expect(link).toHaveAttribute('href', '/tables/1/files?version=7')
+  expect(screen.queryByText(/Files to open/)).toBeNull()
 })

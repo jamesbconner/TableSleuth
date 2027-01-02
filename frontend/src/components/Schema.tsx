@@ -5,7 +5,7 @@ import { SchemaChanges } from '@/components/SchemaChanges'
 import { Badge } from '@/components/ui/Badge'
 import { TextLink } from '@/components/ui/TextLink'
 import { VersionChooser, VersionHead } from '@/components/VersionHead'
-import { useSchema, useVersionSchema } from '@/hooks/useSchema'
+import { useColumnSearches, useSchema, useVersionSchema } from '@/hooks/useSchema'
 import { formatCount } from '@/utils/format'
 
 const NOTE = 'text-sm text-gray-600 dark:text-gray-400'
@@ -58,6 +58,7 @@ function Step({ id, step }: { id: number; step: SchemaStep }) {
 /** The columns of the version that the address names. */
 function ColumnsOfVersion({ table, version }: { table: LibraryTable; version: string }) {
   const { data, error } = useVersionSchema(table.id, version)
+  const { data: searches } = useColumnSearches(table.id, version)
   return (
     <section className="mt-6" aria-labelledby="of-version">
       <VersionHead
@@ -90,7 +91,20 @@ function ColumnsOfVersion({ table, version }: { table: LibraryTable; version: st
           )}
         </p>
       )}
-      {!error && data?.columns && <Columns columns={data.columns} />}
+      {!error && data?.columns && (
+        <>
+          {searches === null && data.snapshot.in_table && (
+            <p className={`mt-3 ${NOTE}`}>
+              To see how many files a search opens,{' '}
+              <TextLink to={`/tables/${table.id}/files?version=${version}`}>
+                list the files of this version
+              </TextLink>{' '}
+              first.
+            </p>
+          )}
+          <Columns columns={data.columns} searches={searches} />
+        </>
+      )}
     </section>
   )
 }
@@ -98,6 +112,7 @@ function ColumnsOfVersion({ table, version }: { table: LibraryTable; version: st
 /** The columns now or of any version, and how they changed. */
 export function Schema({ table, inspecting }: { table: LibraryTable; inspecting: boolean }) {
   const { data, error } = useSchema(table.id)
+  const { data: searches } = useColumnSearches(table.id, 'current')
   const [params] = useSearchParams()
   const version = params.get('version')
   if (error) {
@@ -128,7 +143,7 @@ export function Schema({ table, inspecting }: { table: LibraryTable; inspecting:
             </h2>
             <VersionChooser table={table} version="" withGone withTable />
           </div>
-          <Columns columns={data.columns} />
+          <Columns columns={data.columns} searches={searches} />
         </section>
       )}
       <section className="mt-8" aria-labelledby="changes">
